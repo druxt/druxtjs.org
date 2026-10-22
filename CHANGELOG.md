@@ -45,6 +45,9 @@ Druxt 1.0.0.
 - The page cache no longer keeps a page that sends `Cache-Control: no-store`
   or `private`, such as an editor's preview, and drops a copy it had. Before,
   it kept every page that answered 200.
+- Code blocks colour `drush`, `ddev`, `lagoon` and `npx` as commands, as
+  they did `composer` and `npm`, and a code paragraph can be PHP, so the
+  `settings.php` block on the caching page is highlighted.
 
 ## [0.21.0] - 2026-11-24
 
