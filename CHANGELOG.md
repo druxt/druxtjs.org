@@ -42,6 +42,9 @@ Druxt 1.0.0.
   looked up, is "Page not found" rather than an error page. An editor's
   version falls back to the published page only when Drupal refuses it or
   has none, so an outage is no longer shown as the published page.
+- A module's deprecations page renders from Drupal, like the other authored
+  docs, instead of from the markdown it was migrated from. Edits to it now show
+  on the site, and an editor gets its revisions and diff.
 
 ## [0.21.0] - 2026-11-24
 
