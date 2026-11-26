@@ -48,6 +48,11 @@ Druxt 1.0.0.
 - Code blocks colour `drush`, `ddev`, `lagoon` and `npx` as commands, as
   they did `composer` and `npm`, and a code paragraph can be PHP, so the
   `settings.php` block on the caching page is highlighted.
+- A troubleshooting issue that Drupal refuses or fails to return answers
+  with Drupal's status, 403, 404 or 500, rather than an empty page.
+- A documentation page no longer asks Drupal twice for a paragraph the
+  reader may not see or that is gone. Druxt 0.25.2 reports the 403 or 404,
+  and only a failed request is tried again.
 
 ## [0.21.0] - 2026-11-24
 
