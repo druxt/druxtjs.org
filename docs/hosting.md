@@ -43,7 +43,7 @@ subdomains, are set in `.lagoon.yml`.
    pinned in `docs-source.json` and runs docgen, which writes the generated
    pages that `npm run docs:generate` writes locally.
 2. The containers start. Until the app is ready, `nuxt` answers every
-   request with the starting page, which names the step it is on.
+   request with the starting page, which says the step it is on.
 3. The post-rollout task, `lagoon/post-rollout.sh`, runs in `cli`. A
    non-production environment first replaces its database with a sanitised
    copy of production's, so the updates that follow run against real
@@ -53,7 +53,7 @@ subdomains, are set in `.lagoon.yml`.
    (`lagoon/dump-for-environments.sh`, under the private files directory
    nginx does not serve) and falls back to reading production's live
    database only when that file is not there. Production's public files
-   come with it, since the content's images live there and not in the
+   come with it, since the content's images are stored there and not in the
    database; its private files (keys, the dump, the rollout's markers) stay
    each environment's own. `DOCS_SKIP_SYNC=1` keeps the
    database an environment already has. Production syncs from nothing.
@@ -63,7 +63,7 @@ subdomains, are set in `.lagoon.yml`.
    nothing is kept), and the password of the account named by
    `DOCS_MAINTAINER_NAME`, read from `DOCS_MAINTAINER_PASSWORD` by Drupal
    itself rather than passed on a command line, which would put it in the
-   container's process list. A password that reaches a non-production
+   container's process list. A password set on a non-production
    environment this way is not one to reuse anywhere else. Without them a rollout hands back an
    environment nobody can sign in to. Both are restored after the check that
    the sanitise happened, and never on production. Either
@@ -84,8 +84,8 @@ settings module reads the site's settings and theme.
 ## The starting page
 
 `nuxt/server/starting.html` holds the port until the app is ready. It is a
-single self-contained document. The logo sits above the step in words, with a
-bar of three segments under it.
+self-contained document. The logo is above the step in words, with a bar of
+three segments under it.
 
 | Phase      | What is happening                             |
 | ---------- | --------------------------------------------- |
@@ -96,7 +96,7 @@ bar of three segments under it.
 
 The page asks `GET /__status` every 2.5 seconds, which answers
 `{ phase, step, steps, since }`. Once the app takes the port that path is
-gone, so the next poll gets a 404 and the page reloads into the real site.
+gone. The next poll gets a 404, and the page reloads into the real site.
 Past five minutes it adds a line saying it is taking longer than usual,
 worked out on the page from `since`, so the endpoint doesn't track it.
 
@@ -120,20 +120,21 @@ runs it.
 
 Before the server takes the port, it renders every page once, following
 links from the authored pages and the generated ones. That fills the stored
-pages and Druxt's server cache, so the first visitor after a deployment reads
-neither from Drupal. The starting page shows until it finishes, for at most
+pages and Druxt's server cache. The first visitor after a deployment gets
+both without a request to Drupal. The starting page shows until it finishes, for at most
 `DOCS_WARM_TIMEOUT`. A clear from Drupal reaches the server meanwhile, and
 schedules a refresh for once it is serving.
 
 Each save in Drupal clears Druxt's server cache through Purge. A few seconds
-after a clear that succeeds, the server renders the authored pages again, so
-an edit shows on the next request. A burst of clears renders them once. The
+after a clear that succeeds, the server renders the authored pages again and
+an edit shows on the next request. Several clears close together render them
+once. The
 generated pages refresh once their stored copy is older than the time to
 live: the next request gets the old copy and renders the new one.
 
 | Variable            | Default             | What it does                                              |
 | ------------------- | ------------------- | --------------------------------------------------------- |
-| `DRUXT_BASE_URL`    | `http://nginx:8080` | Where the server reaches Drupal                           |
+| `DRUXT_BASE_URL`    | `http://nginx:8080` | The Drupal URL the server requests                        |
 | `SITE_ORIGIN`       | The `nuxt` route    | The origin in canonical links and share cards             |
 | `DOCS_CACHE_TTL`    | `300`               | Seconds before a stored page renders again                |
 | `DOCS_CACHE`        | On                  | `0` renders every page live                               |
@@ -144,19 +145,19 @@ live: the next request gets the old copy and renders the new one.
 | `START_FAIL_GRACE`  | `30`                | Seconds the failed page shows before the container exits  |
 
 The `nuxt` route the table's default names is picked from `LAGOON_ROUTES` at
-startup: the route for `druxtjs.org` wins over `www.druxtjs.org`, which wins
-over any other custom route named for the `nuxt` service, which wins over
-Lagoon's autogenerated route for it. An explicit `SITE_ORIGIN`, or
+startup. The route for `druxtjs.org` comes first and `www.druxtjs.org`
+second. Any other custom route for the `nuxt` service is next, and Lagoon's
+autogenerated route for it is last. An explicit `SITE_ORIGIN`, or
 `DRUXT_FRONTEND_URL`, overrides the routes entirely. Production never advertises the autogenerated
-route: if the routes don't name a custom origin, the origin is `druxtjs.org`.
+route. With no custom origin in the routes, the origin is `druxtjs.org`.
 
 Production has no autogenerated routes to advertise in any case.
 `.lagoon.yml` turns them off for `main` alone (`autogenerateRoutes: false`),
 because every service there has a custom route: `druxtjs.org` for `nuxt`,
 `cms.druxtjs.org` for `nginx` and `storybook.druxtjs.org` for `storybook`.
-Every other environment keeps its autogenerated routes, which are all it
-has. Drupal reads the same order when it decides where to send an anonymous
-visitor, so the two halves agree on which host is the frontend.
+The other environments have only their autogenerated routes. Drupal reads
+the same order when it decides where to send an anonymous visitor. Both
+halves agree on which host is the frontend.
 
 A stored page is also kept as brotli and gzip copies, and the server sends the
 one the browser accepts, with `Vary: Accept-Encoding`.
@@ -203,7 +204,7 @@ one keeps its URL in Drupal by hand. It is on in an environment that has
   credentials grant the consumer signs in as that user, whose one role may
   change the consumer's preview targets and nothing else. The consumer's
   secret is set from the variable on every rollout, because a copied
-  database holds a sanitised one.
+  database has a sanitised one.
 - The frontend, as it builds and again as it starts, signs in as that
   consumer and writes its own target to it, labelled with its host. The
   build log says `Registered the preview target`, or that it is up to date.
@@ -213,15 +214,15 @@ one keeps its URL in Drupal by hand. It is on in an environment that has
   old `nuxt` pod after the new one has written the same target. Off Lagoon,
   a frontend that stops removes its target, on a Consumer Node Preview
   version that can remove one.
-- `settings.lagoon.php` leaves its own target out, so the picker shows the
+- `settings.lagoon.php` leaves its own target out. The picker then lists the
   frontend once, as **druxtjs.org** in the **Frontend** group on production.
 
 Without the variable the consumer is still made, without a secret, and
 `settings.lagoon.php` sets the target to the `nuxt` route, as before.
 
-The variable has to reach the `cli` container for the rollout, the `php`
-container for the settings and the `nuxt` container for the registration,
-so give it the runtime scope. The image builds never need it. Any random
+The `cli` container reads the variable for the rollout, the `php` container
+for the settings and the `nuxt` container for the registration, so give it
+the runtime scope. The image builds never need it. Any random
 value does, so long as every container sees the same one:
 
 ```sh
@@ -229,7 +230,7 @@ lagoon add variable -p druxtjs-org -e main -N DRUXT_NODE_PREVIEW_CLIENT_SECRET \
   -V "$(openssl rand -base64 32)" -S runtime
 ```
 
-A new variable reaches the containers on the next deployment.
+The containers get a new variable on the next deployment.
 
 `DRUXT_NODE_PREVIEW_CLIENT_SECRET` set on the project instead of one
 environment turns registration on for every environment. A copied database
@@ -242,7 +243,7 @@ The frame reads the editor's preview through the frontend's proxy, with a
 Drupal session the editor has on the frontend's own site. An editor signed
 in to Drupal only has none there. A target with a preview token needs none.
 Consumer Node Preview puts a short-lived token for the editor in the frame's
-URL, and the frontend asks for the preview with it, through its own proxy.
+URL, and the frontend requests the preview with it, through its own proxy.
 The frontend registers its target with a token wherever it registers one. To
 turn the token off in an environment, set one more variable, for the `nuxt`
 container:
@@ -270,7 +271,7 @@ Consumer Node Preview**):
   frontend against a deployed Drupal
 
 A host added on the settings form lasts until the next rollout, which imports
-the list again. Add a host for good in `drupal/config/sync`. A Cloudflare tunnel
+the list again. Add a host permanently in `drupal/config/sync`. A Cloudflare tunnel
 with its own host name is one example: it needs a domain whose DNS Cloudflare
 runs, and `druxtjs.org`'s doesn't.
 
@@ -302,16 +303,17 @@ deleting the branch removes the environment.
 Its first rollout copies production like any other environment's. After
 that it keeps its database: `lagoon/post-rollout.sh` sees the `staging/`
 branch and a database already in place, and leaves it, so a workspace
-deployed to it for review survives its own redeploys. A `release/` branch's
+deployed to it for review is still there after its redeploys. A `release/` branch's
 environment keeps its database the same way, so a release is reviewed on a
 staging site of its own, with content staged on it, before it reaches
 production. A fresh copy of
 production is a deliberate step, between reviews: remove the environment
 and create it again.
 
-`scripts/staging.sh create <name>` does the rest: it pushes `main` to the
-branch, waits for the first build, sets the environment's deploy target and
-keys from the project's variables, and deploys it again so they take. The
+`scripts/staging.sh create <name>` does the rest. It pushes `main` to the
+branch and waits for the first build. Then it sets the environment's deploy
+target and keys from the project's variables, and deploys it again so they
+take. The
 keys are described with the chain they form in
 [the backend guide](backend.md#the-chain). `scripts/staging.sh remove <name>`
 deletes the branch.
@@ -322,8 +324,8 @@ What the cutover from the druxt.js build needs, in order.
 
 1. Point the production route at this project's `nuxt` service, with
    `www.druxtjs.org` and the package subdomains (`blocks.druxtjs.org` and
-   the others) as routes on the same service; the server answers each
-   subdomain with a redirect to `druxtjs.org`, and `www.druxtjs.org`
+   the others) as routes on the same service; the server sends each
+   subdomain a redirect to `druxtjs.org`, and `www.druxtjs.org`
    redirects each path to the same path on the apex.
 2. Give `storybook.druxtjs.org` and `cms.druxtjs.org` DNS records. The
    other hosts are CNAME records to the platform's CDN, which answers TLS
@@ -334,16 +336,17 @@ What the cutover from the druxt.js build needs, in order.
    A browser that has signed in as an editor stops sending hits from then on, and
    `?no-track=1` on any page does the same for anyone else on the team
    (`?no-track=0` undoes it).
-   Nothing loads from Google until a reader allows it in the banner, and the
-   footer's Cookie settings changes that choice.
+   The page loads Google's tag only after a reader allows it in the banner,
+   and the footer's Cookie settings changes that choice.
 4. Confirm the Drupal environment variables the settings file reads, and that
    the site mail address is one the domain's SPF record allows to send.
 5. After the first deployment, check `sitemap.xml`, `robots.txt`,
    `llms.txt` and `llms-full.txt`, and that an old path such as
    `/guide/getting-started` and a legacy reference path such as
    `/api/components/DruxtEntity.html` redirect.
-6. Watch the first deployment's rollout: every restart serves errors for
-   about a minute, then the starting page, until the app has built.
+6. Watch the first deployment's rollout. After every restart the site
+   serves errors for about a minute and then the starting page until the
+   app has built.
 
 ## Rolling back
 
@@ -352,7 +355,7 @@ operation followed by a deployment, smallest first.
 
 - **A bad release of this site.** Revert the release commit on `main` and
   push, and Lagoon builds `main` again from the reverted tree. The services
-  are unchanged, so the environment takes it without recreation.
+  are unchanged, and the environment takes it without recreation.
 - **Checking an older release first.** Push a branch at a tag like
   `release/0.9.0`, and the project's branch rule deploys it as its own
   environment beside production.
@@ -377,8 +380,8 @@ operation followed by a deployment, smallest first.
   switch, including the state to restore to, is the `lagoon git url` rollback
   note kept with the project's artifacts.
 
-Before any of that: this agent cannot `lagoon ssh`, because the agent refuses
-to sign, so a command on an environment runs as a custom task through the
+Before any of that, note that `lagoon ssh` fails when the SSH agent refuses
+to sign. A command on an environment then runs as a custom task through the
 API. The database dumps and files taken before the cutover were produced that
 way, with the platform's own backups beside them.
 

@@ -114,8 +114,8 @@ checkout. It installs and builds druxt.js first, so the first run is slow.
 | The frontend                                         | A pull request with the change in `nuxt/`                                                                              |
 | The text of a page                                   | Drupal, where editors change it. The database is the source of truth, and page text is not taken as a pull request yet |
 
-The site's content is stored in production's database. A local Drupal starts
-with no pages, and edits in it stay local.
+The site's content is stored in production's database. A local Drupal has
+no pages to begin with, and edits in it are not sent anywhere.
 
 ## Druxt in the frontend
 
@@ -125,11 +125,11 @@ with no pages, and edits in it stay local.
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Pages                      | Each section page resolves its path with the Druxt router, then renders the Drupal page with `<DruxtEntity mode="full">`.                                                                                                                                                                                                          |
 | Wrappers                   | `nuxt/components/druxt/` holds the wrapper components Druxt finds by name. The page is `entity/node/DocPageFull.vue`, with one component per paragraph type in `entity/paragraph/`. The rest are fields (`field/`), layout sections (`layout-paragraph/`), blocks (`block/`), block regions (`block-region/`) and menus (`menu/`). |
-| Display settings           | druxt-schema reads Drupal's view and form displays when the app builds, so the frontend follows the display settings editors change in Drupal.                                                                                                                                                                                     |
+| Display settings           | druxt-schema reads Drupal's view and form displays when the app builds. The frontend then follows the display settings editors change in Drupal.                                                                                                                                                                                   |
 | Layout                     | druxt-layout-paragraphs renders the page's layout sections.                                                                                                                                                                                                                                                                        |
 | Header, sidebar and footer | druxt-blocks renders the blocks placed in the `druxtjs` theme's regions in Drupal. The theme and the site's name and logo come from the `druxtjs_org` consumer's decoupled settings, read at build by `nuxt/modules/decoupled-settings`.                                                                                           |
 | UI                         | `nuxt/components/dui/` holds presentational components with no Drupal dependency: code blocks, diagrams, rich text and columns. They will move to the shared Druxt UI library.                                                                                                                                                     |
-| Playground                 | `nuxt/components/global/DruxtExample.vue` renders any Druxt component under a runtime of its own for the chosen backend (`nuxt/utils/druxt-runtime.js`), with what it knows about each component in `nuxt/utils/live-examples.js`. The same card sits on the module and component reference pages.                                 |
+| Playground                 | `nuxt/components/global/DruxtExample.vue` renders any Druxt component under a runtime of its own for the chosen backend (`nuxt/utils/druxt-runtime.js`), with what it knows about each component in `nuxt/utils/live-examples.js`. The same card is on the module and component reference pages.                                   |
 
 To change how something looks, find the wrapper name Druxt looked for (the Vue devtools show it), and add a component at the matching path under `nuxt/components/druxt/`. [Component resolution](https://druxtjs.org/explanation/component-resolution) explains the naming.
 

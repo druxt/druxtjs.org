@@ -2,7 +2,7 @@
 
 Thanks for helping. This repository is the [druxtjs.org](https://druxtjs.org)
 documentation site, with a Drupal backend and a Nuxt frontend. The backend
-holds the content model and the site's configuration.
+stores the content model and the site's configuration.
 
 ## Repositories
 
@@ -25,7 +25,7 @@ npm run dev
 ```
 
 `npm install` also enables the git hooks. If you skipped install scripts, run
-`npm run hooks:install`, or the hooks stay on disk doing nothing.
+`npm run hooks:install` to enable them.
 
 [docs/backend.md](docs/backend.md) covers page history and previews.
 
@@ -48,8 +48,8 @@ PHPUnit yourself, run `vendor/bin/phpunit` in `drupal/` after
 [Conventional Commits](https://www.conventionalcommits.org). The commit-msg
 hook checks them, and the pipeline checks every commit in the merge request.
 
-Title a pull request the same way. A squash merge makes the title the commit
-subject, so a prose title passes review and then breaks the next push to the
+Title a pull request the same way. Squash merges make the title the commit
+subject. A prose title passes review and then breaks the next push to the
 target branch.
 
 ## Configuration
@@ -65,14 +65,14 @@ The site is versioned by [Semantic Versioning](https://semver.org/), and
 the launch of Druxt 1.0.0, which the site will celebrate as its own 1.0.0.
 
 A release dates the changelog's Unreleased section, bumps the `version` in
-both `package.json` files, and tags the commit `v` followed by the number, for
-example `v0.9.0`.
+both `package.json` files, and tags the commit `v` followed by the number, such
+as `v0.9.0`.
 
 ## What not to put in a file
 
-This repository is public. Nothing that resolves only on a private network may
-reach a tracked file, whether as a URL, in a comment or in a patch
-description. `npm run lint:private` checks this and runs in the pipeline. To
+This repository is public. A tracked file never names anything that resolves
+only on a private network. That covers URLs, comments and patch descriptions
+alike. `npm run lint:private` checks this and runs in the pipeline. To
 cite something internal, describe it without the URL. A public equivalent,
 such as a drupal.org issue, can be linked instead.
 
