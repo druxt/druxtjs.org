@@ -1,5 +1,5 @@
 {
-    "_hash": "701d3039aef4e32d34fb0e193a614a3adcad8a988e5d4e2ba18a6e304af0bc57",
+    "_hash": "d651a730488a0930a4f9bc8fbb8b96feb55857bef2dee24f170522f0201b55f7",
     "patches": {
         "drupal/core": [
             {
@@ -50,7 +50,7 @@
                 "package": "drupal/decoupled_settings",
                 "description": "Expose the theme's regions, and let a consumer select its theme",
                 "url": "https://github.com/Decipher/decoupled_settings/pull/15.diff",
-                "sha256": "8d0086ba8c96616acb34f5da681a8aac0a1f643be64db95354ecce1fca97213c",
+                "sha256": "70e33ce6f683a66a0cc9279b637d11f50315c61bb166d9c4edb050bc993e7989",
                 "depth": 1,
                 "extra": {
                     "provenance": "root"
