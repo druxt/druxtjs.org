@@ -4,6 +4,7 @@ exposed_objects:
   - system.site
 expose_theme_settings: true
 expose_theme_manifest: true
+selectable_themes: {  }
 excluded_keys:
   - 'system.site:mail'
   - 'system.site:mail_notification'
