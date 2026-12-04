@@ -34,6 +34,14 @@ Druxt 1.0.0.
   Canvas Headless arrived, the install stopped because Canvas asked for a
   service that only the site's own module named, and that module is not
   installed yet at that point.
+- A signed-in reader whose sign-in Drupal no longer accepts sees "Your
+  sign-in has expired", with a 401, rather than "Page not found". A page
+  their account may not read says so, with a 403. A page that doesn't exist
+  is still a 404.
+- A page Drupal no longer holds, such as one deleted since its path was
+  looked up, is "Page not found" rather than an error page. An editor's
+  version falls back to the published page only when Drupal refuses it or
+  has none, so an outage is no longer shown as the published page.
 
 ## [0.21.0] - 2026-11-24
 
