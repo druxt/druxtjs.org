@@ -42,8 +42,9 @@ Druxt 1.0.0.
   looked up, is "Page not found" rather than an error page. An editor's
   version falls back to the published page only when Drupal refuses it or
   has none, so an outage is no longer shown as the published page.
-- A redirect saved in Drupal now works on every path except a module page
-  the site has its own README for, through Druxt's own router. A path no
+- A redirect saved in Drupal now works on every path except the pages the
+  site writes itself: a module page with its own README, and the generated
+  `/how-to/contributing`. It goes through Druxt's own router. A path no
   page claims goes to DruxtRouter's catch-all route, and a section or module
   path with no page asks DruxtRouter too. Before, a redirect from the root,
   from `/modules` or to the API reference showed "Page not found".
