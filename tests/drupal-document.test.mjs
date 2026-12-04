@@ -58,6 +58,24 @@ describe('fetchDrupalPage', () => {
       '/Tutorials/Getting-Started'
     )
     assert.equal(doc.redirect, '/tutorials/getting-started')
+    // Another spelling of the alias is the same page, for good.
+    assert.equal(doc.redirectStatus, 301)
+  })
+
+  test('sends a redirect saved in Drupal with the status Drupal saved it with', async () => {
+    // Drupal's redirect, as the router hands it over with the page it reaches.
+    const moved = (status) => ({
+      ...page,
+      redirect: [{ from: '/how-to/old', to: '/how-to/new', status }],
+    })
+    const temporary = await fetchDrupalPage(store(moved('302'), '/how-to/new', node), '/how-to/old')
+    assert.equal(temporary.redirect, '/how-to/new')
+    assert.equal(temporary.redirectStatus, 302)
+    const permanent = await fetchDrupalPage(store(moved('301'), '/how-to/new', node), '/how-to/old')
+    assert.equal(permanent.redirectStatus, 301)
+    // A status no redirect can have is sent as a temporary one.
+    const odd = await fetchDrupalPage(store(moved('200'), '/how-to/new', node), '/how-to/old')
+    assert.equal(odd.redirectStatus, 302)
   })
 
   test('asks for the page with its body included, each type trimmed to its display', async () => {

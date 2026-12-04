@@ -38,4 +38,11 @@ test("the routes that claim a path first answer one they cannot render as DruxtR
     assert.match(read(file), /return notFound\(context\)/, file)
   }
   assert.match(read('nuxt/lib/not-found.js'), /await DruxtRouter\.middleware\(context\)/)
+  // DruxtRouter's own answer stands: a redirect, or Drupal's refusal of the path.
+  assert.match(read('nuxt/lib/not-found.js'), /if \(!context\._redirected && !context\._errored\)/)
+  // A redirect is sent with the status the page's answer carries.
+  assert.match(
+    read('nuxt/components/app/SectionDocument.vue'),
+    /redirect\(document\.redirectStatus, document\.redirect, route\.query\)/
+  )
 })

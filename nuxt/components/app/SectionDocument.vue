@@ -52,8 +52,9 @@ export default {
       // Drupal refused the request: an expired sign-in, or a page this
       // account may not read. Its status, not "not found".
       if (document.error) return error(document.error)
-      // Drupal matches aliases in any case; one spelling is the page.
-      if (document.redirect) return redirect(301, document.redirect, route.query)
+      // A redirect saved in Drupal, or another spelling of the alias: Drupal
+      // matches aliases in any case, and one spelling is the page.
+      if (document.redirect) return redirect(document.redirectStatus, document.redirect, route.query)
       // Siblings in the docs menu's order, the section landing first.
       const top = store.state.menu.find((item) => (item.props || {}).to === `/${section}`)
       // Drupal's menu also lists the landing among its own children; keep it once.
