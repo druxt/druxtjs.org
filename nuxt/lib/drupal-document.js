@@ -150,6 +150,25 @@ export const refusal = (error) => {
  * @returns {Promise<object|null>} The page, `{ error }` when Drupal refused
  *   the request, or null when no page has the path.
  */
+/**
+ * The status a redirect from the page's path is sent with.
+ *
+ * A redirect saved in Drupal keeps the status Drupal saved it with, as
+ * DruxtRouter's middleware sends it, so a temporary one is not cached by the
+ * browser as permanent. Another spelling of the alias is the same page, for
+ * good.
+ *
+ * @param {object} [route] - The router's route for the path.
+ * @param {string} redirect - Where the router sends the request instead.
+ * @returns {number} The redirect's HTTP status.
+ */
+const redirectStatus = (route, redirect) => {
+  const [saved] = (route || {}).redirect || []
+  if (!saved || saved.to !== redirect) return 301
+  const status = Number(saved.status)
+  return status >= 300 && status < 400 ? status : 302
+}
+
 export const fetchDrupalPage = async (store, path) => {
   const { route, redirect } = (await store.dispatch('druxtRouter/get', path)) || {}
   const refused = refusal((route || {}).error)
@@ -215,6 +234,7 @@ export const fetchDrupalPage = async (store, path) => {
     // Where the router sends this request instead: Drupal's redirect for it,
     // or its alias when the path only differs from the alias in case.
     redirect: redirect || null,
+    redirectStatus: redirect ? redirectStatus(route, redirect) : null,
     type,
     uuid: entity.uuid,
     title: data.attributes.title,
