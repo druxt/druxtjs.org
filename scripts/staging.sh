@@ -159,9 +159,18 @@ create() {
 
   # The remote's own ref, not a local branch of the same name, which may
   # be behind or ahead of what Lagoon builds from.
+  # Fetched from the address the push goes to, which a remote's push URL can
+  # set apart from its fetch address, and into a ref of this run's own:
+  # another fetch in this checkout replaces FETCH_HEAD.
   echo "Pushing $remote's $from to $branch."
-  git fetch --no-tags "$remote" "$from" || fail "Could not fetch $from from $remote."
-  git push "$remote" "FETCH_HEAD:refs/heads/$branch"
+  push_url="$(git remote get-url --push "$remote" 2>/dev/null || echo "$remote")"
+  source_ref="refs/staging-source/$$"
+  git fetch --no-tags "$push_url" "+refs/heads/$from:$source_ref" || fail "Could not fetch $from from $remote."
+  if ! git push "$remote" "$source_ref:refs/heads/$branch"; then
+    git update-ref -d "$source_ref"
+    fail "Could not push $branch to $remote."
+  fi
+  git update-ref -d "$source_ref"
 
   echo "Waiting for Lagoon to notice the branch."
   attempts=0
