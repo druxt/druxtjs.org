@@ -42,6 +42,9 @@ Druxt 1.0.0.
   looked up, is "Page not found" rather than an error page. An editor's
   version falls back to the published page only when Drupal refuses it or
   has none, so an outage is no longer shown as the published page.
+- The page cache no longer keeps a page that sends `Cache-Control: no-store`
+  or `private`, such as an editor's preview, and drops a copy it had. Before,
+  it kept every page that answered 200.
 
 ## [0.21.0] - 2026-11-24
 
