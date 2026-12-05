@@ -11,15 +11,18 @@
       </div>
     </AppProse>
 
-    <AppNextSteps v-if="!isLanding" :next="nextSteps" :sibling="next" :prev="prev" />
-    <AppDocFooter v-else :prev="prev" :next="next" />
+    <!-- Where to go next: the display's own field, then the docs menu's way
+         back. A page with no next steps of its own gets the menu's next page. -->
+    <footer v-if="!isLanding" class="mt-12 pt-6 border-t border-base-300 flex flex-col gap-3">
+      <slot name="field_next" />
+      <DruxtMenu name="docs" variant="pager" compact :next-fallback="!hasNext" />
+    </footer>
+    <DruxtMenu v-else name="docs" variant="pager" />
   </article>
 </template>
 
 <script>
 import routedPage from '~/mixins/routed-page'
-import sectionSiblings from '~/mixins/section-siblings'
-import { nextSteps } from '~/lib/drupal-document'
 
 /**
  * A documentation page, as DruxtEntity renders it in the full display: the
@@ -31,7 +34,7 @@ import { nextSteps } from '~/lib/drupal-document'
  * through druxt-layout-paragraphs and this site's paragraph wrappers.
  */
 export default {
-  mixins: [routedPage, sectionSiblings],
+  mixins: [routedPage],
 
   // What DruxtEntity asks Drupal for when this wrapper renders the page: the
   // body's paragraphs with their media in the same request, and the fields
@@ -41,24 +44,19 @@ export default {
   druxt: {
     query: {
       include: ['field_content', 'field_content.field_media', 'field_content.field_media.field_media_image'],
-      fields: ['title', 'field_toc', 'moderation_state', 'drupal_internal__nid', 'field_next', 'field_section', 'field_is_landing'],
+      fields: ['title', 'field_toc', 'moderation_state', 'drupal_internal__nid', 'field_section', 'field_is_landing'],
       schema: true,
       bypassCache: ({ $auth }) => Boolean($auth && $auth.loggedIn),
     },
   },
 
-  data: () => ({
-    // The editor's "Where to go next" pages, as they are now.
-    nextSteps: [],
-  }),
-
-  async fetch() {
-    if (!this.isLanding) this.nextSteps = await nextSteps(this.$store, this.attributes.field_next)
+  fetch() {
     this.announce()
   },
 
   computed: {
     isLanding: ({ attributes }) => Boolean(attributes.field_is_landing),
+    hasNext: ({ attributes }) => (attributes.field_next || []).length > 0,
   },
 }
 </script>

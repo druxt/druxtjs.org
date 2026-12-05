@@ -34,6 +34,15 @@ Druxt 1.0.0.
   override the router. The Nuxt pages that resolved their own paths for the
   tutorials, the how-to guides, the explanations, `/mcp` and `/privacy` are
   gone.
+- A page's next steps, its pager and the breadcrumb are Druxt's own
+  components. "Where to go next" is the page's `field_next`, shown on the
+  full display and drawn by a DruxtField wrapper, which renders each linked
+  page with DruxtEntity in its teaser display. The previous and next pages
+  are a DruxtMenu wrapper over the docs menu. The breadcrumb is
+  DruxtBreadcrumb with the site's wrapper, and a generated page passes it a
+  trail as its value. The library that looked the next pages up, the mixin
+  that read a section's pages and the menu the store loaded by hand are
+  gone.
 - A signed-in editor's revision and diff are read from the URL before the
   page is, in a route middleware. A revision Drupal refuses falls back to
   the published page in the plugin that asks for revisions.

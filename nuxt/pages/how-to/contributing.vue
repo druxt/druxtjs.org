@@ -2,12 +2,12 @@
   <article>
     <AppPageHeader :title="document.title" :description="document.description" />
     <AppProse :document="document" />
-    <AppDocFooter :prev="prev" :next="next" />
+    <!-- The page's neighbours, from the docs menu, which lists it. -->
+    <DruxtMenu name="docs" variant="pager" />
   </article>
 </template>
 
 <script>
-import sectionSiblings from '~/mixins/section-siblings'
 import { seoHead } from '~/utils/seo'
 import { documentDescription } from '~/utils/content'
 
@@ -18,7 +18,6 @@ import { documentDescription } from '~/utils/content'
  */
 export default {
   name: 'ContributingPage',
-  mixins: [sectionSiblings],
   async asyncData({ $content, error, route, store }) {
     let document
     try {
