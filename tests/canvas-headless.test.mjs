@@ -175,7 +175,19 @@ describe('Canvas Headless page results', () => {
     readFileSync(new URL(`../nuxt/modules/canvas-headless/${file}`, import.meta.url), 'utf8')
 
   test('a path Drupal redirects is followed, not drawn', () => {
-    assert.match(read('page.vue'), /if \(data\.page\.redirect\) return redirect\(/)
+    assert.match(read('page.vue'), /if \(to\) return redirect\(/)
+  })
+
+  test("a draft session draws an aliased page where the editor opened it, the front page's apart", () => {
+    const source = read('page.vue')
+    assert.match(
+      source,
+      /if \(to && data\.session\.enabled && to\.url !== FRONT_PATH\) \{\s+data = await load\(to\.url, req\)/
+    )
+    assert.match(
+      source,
+      /if \(data\.page && !data\.page\.redirect\) return \{ \.\.\.data, path: to\.url \}/
+    )
   })
 
   test('a refresh that fails or redirects reloads the document', () => {
