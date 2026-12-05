@@ -20,7 +20,10 @@
       <AppSidebar :open="sidebar" @close="sidebar = false" @open-search="searchOpen = true" />
 
       <main id="main" class="min-w-0 px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
-        <AppBreadcrumbBar />
+        <!-- A page Drupal holds: DruxtBreadcrumb resolves its trail. A generated
+             page has no Drupal route, so its trail is handed over as the value. -->
+        <DruxtBreadcrumb v-if="routed" key="drupal" />
+        <DruxtBreadcrumb v-else :key="$route.path" :value="generatedCrumbs" />
         <!-- Module identity chrome, in the layout so it survives navigation
              between a module's pages. On other routes it renders only the
              slot. -->
@@ -67,6 +70,8 @@
 <script>
 import { trapTab } from '~/utils/focus'
 import { badgeOf, titleOf } from '~/lib/version-badge'
+import { generatedCrumbs } from '~/utils/crumbs'
+import { modulePkgs } from '~/components/app/icon/module'
 
 export default {
   data: () => ({
@@ -84,6 +89,14 @@ export default {
     isDocs: ({ $route }) =>
       $route.name !== 'canvas-headless-page' &&
       !['/', '/login', '/callback'].includes($route.path.replace(/(.)\/$/, '$1')),
+    /** Whether DruxtRouter's catch-all route answers this path: a page Drupal holds. */
+    routed: ({ $route }) => $route.name === 'druxt-router',
+    /** A generated page's breadcrumb, titled by the recent-documents store the page records itself into. */
+    generatedCrumbs({ $route, $store }) {
+      const path = $route.path.replace(/(.)\/$/, '$1')
+      const { text: title } = ($store.state.recent || []).find((o) => (o.to || '').replace(/(.)\/$/, '$1') === path) || {}
+      return generatedCrumbs({ path, menu: $store.state.menu, modules: $store.state.modules || [], packages: modulePkgs, title })
+    },
     /** The playground has no prose to cap and no headings to list. */
     wide: ({ $route }) => $route.path.replace(/\/$/, '') === '/playground',
   },

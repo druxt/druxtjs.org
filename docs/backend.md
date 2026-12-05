@@ -333,6 +333,18 @@ gave it. The first link is the page's **Next**, drawn large at the end of the pa
 the rest follow under **Also**. A page with no links takes the next page in
 the docs menu as its Next, so none ends without a way on.
 
+The field is on the page's full display, and
+`nuxt/components/druxt/field/LinkFieldNext.vue` is its DruxtField wrapper.
+It resolves a link to a page of this site with DruxtRouter and renders the
+page with DruxtEntity in its teaser display. The way back, and the next
+page where the field is empty, are the docs menu's: `DruxtMenu` with the
+`pager` variant of `nuxt/components/druxt/menu/Docs.vue`.
+
+The breadcrumb is `DruxtBreadcrumb`, drawn by
+`nuxt/components/druxt/breadcrumb/Default.vue`. A generated page has no
+Drupal route, so the layout passes the component a trail from
+`nuxt/utils/crumbs.js` as its value.
+
 The release that made this moved every hand-written list once, in
 `druxtjsorg_deploy_next_steps()`: each page's section into its field, and
 each landing's list out of its text, with the "Pages in this section" block
