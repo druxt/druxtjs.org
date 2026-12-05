@@ -1,14 +1,28 @@
-<script>
-import DocPageFull from './DocPageFull.vue'
+<template>
+  <div class="nuxt-content">
+    <slot name="field_content" />
+  </div>
+</template>
 
+<script>
 /**
- * A troubleshooting issue's fix: its blocks, read the way a page's body is,
- * at the revision a signed-in editor has chosen.
- *
- * Only the troubleshooting page's Issues list renders it. An issue has no
- * page of its own, so its title and summary are the list's, not this.
+ * A troubleshooting issue's fix, as the troubleshooting page's Issues list
+ * shows it under the issue's title: the issue's blocks alone.
  */
 export default {
-  extends: DocPageFull,
+  inheritAttrs: false,
+  // The fix's blocks and their media, in the issue's own request.
+  druxt: {
+    query: {
+      include: ['field_content', 'field_content.field_media', 'field_content.field_media.field_media_image'],
+      schema: true,
+    },
+  },
+  props: {
+    entity: { type: Object, default: undefined },
+    fields: { type: [Object, Boolean], default: undefined },
+    schema: { type: Object, default: undefined },
+    value: { type: Object, default: undefined },
+  },
 }
 </script>

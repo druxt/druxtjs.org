@@ -1,0 +1,26 @@
+<template>
+  <DruxtEntity :key="key" v-bind="route.props" mode="full" />
+</template>
+
+<script>
+import { DruxtRouterMixin } from 'druxt-router'
+
+/**
+ * DruxtRouter's wrapper for an entity's route: the entity in its full
+ * display, as druxt-entity's own wrapper renders it.
+ *
+ * Keyed by the revision a signed-in editor is reading, so that choosing
+ * another revision reads the page again. The front page is a page of its
+ * own, so every entity route is this one.
+ */
+export default {
+  name: 'DruxtRouterEntityNotFront',
+  mixins: [DruxtRouterMixin],
+  computed: {
+    key() {
+      const version = this.$auth && this.$auth.loggedIn ? this.$store.state.editor.version : 'published'
+      return `${((this.route || {}).props || {}).uuid}@${version}`
+    },
+  },
+}
+</script>

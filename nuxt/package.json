@@ -37,7 +37,7 @@
     "druxt-blocks": "0.18.2",
     "druxt-breadcrumb": "0.18.0",
     "druxt-entity": "0.29.2",
-    "druxt-layout-paragraphs": "0.4.1",
+    "druxt-layout-paragraphs": "patch:druxt-layout-paragraphs@npm%3A0.4.1#./patches/druxt-layout-paragraphs-0.4.1.patch",
     "druxt-menu": "0.22.2",
     "druxt-router": "patch:druxt-router@npm%3A0.32.1#./patches/druxt-router-0.32.1.patch",
     "druxt-schema": "0.12.2",

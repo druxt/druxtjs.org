@@ -11563,6 +11563,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"druxt-layout-paragraphs@patch:druxt-layout-paragraphs@npm%3A0.4.1#./patches/druxt-layout-paragraphs-0.4.1.patch::locator=druxtjs-org%40workspace%3A.":
+  version: 0.4.1
+  resolution: "druxt-layout-paragraphs@patch:druxt-layout-paragraphs@npm%3A0.4.1#./patches/druxt-layout-paragraphs-0.4.1.patch::version=0.4.1&hash=137316&locator=druxtjs-org%40workspace%3A."
+  checksum: 0a978242d1e362614b7d06a2fcf5a5f8f19508ee8a12015bcb4960f37bc3d286c6e5ee1f5491691372f706a6d57e9e758c3d1cb13babe6a4e9f283b733dd0caa
+  languageName: node
+  linkType: hard
+
 "druxt-menu@npm:0.22.2":
   version: 0.22.2
   resolution: "druxt-menu@npm:0.22.2"
@@ -11741,7 +11748,7 @@ __metadata:
     druxt-blocks: 0.18.2
     druxt-breadcrumb: 0.18.0
     druxt-entity: 0.29.2
-    druxt-layout-paragraphs: 0.4.1
+    druxt-layout-paragraphs: "patch:druxt-layout-paragraphs@npm%3A0.4.1#./patches/druxt-layout-paragraphs-0.4.1.patch"
     druxt-menu: 0.22.2
     druxt-router: "patch:druxt-router@npm%3A0.32.1#./patches/druxt-router-0.32.1.patch"
     druxt-schema: 0.12.2

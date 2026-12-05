@@ -72,7 +72,7 @@
 
 <script>
 import { modulePkgs } from './icon/module'
-import { ISSUES_PATH, onIssuesPage, storedIssue } from '~/utils/issues'
+import { ISSUES_PATH, onIssuesPage } from '~/utils/issues'
 
 const SHORT_VIEWPORT = 800
 
@@ -82,7 +82,7 @@ const HEADING_OFFSET = 176
 export default {
   name: 'AppBreadcrumbBar',
 
-  data: () => ({ hidden: false, lastY: 0, activeHeading: null }),
+  data: () => ({ hidden: false, lastY: 0, activeHeading: null, mounted: false }),
 
   computed: {
     parts: ({ $route }) => $route.path.split('/').filter(Boolean),
@@ -196,8 +196,8 @@ export default {
         return this.close(trail)
       }
 
-      // An issue opens inside the troubleshooting page, so the page stays in
-      // the trail and the issue ends it, by its title rather than its slug.
+      // An issue's page is below the troubleshooting page, so that page stays
+      // in the trail and the issue ends it, by its title rather than its slug.
       const issue = parts.length > 2 && onIssuesPage(this.$route.path)
       trail.push({
         key: 'page',
@@ -205,10 +205,7 @@ export default {
         to: issue ? ISSUES_PATH : undefined,
         items: this.sectionDocItems.length ? this.sectionDocItems : undefined,
       })
-      if (issue) {
-        const stored = storedIssue(this.$store.state.druxt, this.$route.path.replace(/\/$/, ''))
-        trail.push({ key: 'issue', label: (stored || {}).title || this.leafTitle })
-      }
+      if (issue) trail.push({ key: 'issue', label: this.leafTitle })
       return this.close(trail)
     },
 
@@ -223,14 +220,25 @@ export default {
     },
 
     /**
-     * The current document's title, from the recent-documents store each page
-     * records itself into. The route segment is the fallback.
+     * The current document's title. A page Drupal holds is named by the
+     * route DruxtRouter resolved, which is known before anything renders. A
+     * generated page is named by the recent-documents store it records itself
+     * into. The route segment is the fallback.
      */
     leafTitle() {
-      return this.titleOf(this.$route.path.replace(/\/$/, '')) || this.prettify(this.parts[this.parts.length - 1] || '')
+      const path = this.$route.path.replace(/\/$/, '')
+      const route = (this.$store.state.druxtRouter || {}).route || {}
+      const label = route.resolvedPath === path && route.label ? String(route.label).replace(/`/g, '') : ''
+      return label || this.titleOf(path) || this.prettify(this.parts[this.parts.length - 1] || '')
     },
 
+    /**
+     * The page's headings, once the page is in the browser. The bar renders
+     * before the page does, and the heading crumb follows the reader's
+     * scroll, so the server leaves it out.
+     */
     headings() {
+      if (!this.mounted) return []
       return (this.$store.state.toc || []).filter((o) => o.depth === 2 || o.depth === 3)
     },
 
@@ -248,6 +256,7 @@ export default {
   },
 
   mounted() {
+    this.mounted = true
     this.onScroll = () => {
       this.spy()
       if (this.pinned || window.innerHeight >= SHORT_VIEWPORT) {

@@ -1,0 +1,40 @@
+uuid: 5b0f3d0e-6b53-4f44-9f0e-0c7d2b5a4e11
+langcode: en
+status: true
+dependencies:
+  config:
+    - core.entity_view_mode.node.full
+    - field.field.node.docs_issue.field_content
+    - field.field.node.docs_issue.field_description
+    - field.field.node.docs_issue.field_issue_area
+    - field.field.node.docs_issue.field_issue_search_text
+    - field.field.node.docs_issue.field_weight
+    - node.type.docs_issue
+  module:
+    - layout_paragraphs
+id: node.docs_issue.full
+targetEntityType: node
+bundle: docs_issue
+mode: full
+content:
+  field_content:
+    type: layout_paragraphs
+    label: hidden
+    settings:
+      view_mode: default
+      link: ''
+    third_party_settings: {  }
+    weight: 1
+    region: content
+  field_description:
+    type: basic_string
+    label: hidden
+    settings: {  }
+    third_party_settings: {  }
+    weight: 0
+    region: content
+hidden:
+  field_issue_area: true
+  field_issue_search_text: true
+  field_weight: true
+  links: true
