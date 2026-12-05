@@ -98,8 +98,10 @@ export default {
     /**
      * The page's paragraphs, at the revision the page names. Called by
      * fetch() and again whenever the page's list of paragraphs changes.
+     *
+     * @param {Array<object>} [only] - The paragraphs to ask for; all of them by default.
      */
-    async loadParagraphs() {
+    async loadParagraphs(only) {
     // A preview has seeded the store with the unsaved paragraphs; a fetch
     // here would replace them with the saved ones. The module clears the
     // flag and flushes those paragraphs when the reader leaves the preview.
@@ -117,7 +119,8 @@ export default {
       // keys them by uuid, so switching version must re-fetch rather than read
       // the last view's copies. A versioned view reads each paragraph at the
       // revision the node names; the published view reads the default.
-      const answers = await Promise.all(this.refs.map((ref) => this.$store.dispatch('druxt/getResource', {
+      const asked = Array.isArray(only) ? only : this.refs
+      const answers = await Promise.all(asked.map((ref) => this.$store.dispatch('druxt/getResource', {
         type: ref.type,
         id: ref.id,
         query: this.versioned ? { resourceVersion: `id:${(ref.meta || {}).target_revision_id}` } : {},
@@ -128,12 +131,13 @@ export default {
       // A paragraph the store would not give back leaves a hole in the page,
       // which reads as a broken site rather than a failed fetch. One retry
       // covers a request that lost a race; after that, say so, even for one.
-      // A 403 or 404 is Drupal's answer, not a lost race, so it gets no retry.
+      // A 403 or 404 is Drupal's answer, not a lost race, so it gets no retry:
+      // the second attempt asks for the retryable paragraphs alone.
       const unresolved = () => this.refs.filter((ref) => !this.stored(ref))
-      const retryable = this.refs.filter((ref, i) => !this.stored(ref) && worthRetrying(answers[i]))
+      const retryable = asked.filter((ref, i) => !this.stored(ref) && worthRetrying(answers[i]))
       if (retryable.length && !this.retried) {
         this.retried = true
-        return this.loadParagraphs()
+        return this.loadParagraphs(retryable)
       }
       this.missing = unresolved().length > 0
       return

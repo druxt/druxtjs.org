@@ -378,9 +378,9 @@ declare an input.
 [#3592360](https://www.drupal.org/project/canvas/issues/3592360). With Canvas
 enabled, a JSON:API collection of configuration entities answers 500 to a
 page offset. Since Druxt 0.25.2 the schema build survives that, by reading the
-displays again per entity type and per bundle, but every paged configuration
-collection still fails without the patch. Drop the patch when a Canvas release
-includes the fix.
+displays again per entity type and per bundle, as long as each bundle's
+displays fit on one page. Every paged configuration collection still fails
+without the patch. Drop the patch when a Canvas release includes the fix.
 
 ### Previewing in Canvas through the site
 

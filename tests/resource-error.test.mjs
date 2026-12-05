@@ -47,3 +47,24 @@ describe('worthRetrying', () => {
     }
   })
 })
+
+describe("a doc page's second attempt at its paragraphs", () => {
+  test('asks for the retryable paragraphs alone', async () => {
+    const { readFileSync } = await import('node:fs')
+    const source = readFileSync(
+      new URL('../nuxt/components/druxt/entity/node/DocPageFull.vue', import.meta.url),
+      'utf8'
+    )
+    // A paragraph Drupal answered 403 or 404 for is not asked for again.
+    assert.match(
+      source,
+      /const retryable = asked\.filter\(\(ref, i\) => !this\.stored\(ref\) && worthRetrying\(answers\[i\]\)\)/
+    )
+    assert.match(source, /return this\.loadParagraphs\(retryable\)/)
+    // What is still missing is counted over every paragraph, not only those asked for.
+    assert.match(
+      source,
+      /const unresolved = \(\) => this\.refs\.filter\(\(ref\) => !this\.stored\(ref\)\)/
+    )
+  })
+})
