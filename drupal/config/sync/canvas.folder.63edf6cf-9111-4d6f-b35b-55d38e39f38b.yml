@@ -10,6 +10,7 @@ dependencies:
     - canvas.component.js.mcp-install
     - canvas.component.js.modules
     - canvas.component.js.page-header
+    - canvas.component.js.playground
     - canvas.component.js.prose
     - canvas.component.js.quickstart-command
     - canvas.component.js.showcase
@@ -27,6 +28,7 @@ items:
   - js.mcp-install
   - js.modules
   - js.page-header
+  - js.playground
   - js.prose
   - js.quickstart-command
   - js.showcase

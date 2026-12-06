@@ -424,8 +424,8 @@ changing a component, and `tests/canvas-headless.test.mjs` fails when the
 two differ.
 
 The front page's seven components are there. So are a page header and a
-section of formatted text under a heading, for a page of text, and the MCP
-server's install tabs. The editor frames the front page itself. The front
+section of formatted text under a heading, for a page of text, the MCP
+server's install tabs and the playground. The editor frames the front page itself. The front
 page's own `/page/<id>` is not drawn: Drupal redirects it to `/`.
 
 ### A Canvas page at a path of its own

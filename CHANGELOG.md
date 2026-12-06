@@ -44,6 +44,11 @@ Druxt 1.0.0.
   wrapper, which the sign-in dialog shows too, and the callback is
   druxt-auth's own page.
 
+- The playground is a Canvas page at `/playground`, built from a page
+  header, a playground component and a section of text, so its words are
+  edited in Drupal. Its browser tab no longer names the component a shared
+  link opens on.
+
 - Druxt renders every Drupal page. DruxtRouter's catch-all route resolves
   the path, so a redirect, a 403 and a 404 are Drupal's answer, and a saved
   redirect is sent with the status it was saved with. DruxtEntity renders

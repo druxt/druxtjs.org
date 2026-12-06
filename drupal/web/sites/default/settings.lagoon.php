@@ -120,6 +120,7 @@ if ($frontend && getenv('CANVAS_SITE_URL')) {
         'js.mcp-install',
         'js.modules',
         'js.page-header',
+        'js.playground',
         'js.prose',
         'js.quickstart-command',
         'js.showcase',
