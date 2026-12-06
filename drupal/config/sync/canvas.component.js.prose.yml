@@ -1,0 +1,50 @@
+uuid: 04d2254a-eb72-44cc-ad8a-8237c8af2e45
+langcode: en
+status: true
+dependencies:
+  config:
+    - canvas.js_component.prose
+    - filter.format.canvas_html_block
+  module:
+    - text
+active_version: aae68112fe15f696
+versioned_properties:
+  active:
+    settings:
+      prop_field_definitions:
+        heading:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 'Use it'
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+        text:
+          required: true
+          field_type: text_long
+          field_storage_settings: {  }
+          field_instance_settings:
+            allowed_formats:
+              - canvas_html_block
+          field_widget: text_textarea
+          default_value:
+            -
+              value: '<p>Ask your agent about Druxt as you normally would.</p>'
+              format: canvas_html_block
+          expression: ℹ︎text_long␟processed
+          derived_schema_metadata:
+            string_shape:
+              contentMediaType: text/html
+              x-formatting-context: block
+    fallback_metadata:
+      slot_definitions: {  }
+label: Prose
+id: js.prose
+provider: null
+source: js
+source_local_id: prose

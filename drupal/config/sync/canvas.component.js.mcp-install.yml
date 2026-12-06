@@ -1,0 +1,18 @@
+uuid: 40505b55-fc5b-4c5f-8f9e-a0fcb662104c
+langcode: en
+status: true
+dependencies:
+  config:
+    - canvas.js_component.mcp-install
+active_version: 8fe3be948e0194e1
+versioned_properties:
+  active:
+    settings:
+      prop_field_definitions: {  }
+    fallback_metadata:
+      slot_definitions: {  }
+label: 'MCP install'
+id: js.mcp-install
+provider: null
+source: js
+source_local_id: mcp-install

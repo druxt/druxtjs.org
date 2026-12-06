@@ -1,0 +1,21 @@
+name: Prose
+machineName: prose
+status: true
+required:
+- text
+props:
+  properties:
+    heading:
+      type: string
+      title: Heading
+      description: A section heading over the text.
+      examples:
+      - Use it
+    text:
+      type: string
+      title: Text
+      contentMediaType: text/html
+      x-formatting-context: block
+      examples:
+      - '<p>Ask your agent about Druxt as you normally would.</p>'
+slots: {}

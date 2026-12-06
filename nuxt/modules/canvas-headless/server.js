@@ -259,6 +259,7 @@ module.exports = ({ rootDir }) => {
     }
     // For the page's own server render, which has this request in hand.
     req.canvasHeadless = {
+      drafting: cookies(req)[DRAFT_FLAG] === '1',
       load: async (route) => ({ page: await page(req, res, route), session: await session(req, res) }),
     }
     next()

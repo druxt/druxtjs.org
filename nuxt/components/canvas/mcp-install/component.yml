@@ -1,0 +1,7 @@
+name: MCP install
+machineName: mcp-install
+status: true
+required: []
+props:
+  properties: {}
+slots: {}
