@@ -4,15 +4,14 @@
       <h2 v-if="index && group.length" :key="`also-${index}`" class="text-xs uppercase tracking-wider text-base-content/70 mt-2">Also</h2>
       <div v-if="group.length" :key="index" :class="index ? 'grid gap-3 sm:grid-cols-2' : ''">
         <template v-for="step of group">
-          <!-- A page of this site, as it is now: its teaser, which is the card. -->
+          <!-- A page of this site, as it is now: its teaser, which is the card. The
+               first is marked as the page's Next, which the teaser draws large. -->
           <DruxtEntity
             v-if="step.entity"
             :key="step.to"
             v-bind="step.entity"
             mode="teaser"
-            :eyebrow="index ? undefined : 'Next'"
-            :large="!index"
-            :arrow="!index"
+            :data-card="index ? undefined : 'next'"
           />
           <AppPageCard
             v-else
@@ -41,6 +40,9 @@
  */
 export default {
   props: {
+    // Every DruxtField prop is declared, so none leaks as an attribute.
+    errors: { type: Array, default: undefined },
+    relationship: { type: Boolean, default: false },
     schema: { type: Object, default: () => ({}) },
     value: { type: [Array, Object], default: null },
   },
