@@ -455,6 +455,13 @@ To move a documentation page to Canvas, build the Canvas page, unpublish
 the documentation page, and give the Canvas page its alias. Both cannot
 hold the alias at once.
 
+The playground and the MCP server's page are Canvas pages the frontend has
+no copy of, so a rollout creates them: the `canvas_site_pages` deploy hook
+builds each one once, from `SitePages` in the `druxtjsorg` module. A
+documentation page that holds the path gives it up and is archived. A page
+that exists is left as it is, and so is a path whose page a workspace is
+editing, which is logged.
+
 Outside a draft session every Canvas page, the front page included, renders
 through `@druxt-contrib/canvas` from JSON:API, with this on or off. In a
 draft session it renders through the content API: only that rendering shows
