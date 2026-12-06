@@ -30,6 +30,10 @@ Druxt 1.0.0.
 
 ### Fixed
 
+- A stacked pull request runs the lint and test checks on GitHub. The
+  workflows ran only for a pull request into `develop` or `main`, so one
+  based on another pull request's branch reported no checks at all.
+
 - A fresh install of the Drupal site from its config works again. Since
   Canvas Headless arrived, the install stopped because Canvas asked for a
   service that only the site's own module named, and that module is not
