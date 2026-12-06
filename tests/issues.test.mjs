@@ -242,3 +242,12 @@ describe('onIssuesPage', () => {
     assert.ok(!onIssuesPage('/how-to'))
   })
 })
+
+describe('a hash that is not valid percent-encoding', () => {
+  test('names no issue, and does not throw', async () => {
+    const { decodeHash, slugFromHash } = await import('../nuxt/utils/issues.js')
+    assert.equal(decodeHash('#%E0%A4%A'), '')
+    assert.equal(decodeHash('#cors%20error'), 'cors error')
+    assert.equal(slugFromHash('#%E0%A4%A', [{ slug: 'cors', title: 'CORS' }]), '')
+  })
+})

@@ -71,7 +71,7 @@
 
 <script>
 import { COPY_STATES, copyText } from '~/utils/copy-button'
-import { ISSUE_TYPE, ISSUES_PATH, areaFromQuery, chipsOf, groupByArea, issueOf, slugFromHash } from '~/utils/issues'
+import { ISSUE_TYPE, ISSUES_PATH, areaFromQuery, chipsOf, decodeHash, groupByArea, issueOf, slugFromHash } from '~/utils/issues'
 
 /** What each issue's fix renders, fetched for every issue in one request. */
 const INCLUDE = ['field_content', 'field_content.field_media', 'field_content.field_media.field_media_image']
@@ -165,8 +165,10 @@ export default {
      */
     toggled(issue, event) {
       if (!issue.slug) return
+      // Closed by the reader: following its hash again opens it again.
+      if (!event.target.open && this.opened === issue.slug) this.opened = ''
       const { pathname, search, hash } = window.location
-      const named = decodeURIComponent(hash.slice(1)) === issue.slug
+      const named = decodeHash(hash) === issue.slug
       if (event.target.open === named) return
       window.history.replaceState(window.history.state, '', `${pathname}${search}${event.target.open ? `#${issue.slug}` : ''}`)
     },

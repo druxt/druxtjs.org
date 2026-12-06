@@ -46,8 +46,18 @@ export default {
   },
 
   methods: {
-    /** Tells the layout about the page the route names. */
-    announce() {
+    /**
+     * Tells the layout about the page the route names. A page DruxtRouter
+     * resolved and DruxtEntity could not read is answered with Nuxt's error
+     * page, at the status of the read, and not an empty page at 200.
+     */
+    async announce() {
+      if (this.$attrs['data-routed'] !== undefined && !(this.entity || {}).id) {
+        const { type, uuid: id } = ((this.$store.state.druxtRouter || {}).route || {}).props || {}
+        const read = await this.$store.dispatch('druxt/getResource', { type, id }).catch((error) => ({ error }))
+        const { statusCode, response } = (read || {}).error || {}
+        return this.$nuxt.error({ statusCode: statusCode || (response || {}).status || 503, message: 'The page could not be read.' })
+      }
       if (!this.isRoute) return
       this.$store.commit('addRecent', { text: this.plainTitle, to: this.$route.path })
       this.$store.commit('setToc', this.attributes.field_toc || [])

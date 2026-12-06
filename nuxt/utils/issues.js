@@ -162,8 +162,22 @@ export const groupByArea = (issues, toc = []) => {
  * @param {Array<object>} issues - Issues from issueOf().
  * @returns {string} The issue's slug, or an empty string when no issue has it.
  */
+/**
+ * A URL's hash, decoded. One that is not valid percent-encoding names nothing.
+ *
+ * @param {string} hash - The hash, with or without its `#`.
+ * @returns {string} The decoded hash, or an empty string.
+ */
+export const decodeHash = (hash) => {
+  try {
+    return decodeURIComponent(String(hash || '').replace(/^#/, ''))
+  } catch (error) {
+    return ''
+  }
+}
+
 export const slugFromHash = (hash, issues) => {
-  const id = decodeURIComponent(String(hash || '').replace(/^#/, ''))
+  const id = decodeHash(hash)
   const found = id && issues.find((issue) => issue.slug && (issue.slug === id || headingId(issue.title) === id))
   return found ? found.slug : ''
 }

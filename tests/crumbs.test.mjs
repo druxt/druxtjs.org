@@ -91,7 +91,7 @@ describe('the breadcrumb, the Druxt way', () => {
   const layout = readFileSync(new URL('../nuxt/layouts/default.vue', import.meta.url), 'utf8')
 
   test('a page Drupal holds asks DruxtBreadcrumb, and a generated page hands it a trail', () => {
-    assert.match(layout, /<DruxtBreadcrumb v-if="routed" key="drupal" \/>/)
+    assert.match(layout, /<DruxtBreadcrumb v-if="routed" :key="`drupal:\$\{\$route\.path\}`" \/>/)
     assert.match(
       layout,
       /<DruxtBreadcrumb v-else :key="\$route\.path" :value="generatedCrumbs" \/>/

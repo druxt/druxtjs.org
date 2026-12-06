@@ -31,12 +31,14 @@ export default {
       include: ['field_content', 'field_content.field_media', 'field_content.field_media.field_media_image'],
       fields: ['title', 'path', 'field_toc', 'moderation_state', 'drupal_internal__nid'],
       schema: true,
-      bypassCache: ({ $auth }) => Boolean($auth && $auth.loggedIn),
+      // Not in a preview: the preview module put the unsaved page in the store,
+      // and reading it again would show the saved one.
+      bypassCache: ({ $auth, $route }) => Boolean($auth && $auth.loggedIn) && ($route || {}).name !== 'druxt-node-preview',
     },
   },
 
   fetch() {
-    this.announce()
+    return this.announce()
   },
 
   computed: {

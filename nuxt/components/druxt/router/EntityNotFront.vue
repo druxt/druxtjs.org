@@ -1,5 +1,6 @@
 <template>
-  <DruxtEntity :key="key" v-bind="route.props" mode="full" />
+  <!-- Marked as the page the route names, so its wrapper answers a read that failed with an error page. -->
+  <DruxtEntity :key="key" v-bind="route.props" mode="full" data-routed />
 </template>
 
 <script>
