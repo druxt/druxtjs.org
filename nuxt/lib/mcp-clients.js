@@ -7,7 +7,9 @@
 export const mcpClients = (url) => {
   const json = (value) => JSON.stringify(value, null, 2)
   // Cursor's install link carries the server's settings, without its name.
-  const cursor = btoa(JSON.stringify({ url }))
+  // Nuxt's dev server renders in a sandbox with no btoa, so Node encodes it.
+  const base64 = (text) => (typeof btoa === 'function' ? btoa(text) : Buffer.from(text).toString('base64'))
+  const cursor = base64(JSON.stringify({ url }))
   return [
     {
       name: 'Claude Code',
