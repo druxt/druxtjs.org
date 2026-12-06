@@ -22,7 +22,7 @@
       <main id="main" class="min-w-0 px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
         <!-- A page Drupal holds: DruxtBreadcrumb resolves its trail. A generated
              page has no Drupal route, so its trail is handed over as the value. -->
-        <DruxtBreadcrumb v-if="routed" key="drupal" />
+        <DruxtBreadcrumb v-if="routed" :key="`drupal:${$route.path}`" />
         <DruxtBreadcrumb v-else :key="$route.path" :value="generatedCrumbs" />
         <!-- Module identity chrome, in the layout so it survives navigation
              between a module's pages. On other routes it renders only the

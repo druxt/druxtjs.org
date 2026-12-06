@@ -22,9 +22,10 @@ export default {
     value: { type: Object, default: undefined },
   },
   computed: {
-    title: ({ entity }) => (entity.attributes || {}).title || '',
+    // A page that could not be read keeps the link its reference stored.
+    title: ({ entity, $attrs }) => (entity.attributes || {}).title || $attrs['data-title'] || '',
     description: ({ entity }) => (entity.attributes || {}).field_description || '',
-    to: ({ entity }) => ((entity.attributes || {}).path || {}).alias || '',
+    to: ({ entity, $attrs }) => ((entity.attributes || {}).path || {}).alias || $attrs['data-to'] || '',
     /** The page's Next: the large card, with an arrow. */
     next: ({ $attrs }) => $attrs['data-card'] === 'next',
   },

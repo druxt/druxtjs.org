@@ -14,6 +14,9 @@ import { applyVersion, publishedFallback } from '~/lib/working-copy'
  * @param {object} context.app - The root Vue app options, carrying $druxt and $auth.
  * @param {object} context.store - The Vuex store.
  */
+/** The revision a request URL asks for, or null. */
+const versionOf = (url) => new URL(url, 'http://localhost').searchParams.get('resourceVersion')
+
 export default ({ app, store }) => {
   const build = app.$druxt.buildQueryUrl.bind(app.$druxt)
   app.$druxt.buildQueryUrl = (url, query) => {
@@ -26,7 +29,11 @@ export default ({ app, store }) => {
     const { config, response } = error || {}
     const published = config && response && publishedFallback(config.url, response.status)
     if (!published) return Promise.reject(error)
-    store.commit('setEditorVersion', 'published')
+    // The toolbar follows only a refusal of the version it still selects: an
+    // older request may be refused after the editor chose another.
+    if (versionOf(config.url) === versionOf(applyVersion(published, store.state.editor.version))) {
+      store.commit('setEditorVersion', 'published')
+    }
     return app.$druxt.axios.request({ ...config, url: published })
   })
 }

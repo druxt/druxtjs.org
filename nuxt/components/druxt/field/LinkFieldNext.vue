@@ -12,6 +12,8 @@
             v-bind="step.entity"
             mode="teaser"
             :data-card="index ? undefined : 'next'"
+            :data-title="step.title"
+            :data-to="step.to"
           />
           <AppPageCard
             v-else
