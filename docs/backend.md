@@ -464,7 +464,8 @@ turning this on or off never leaves it broken:
   styles: only that rendering shows a draft and can be selected.
 - A page with any of the site's components renders through the content API
   with this on. A component of Drupal's on the same page shows as Drupal's
-  markup. With this off, the built-in front page renders.
+  markup. With this off, it renders through `@druxt-contrib/canvas`, from
+  the same components.
 
 A page built from Drupal's components shows in the editor as bare markup,
 because only the site's components are drawn there as the site draws them.
@@ -475,7 +476,7 @@ version, and the page's unsaved draft is dropped. A page a workspace is
 editing moves inside that workspace instead, and the live page follows
 when the workspace publishes. A page that does not validate is left as it
 is and logged, and the rollout goes on. Turning this off afterwards leaves
-the built-in front page.
+the page as it is, rendered from JSON:API.
 
 Framed by the editor, the page stands alone, without the site's header and
 footer, so an editor arranges the page and not the site around it. Anywhere

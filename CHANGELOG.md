@@ -29,7 +29,10 @@ Druxt 1.0.0.
   head and a table of contents, and it is in the sitemap, `llms.txt`, search
   and the docs MCP server. A page header, a section of formatted text and
   the MCP server's install tabs are new components for it. Canvas's editor
-  draws an aliased page's draft where it opens it.
+  draws an aliased page's draft where it opens it. The front page's Canvas
+  page renders through DruxtEntity too, so with Canvas Headless off it is
+  drawn from the same components and no longer falls back to the built-in
+  page.
 
 ### Changed
 

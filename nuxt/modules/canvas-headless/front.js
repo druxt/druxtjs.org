@@ -7,9 +7,6 @@ import { hasOwn } from './tree.js'
 /** The Drupal path of the front page's Canvas page. The site answers it at `/`. */
 export const FRONT_PATH = '/home'
 
-/** How Canvas names one of the site's own components in a page's list. */
-const OWN = 'js.'
-
 /**
  * Whether a content API document holds any of the site's own components.
  *
@@ -37,14 +34,3 @@ export const hasOwnComponents = (tree) => hasOwn(tree)
  */
 export const drawnFromTree = (page, session) =>
   Boolean(page && page.content) && (Boolean(session && session.enabled) || hasOwnComponents(page.content))
-
-/**
- * Whether a JSON:API Canvas page holds any of the site's own components,
- * which only the content API's tree can draw. The same question as
- * hasOwnComponents(), asked of the other representation of a page.
- *
- * @param {object|null} resource - A `canvas_page` resource object.
- * @returns {boolean} True when a component of the page is the site's own.
- */
-export const usesOwnComponents = (resource) =>
-  ((((resource || {}).attributes || {}).components) || []).some(({ component_id: id }) => String(id || '').startsWith(OWN))
