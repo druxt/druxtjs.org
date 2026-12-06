@@ -9,8 +9,8 @@ on:
   push:
     branches: [main]
     paths: [server.json]
+  # No branch filter, so a stacked pull request is validated too.
   pull_request:
-    branches: [develop, main]
     paths: [server.json]
 
 permissions:

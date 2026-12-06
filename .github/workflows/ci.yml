@@ -9,8 +9,10 @@ name: CI
 on:
   push:
     branches: [develop, main]
+  # No branch filter: it matches a pull request's base, and a stacked pull
+  # request's base is another pull request's branch. Filtered, its jobs did not run
+  # and it reported no checks at all, which reads as passing.
   pull_request:
-    branches: [develop, main]
 
 permissions:
   contents: read
