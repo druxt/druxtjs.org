@@ -325,9 +325,8 @@ const fetchCollection = async (baseUrl, bundle, issues, { fetch, log }) => {
   return documents
 }
 
-// Documentation pages, and troubleshooting issues, which have no page of
-// their own but do have their own URL. Issues first, so the page their list
-// is on can link each one.
+// Documentation pages, and troubleshooting issues, each of which has a page
+// of its own. Issues first, so the page their list is on can link each one.
 const fetchDrupalDocs = async (baseUrl, { fetch = getJson, log = () => {} } = {}) => {
   const issues = await fetchCollection(baseUrl, 'docs_issue', [], { fetch, log })
   const pages = await fetchCollection(baseUrl, 'doc_page', issues, { fetch, log })

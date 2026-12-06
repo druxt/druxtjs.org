@@ -11,6 +11,11 @@ Druxt 1.0.0.
 
 ### Added
 
+- Each troubleshooting issue has a page of its own, at the URL its "Copy
+  link" gives: the issue's title, its summary and its fix, with a link back
+  to the list. The list still opens an issue in place, and the address bar
+  then names it with a hash.
+
 - The playground renders against three more Drupal sites in the browser:
   Drupal CMS's Dashi, Haven and Mercury site templates, mocked by
   decoupled-drupal-mock. The backend select groups the live Drupal sites
@@ -20,6 +25,32 @@ Druxt 1.0.0.
 
 ### Changed
 
+- Druxt renders every Drupal page. DruxtRouter's catch-all route resolves
+  the path, so a redirect, a 403 and a 404 are Drupal's answer, and a saved
+  redirect is sent with the status it was saved with. DruxtEntity renders
+  the page through its wrapper, and the body is the display's own field,
+  drawn by DruxtField and druxt-layout-paragraphs. The pages in `pages/` are
+  the generated reference sections and the site's own screens, which
+  override the router. The Nuxt pages that resolved their own paths for the
+  tutorials, the how-to guides, the explanations, `/mcp` and `/privacy` are
+  gone.
+- A page's next steps, its pager and the breadcrumb are Druxt's own
+  components. "Where to go next" is the page's `field_next`, shown on the
+  full display and drawn by a DruxtField wrapper, which renders each linked
+  page with DruxtEntity in its teaser display. The previous and next pages
+  are a DruxtMenu wrapper over the docs menu. The breadcrumb is
+  DruxtBreadcrumb with the site's wrapper, and a generated page passes it a
+  trail as its value. The library that looked the next pages up, the mixin
+  that read a section's pages and the menu the store loaded by hand are
+  gone. A media image is its display's image field, drawn by a DruxtField
+  wrapper that renders the file with DruxtEntity.
+- A signed-in editor's revision and diff are read from the URL before the
+  page is, in a route middleware. A revision Drupal refuses falls back to
+  the published page in the plugin that asks for revisions.
+- druxt-layout-paragraphs is patched to read a field's paragraphs through
+  the Druxt store, at the revision the page names, in place of a second
+  request for the whole field.
+
 - Drupal runs Canvas 1.13.0. The patch that kept each component's id for
   Canvas's editor, and the service alias Canvas Headless 1.12.0 needed, are
   gone: 1.13.0 does both itself.
@@ -27,6 +58,12 @@ Druxt 1.0.0.
   SDK. A Canvas page drawn from the site's components now arrives as a
   json-render document, which the adapter checks on the server and draws
   with the same markers for the editor.
+
+### Removed
+
+- `DOCS_SOURCE=markdown`, which read the authored sections from markdown in
+  place of Drupal. Drupal has been the only source since the pages moved
+  there.
 
 ### Fixed
 

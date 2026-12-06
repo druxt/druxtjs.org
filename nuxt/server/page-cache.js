@@ -230,8 +230,8 @@ const crawl = async ({ seeds, store, concurrency = 2, limit = 5000 }) => {
  *
  * The troubleshooting list keeps its area and search in the URL, as
  * utils/issues.js's views page names them, so a shared filtered list shows
- * what was shared. The issue a URL opens is part of its path, so this
- * covers the page and each issue's URL alike.
+ * what was shared. A link made before each issue had a page of its own can
+ * carry them on an issue's URL too, so this covers the paths below it.
  */
 const LIVE_QUERY = {
   '/how-to/troubleshooting': ['area', 'q'],
