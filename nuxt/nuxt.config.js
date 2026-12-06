@@ -71,9 +71,10 @@ const CONSUMER_ID = process.env.DRUXT_CONSUMER_ID || 'druxtjs_org'
 const OAUTH_CLIENT = {
   clientId: CONSUMER_ID,
   scope: ['editor', 'contributor', 'administrator'],
-  // Not the module's own sign-in page: `/user/login` is Drupal's, proxied
-  // whole below, and this site signs in at `/login`.
-  login: false,
+  // The module's sign-in page, which the site's DruxtAuthLogin wrapper
+  // draws. Not at the default `/user/login`: that is Drupal's, proxied whole
+  // below.
+  login: '/login',
   // The password grant issues a token and nothing else, and this site's
   // editing is Drupal's own forms proxied onto this origin, which need a
   // Drupal session. With this on, the credentials open one through the
@@ -350,9 +351,9 @@ export default {
   router: { middleware: ['editor-view'] },
 
   // @nuxtjs/auth-next: a signed-in editor is sent back to the page they
-  // started from, or home; the callback page is the site's own.
+  // started from, or home. The sign-in and callback pages are druxt-auth's.
   auth: {
-    redirect: { login: '/login', logout: '/', home: '/', callback: '/callback' },
+    redirect: { logout: '/', home: '/' },
     strategies: { 'drupal-password': OAUTH_STRATEGY },
   },
 

@@ -1,5 +1,12 @@
 <template>
-  <div class="min-h-screen flex flex-col bg-base-100 text-base-content font-sans antialiased">
+  <!-- Framed by Canvas's editor, the page alone: an editor arranges the page
+       and not the site around it. No minimum height, so the editor's frame
+       can shrink to the page. -->
+  <div v-if="bare" class="bg-base-100 text-base-content font-sans antialiased">
+    <Nuxt />
+  </div>
+
+  <div v-else class="min-h-screen flex flex-col bg-base-100 text-base-content font-sans antialiased">
     <a
       href="#main"
       class="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:m-3 focus:px-4 focus:py-2 focus:rounded-btn focus:bg-primary focus:text-primary-content"
@@ -72,14 +79,22 @@ import { trapTab } from '~/utils/focus'
 import { badgeOf, titleOf } from '~/lib/version-badge'
 import { generatedCrumbs } from '~/utils/crumbs'
 import { modulePkgs } from '~/components/app/icon/module'
+import canvasLayout from '~/modules/canvas-headless/layout'
 
 export default {
-  data: () => ({
-    sidebar: false,
-    searchOpen: false,
-    /** Element to return focus to when the drawer closes. */
-    restoreFocusTo: null,
-  }),
+  data() {
+    // DruxtRouter's catch-all page has this layout, so the layout asks what
+    // a Canvas Headless page of its own asks: whether the editor frames it.
+    const req = process.server ? this.$ssrContext.req : undefined
+    const bare = Boolean(this.$config.canvasHeadless) && canvasLayout({ query: this.$route.query, req }) === 'canvas-headless'
+    return {
+      bare,
+      sidebar: false,
+      searchOpen: false,
+      /** Element to return focus to when the drawer closes. */
+      restoreFocusTo: null,
+    }
+  },
 
   computed: {
     /** The version badge: a development build names its tag, with the build time in the title. */

@@ -22,8 +22,7 @@
 
 <script>
 /**
- * The error body, shared by layouts/error.vue and pages/404.vue so the
- * client-side error page and the statically served 404 stay one design.
+ * The error body, drawn by DruxtRouter's error wrapper for any status.
  */
 import { notFoundEvent } from '~/lib/analytics'
 import { errorState } from '~/lib/error-states'

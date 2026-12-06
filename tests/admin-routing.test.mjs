@@ -1,15 +1,15 @@
 // Drupal's own screens are reached through the frontend's proxy, and the
 // redirect module can take them away from an editor.
 //
-// `page.front` is `/admin/content`, because that is where an editor lands on
-// the backend. The redirect module's route normalizer rewrites a request to
-// its route's canonical URL, and for the front page that URL is `/`, which
-// this site serves from Nuxt. So a signed-in editor asking for
-// `/admin/content` was answered with a 301 to the documentation home page,
-// and the administration screens were unreachable.
+// The redirect module's route normalizer rewrites a request to its route's
+// canonical URL, and for the front page that URL is `/`, which this site
+// serves from Nuxt. While `page.front` was `/admin/content`, a signed-in
+// editor asking for it was answered with a 301 to the documentation home
+// page, and the administration screens were unreachable.
 //
 // `ignore_admin_path` stops the normalizer, and every other redirect, on a
-// route marked `_admin_route`.
+// route marked `_admin_route`. The front page is now the Canvas page
+// DruxtRouter renders at `/`, so no admin path is the front page.
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -31,11 +31,10 @@ describe('the administration screens an editor reaches through the site', () => 
     assert.equal(valueOf(settings, 'ignore_admin_path'), 'true')
   })
 
-  // The two settings are only a problem together, so the test says so: if
-  // the front page moves off an admin path, this is worth revisiting rather
-  // than being a rule nobody can explain.
-  test('the front page is the admin path this protects', () => {
+  // DruxtRouter asks Drupal what serves `/`, so the front page is the page
+  // readers get, and an admin path there would be the site's home page.
+  test("the front page is the Canvas page's path, not an admin one", () => {
     const front = site.split('\n').find((l) => l.trim().startsWith('front:'))
-    assert.match(front, /\/admin\//)
+    assert.equal(front.trim(), 'front: /home')
   })
 })
