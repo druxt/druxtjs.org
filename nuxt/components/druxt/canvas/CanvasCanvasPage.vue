@@ -1,12 +1,16 @@
 <template>
   <component :is="isRoute ? 'article' : 'div'">
+    <!-- In a draft session, the editor's draft, which only Canvas's content API has. -->
+    <CanvasPage v-if="draft" v-bind="draft" />
     <!-- The page's components, each through its own wrapper. -->
-    <slot />
+    <slot v-else />
   </component>
 </template>
 
 <script>
 import routedPage from '~/mixins/routed-page'
+import CanvasPage from '~/modules/canvas-headless/CanvasPage'
+import load, { drafting } from '~/modules/canvas-headless/load'
 import { headingId } from '~/utils/headings'
 
 /**
@@ -14,11 +18,17 @@ import { headingId } from '~/utils/headings'
  * the layout what a documentation page does: the head, the recently viewed
  * pages and the table of contents, which is its sections' headings.
  *
+ * Canvas's editor opens a page at its own path, so in a draft session this
+ * is also where the draft is drawn, from the content API, with the elements
+ * an editor selects.
+ *
  * The file is named for the whole wrapper, DruxtCanvas[EntityType]: Nuxt
  * drops a word the directory and the file name share.
  */
 export default {
   name: 'DruxtCanvasCanvasPage',
+
+  components: { CanvasPage },
 
   mixins: [routedPage],
 
@@ -27,10 +37,20 @@ export default {
     tree: { type: Array, default: () => [] },
   },
 
-  fetch() {
+  data: () => ({
+    // The editor's draft of this page, `{ path, page, session }`, in a draft session.
+    draft: null,
+  }),
+
+  async fetch() {
     if (!this.isRoute) return
     this.announce()
     this.$store.commit('setToc', this.toc)
+    const req = process.server ? this.$ssrContext.req : undefined
+    if (!this.$config.canvasHeadless || !drafting(req)) return
+    const path = this.$route.path
+    const { page, session } = await load(path, req).catch(() => ({}))
+    this.draft = page && page.content && session && session.enabled ? { path, page, session } : null
   },
 
   computed: {
