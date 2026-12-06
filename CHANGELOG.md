@@ -42,7 +42,8 @@ Druxt 1.0.0.
   DruxtBreadcrumb with the site's wrapper, and a generated page passes it a
   trail as its value. The library that looked the next pages up, the mixin
   that read a section's pages and the menu the store loaded by hand are
-  gone.
+  gone. A media image is its display's image field, drawn by a DruxtField
+  wrapper that renders the file with DruxtEntity.
 - A signed-in editor's revision and diff are read from the URL before the
   page is, in a route middleware. A revision Drupal refuses falls back to
   the published page in the plugin that asks for revisions.
