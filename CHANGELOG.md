@@ -36,6 +36,21 @@ Druxt 1.0.0.
 
 ### Changed
 
+- The front page, the error page, the sign-in page and the OAuth callback
+  are Druxt's. The front page is the Canvas page Drupal names as its front
+  page, which DruxtRouter serves at `/` like any other path, so the site's
+  built-in front page is gone. An error page is DruxtRouter's error wrapper.
+  The sign-in page is druxt-auth's, drawn by the site's DruxtAuthLogin
+  wrapper, which the sign-in dialog shows too, and the callback is
+  druxt-auth's own page.
+
+- The playground is a Canvas page at `/playground`, built from a page
+  header, a playground component and a section of text, so its words are
+  edited in Drupal. Its browser tab no longer names the component a shared
+  link opens on. A rollout creates the page, and the MCP server's page as a
+  Canvas page at `/mcp`, once: the documentation page that held `/mcp` is
+  archived.
+
 - Druxt renders every Drupal page. DruxtRouter's catch-all route resolves
   the path, so a redirect, a 403 and a 404 are Drupal's answer, and a saved
   redirect is sent with the status it was saved with. DruxtEntity renders

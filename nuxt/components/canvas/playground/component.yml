@@ -1,0 +1,7 @@
+name: Playground
+machineName: playground
+status: true
+required: []
+props:
+  properties: {}
+slots: {}
