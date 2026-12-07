@@ -449,11 +449,12 @@ function druxtjsorg_deploy_canvas_site_components(): string {
  * an editor's and is left as it is, so this runs again without effect.
  *
  * A documentation page that holds a path gives it up: its alias is deleted
- * and the page unpublished, since two pages cannot hold one path. A page a
- * workspace is editing can only be saved in that workspace, so its path is
- * left alone and the Canvas page is not created, which is logged. So is a
- * page that needs a component not yet installed, or does not validate: a
- * rollout is never stopped by one page.
+ * and the page unpublished, since two pages cannot hold one path. Anything
+ * else at the path keeps it. A page a workspace is editing can only be saved
+ * in that workspace, so its path is left alone and the Canvas page is not
+ * created, which is logged. So is a page that needs a component not yet
+ * installed, does not validate, or fails to save, which undoes what its path
+ * had changed: a rollout is never stopped by one page.
  */
 function druxtjsorg_deploy_canvas_site_pages(): string {
   $entity_type_manager = \Drupal::entityTypeManager();
@@ -492,8 +493,10 @@ function druxtjsorg_deploy_canvas_site_pages(): string {
       $taken = FALSE;
       foreach ($held as $path_alias) {
         $path = $path_alias->getPath();
-        if (preg_match('#^/node/(\d+)$#', $path, $match)) {
-          $nodes[$path_alias->id()] = Node::load((int) $match[1]);
+        $node = preg_match('#^/node/(\d+)$#', $path, $match) ? Node::load((int) $match[1]) : NULL;
+        if ($match && (!$node || $node->bundle() === 'doc_page')) {
+          // A documentation page, or the alias a deleted one left behind.
+          $nodes[$path_alias->id()] = $node;
         }
         else {
           // A Canvas page, or anything else that is not a documentation page.
@@ -527,25 +530,39 @@ function druxtjsorg_deploy_canvas_site_pages(): string {
         $skip(sprintf('The Canvas page at %s was not created, it does not validate: %s', $alias, strip_tags((string) $violations->get(0)->getMessage())));
         continue;
       }
-      foreach ($nodes as $alias_id => $node) {
-        $aliases->load($alias_id)?->delete();
-        if ($node instanceof NodeInterface && $node->isPublished()) {
-          $node->setUnpublished();
-          // Moderation decides whether a moderated page is published.
-          if ($node->hasField('moderation_state')) {
-            $node->set('moderation_state', 'archived');
+      // The path changes hands whole: a save that fails leaves the
+      // documentation page published at its alias.
+      $transaction = \Drupal::database()->startTransaction();
+      try {
+        foreach ($nodes as $alias_id => $node) {
+          $aliases->load($alias_id)?->delete();
+          if ($node instanceof NodeInterface && $node->isPublished()) {
+            $node->setUnpublished();
+            // Moderation decides whether a moderated page is published.
+            if ($node->hasField('moderation_state')) {
+              $node->set('moderation_state', 'archived');
+            }
+            $node->setNewRevision(TRUE);
+            $node->setRevisionLogMessage('Replaced by a Canvas page at the same path.');
+            $node->setRevisionCreationTime(\Drupal::time()->getRequestTime());
+            if ($owner) {
+              $node->setRevisionUserId($owner->id());
+            }
+            $node->save();
           }
-          $node->setNewRevision(TRUE);
-          $node->setRevisionLogMessage('Replaced by a Canvas page at the same path.');
-          $node->setRevisionCreationTime(\Drupal::time()->getRequestTime());
-          if ($owner) {
-            $node->setRevisionUserId($owner->id());
-          }
-          $node->save();
         }
+        $page->set('path', ['alias' => $alias]);
+        $page->save();
       }
-      $page->set('path', ['alias' => $alias]);
-      $page->save();
+      catch (\Throwable $error) {
+        $transaction->rollBack();
+        // What the failed saves cached is no longer what the database holds.
+        $aliases->resetCache();
+        $entity_type_manager->getStorage('node')->resetCache();
+        $skip(sprintf('The Canvas page at %s was not created, its save failed: %s', $alias, $error->getMessage()));
+        continue;
+      }
+      unset($transaction);
       $created[] = $alias;
     }
   }

@@ -86,9 +86,8 @@ export default {
     // DruxtRouter's catch-all page has this layout, so the layout asks what
     // a Canvas Headless page of its own asks: whether the editor frames it.
     const req = process.server ? this.$ssrContext.req : undefined
-    const bare = Boolean(this.$config.canvasHeadless) && canvasLayout({ query: this.$route.query, req }) === 'canvas-headless'
     return {
-      bare,
+      bare: this.isBare(this.$route.query, req),
       sidebar: false,
       searchOpen: false,
       /** Element to return focus to when the drawer closes. */
@@ -116,10 +115,24 @@ export default {
     wide: ({ $route }) => $route.path.replace(/\/$/, '') === '/playground',
   },
 
+  methods: {
+    /**
+     * Whether the page stands alone, without the site around it.
+     *
+     * @param {object} query - The route's query.
+     * @param {object} [req] - The request, on the server.
+     * @returns {boolean} True where Canvas's editor frames the page, or the query asks for the page alone.
+     */
+    isBare(query, req) {
+      return Boolean(this.$config.canvasHeadless) && canvasLayout({ query, req }) === 'canvas-headless'
+    },
+  },
+
   watch: {
     // Nuxt's own scroll-to-top does not fire when a navigation crosses the
     // isDocs boundary. Path-gated, so table of contents jumps still work.
     $route(to, from) {
+      this.bare = this.isBare(to.query)
       this.sidebar = false
       this.searchOpen = false
       if (to.path !== from.path) {
