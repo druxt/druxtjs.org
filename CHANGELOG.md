@@ -120,6 +120,9 @@ Druxt 1.0.0.
   page's query instead. A playground link with a path to render answered
   "Page not found". The site's `druxt-router` patch encodes the URL until a
   release does.
+- The MCP server's page has an icon in search results and the recently
+  viewed list: the Model Context Protocol's mark. It had none, and the
+  browser logged a missing component.
 
 ## [0.21.0] - 2026-11-24
 
