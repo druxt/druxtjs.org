@@ -238,6 +238,13 @@ const LIVE_QUERY = {
 }
 
 /**
+ * The layouts a `layout` query may name, as modules/canvas-headless/layout.js
+ * reads them. The stored page has the layout a plain request gets, so a
+ * request that picks one is rendered for it.
+ */
+const LAYOUTS = ['page', 'site']
+
+/**
  * Whether a request's query string names a page the store does not hold.
  *
  * Such a page is rendered every time and never stored: a search is
@@ -248,6 +255,7 @@ const LIVE_QUERY = {
  * @returns {boolean} True to render it live.
  */
 const liveQuery = (pathname, params) =>
+  LAYOUTS.includes(params.get('layout')) ||
   Object.entries(LIVE_QUERY).some(
     ([path, keys]) => (pathname === path || pathname.startsWith(`${path}/`)) && keys.some((key) => params.has(key))
   )
