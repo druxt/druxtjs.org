@@ -544,7 +544,7 @@ function druxtjsorg_deploy_canvas_site_pages(): string {
               $node->set('moderation_state', 'archived');
             }
             $node->setNewRevision(TRUE);
-            $node->setRevisionLogMessage(SitePages::REPLACED);
+            $node->setRevisionLogMessage('Replaced by a Canvas page at the same path.');
             $node->setRevisionCreationTime(\Drupal::time()->getRequestTime());
             if ($owner) {
               $node->setRevisionUserId($owner->id());
@@ -588,9 +588,9 @@ function druxtjsorg_deploy_canvas_site_pages(): string {
  *
  * The site pages hook does this as it creates a page. An environment that
  * created its pages before that hook repaired menu links has them already,
- * and a hook that has run does not run again, so its links are repaired here:
- * the documentation page a Canvas page replaced is the archived one of the
- * same title whose last revision says so.
+ * and a hook that has run does not run again, so its links are repaired here.
+ * The alias that tied the two pages together is gone by then, so the
+ * documentation page a Canvas page replaced is the one SitePages names.
  */
 function druxtjsorg_deploy_canvas_site_page_menu_links(): string {
   $entity_type_manager = \Drupal::entityTypeManager();
@@ -600,19 +600,19 @@ function druxtjsorg_deploy_canvas_site_page_menu_links(): string {
   $aliases = $entity_type_manager->getStorage('path_alias');
   $nodes = $entity_type_manager->getStorage('node');
   $changed = 0;
-  foreach (SitePages::pages() as $alias => $definition) {
+  foreach (SitePages::REPLACES as $alias => $node_uuid) {
     foreach ($aliases->loadByProperties(['alias' => $alias]) as $path_alias) {
       if (!preg_match('#^/page/(\d+)$#', $path_alias->getPath(), $match)) {
         continue;
       }
-      $replaced = $nodes->getQuery()
-        ->accessCheck(FALSE)
-        ->condition('type', 'doc_page')
-        ->condition('status', 0)
-        ->condition('title', $definition['title'])
-        ->condition('revision_log', SitePages::REPLACED)
-        ->execute();
-      $changed += _druxtjsorg_canvas_page_menu_links(array_map('intval', $replaced), (int) $match[1]);
+      $replaced = [];
+      foreach ($nodes->loadByProperties(['uuid' => $node_uuid]) as $node) {
+        // Still published, it was not replaced: something else was.
+        if (!$node->isPublished()) {
+          $replaced[] = (int) $node->id();
+        }
+      }
+      $changed += _druxtjsorg_canvas_page_menu_links($replaced, (int) $match[1]);
     }
   }
   return sprintf('Pointed %d menu links at Canvas pages.', $changed);
