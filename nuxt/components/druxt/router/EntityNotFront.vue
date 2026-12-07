@@ -11,11 +11,14 @@ import { DruxtRouterMixin } from 'druxt-router'
  * display, as druxt-entity's own wrapper renders it.
  *
  * Keyed by the revision a signed-in editor is reading, so that choosing
- * another revision reads the page again. The front page is the entity
- * Drupal names as its front page, so every entity route is this one.
+ * another revision reads the page again.
+ *
+ * Named for the route that is not the front page, with DruxtRouterEntityFront
+ * beside it: druxt-entity registers DruxtRouterEntity itself, and a wrapper
+ * of the site's by that name is never the one that renders.
  */
 export default {
-  name: 'DruxtRouterEntity',
+  name: 'DruxtRouterEntityNotFront',
   mixins: [DruxtRouterMixin],
   computed: {
     key() {
