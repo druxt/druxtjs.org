@@ -4,7 +4,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { canvasSections } from '../nuxt/lib/canvas-sections.js'
+import { canvasDraftSections, canvasSections } from '../nuxt/lib/canvas-sections.js'
 
 const prose = (uuid, heading, slots = {}) => ({
   uuid,
@@ -75,6 +75,56 @@ describe("a Canvas page's sections", () => {
     )
     assert.match(page, /canvasAnchors: \(\) => this\.anchors/)
     assert.match(page, /toc: \(\{ sections \}\) =>/)
-    assert.match(section, /canvasAnchors\(\)\[\(\$attrs\.canvas \|\| \{\}\)\.uuid\]/)
+    assert.match(section, /canvasAnchors\(\)\[\(\$attrs\.canvas \|\| \{\}\)\.uuid \|\| .+\.key\]/)
+  })
+})
+
+// The editor's draft is a flat document, drawn by the headless renderer. Its
+// sections get their anchors the same way, from the draft as it is now.
+describe("a draft's sections", () => {
+  const element = (type, props = {}, children = [], slots = {}) => ({
+    type,
+    props,
+    children,
+    slots,
+  })
+  const draft = {
+    root: 'region',
+    elements: {
+      region: element('canvas-preview-content-region', {}, ['a', 'grid', 'c']),
+      a: element('js.prose', { heading: 'Use it' }),
+      grid: element('js.features', {}, [], { items: ['b'] }),
+      b: element('js.prose', { heading: 'Use it' }),
+      c: element('js.prose', { heading: 'Last', text: '<p>Text</p>' }),
+    },
+  }
+
+  test('are in drawing order, each with its own anchor, by instance', () => {
+    assert.deepEqual(canvasDraftSections(draft), [
+      { uuid: 'a', id: 'use-it', text: 'Use it' },
+      { uuid: 'b', id: 'use-it-1', text: 'Use it' },
+      { uuid: 'c', id: 'last', text: 'Last' },
+    ])
+  })
+
+  test('are none for no document, and an element is read once', () => {
+    assert.deepEqual(canvasDraftSections(null), [])
+    const loop = { root: 'a', elements: { a: element('js.prose', { heading: 'Loop' }, ['a']) } }
+    assert.deepEqual(canvasDraftSections(loop), [{ uuid: 'a', id: 'loop', text: 'Loop' }])
+  })
+
+  test("the draft's renderer gives each section its anchor, and the page lists them", () => {
+    const read = (file) => readFileSync(new URL(`../nuxt/${file}`, import.meta.url), 'utf8')
+    assert.match(
+      read('modules/canvas-headless/CanvasComponentTree.js'),
+      /canvasAnchors: \(\) => this\.anchors/
+    )
+    assert.match(
+      read('modules/canvas-headless/CanvasPage.vue'),
+      /this\.\$emit\('refreshed', page\)/
+    )
+    const page = read('components/druxt/canvas/CanvasCanvasPage.vue')
+    assert.match(page, /@refreshed="draftToc"/)
+    assert.match(page, /if \(this\.draft\) this\.draftToc\(page\)/)
   })
 })

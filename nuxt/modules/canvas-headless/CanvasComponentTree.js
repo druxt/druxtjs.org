@@ -9,6 +9,7 @@
  * Canvas's own Vue renderer, @drupal-canvas/json-render-vue, is for Vue 3.
  * This draws the same document the same way.
  */
+import { canvasDraftSections } from '../../lib/canvas-sections.js'
 import { MARKER, MARKUP, REGION, SLOT_PLACEHOLDER, areEmpty, hasRegion, isSlotEmpty, markerText, ownName, propsOf, slotsOf } from './tree.js'
 
 // Each of the site's components by its machine name: the directory it sits
@@ -32,6 +33,15 @@ export default {
     preview: { type: Boolean, default: false },
     /** Components by machine name, in place of the site's own. */
     components: { type: Object, default: null },
+  },
+
+  // Each section asks for its anchor by its instance's id, which is its key.
+  provide() {
+    return { canvasAnchors: () => this.anchors }
+  },
+
+  computed: {
+    anchors: ({ tree }) => Object.fromEntries(canvasDraftSections(tree).map(({ uuid, id }) => [uuid, id])),
   },
 
   render(h) {
