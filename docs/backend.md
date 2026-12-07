@@ -452,8 +452,9 @@ has no headings and no inline code, so a section's heading is an input of
 its own.
 
 To move a documentation page to Canvas, build the Canvas page, unpublish
-the documentation page, and give the Canvas page its alias. Both cannot
-hold the alias at once.
+the documentation page and clear its URL alias, then give the Canvas page
+the alias. Both cannot hold the alias at once, and an unpublished page keeps
+its alias until it is cleared.
 
 The front page renders whichever way its Canvas page can be drawn, so
 turning this on or off never leaves it broken:

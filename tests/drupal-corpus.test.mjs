@@ -617,8 +617,38 @@ describe('Canvas pages', () => {
       weight: 0,
       section: 'mcp',
       content:
-        '## Use it\n\nAsk **your agent**, or read [a guide](/how-to).\n\n- One & two\n- Three',
+        'A read-only server.\n\n## Use it\n\nAsk **your agent**, or read [a guide](/how-to).\n\n- One & two\n- Three',
     })
+  })
+
+  // The header draws its lead, so a page that is a header alone still has a
+  // body, and the docs MCP server keeps it.
+  test("a page header's lead is part of the page's text", () => {
+    const doc = canvasDocumentOf(
+      canvasPage('/requirements', {
+        title: 'Example',
+        components: [
+          {
+            component_id: 'js.page-header',
+            inputs_resolved: { heading: 'Example', lead: 'Requires Drupal 11.' },
+          },
+        ],
+      })
+    )
+    assert.equal(doc.content, 'Requires Drupal 11.')
+  })
+
+  test('a list inside a list item stays a list of its own, indented', () => {
+    const doc = canvasDocumentOf(
+      canvasPage('/lists', {
+        components: [
+          instance({
+            text: '<p>Before</p><ul><li>Parent<ul><li>Child</li><li>Second child</li></ul></li><li>Next</li></ul><p>After</p>',
+          }),
+        ],
+      })
+    )
+    assert.equal(doc.content, 'Before\n\n- Parent\n  - Child\n  - Second child\n- Next\n\nAfter')
   })
 
   test("an unpublished page, one without a path, and the front page's are left out", () => {
