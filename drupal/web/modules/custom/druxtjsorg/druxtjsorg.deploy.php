@@ -449,7 +449,8 @@ function druxtjsorg_deploy_canvas_site_components(): string {
  * an editor's and is left as it is, so this runs again without effect.
  *
  * A documentation page that holds a path gives it up: its alias is deleted
- * and the page unpublished, since two pages cannot hold one path. Anything
+ * and the page unpublished, since two pages cannot hold one path. A menu
+ * link to that page becomes a link to the Canvas page. Anything
  * else at the path keeps it. A page a workspace is editing can only be saved
  * in that workspace, so its path is left alone and the Canvas page is not
  * created, which is logged. So is a page that needs a component not yet
@@ -469,6 +470,7 @@ function druxtjsorg_deploy_canvas_site_pages(): string {
   }
   $storage = $entity_type_manager->getStorage('canvas_page');
   $aliases = $entity_type_manager->getStorage('path_alias');
+  $menu_links = $entity_type_manager->hasDefinition('menu_link_content') ? $entity_type_manager->getStorage('menu_link_content') : NULL;
   $tracker = \Drupal::hasService('workspaces.tracker') ? \Drupal::service('workspaces.tracker')
     : (\Drupal::hasService('workspaces.association') ? \Drupal::service('workspaces.association') : NULL);
   // Stuart's account on this site, and the first account anywhere else.
@@ -553,12 +555,24 @@ function druxtjsorg_deploy_canvas_site_pages(): string {
         }
         $page->set('path', ['alias' => $alias]);
         $page->save();
+        // A menu link to the documentation page is a link to the Canvas
+        // page now. Left on the archived page it would leave the menu.
+        foreach ($menu_links ? array_filter($nodes) : [] as $node) {
+          $uris = ['entity:node/' . $node->id(), 'internal:/node/' . $node->id()];
+          foreach ($menu_links->loadByProperties(['link.uri' => $uris]) as $menu_link) {
+            $link = $menu_link->get('link')->first()->getValue();
+            $link['uri'] = 'entity:canvas_page/' . $page->id();
+            $menu_link->set('link', $link);
+            $menu_link->save();
+          }
+        }
       }
       catch (\Throwable $error) {
         $transaction->rollBack();
         // What the failed saves cached is no longer what the database holds.
         $aliases->resetCache();
         $entity_type_manager->getStorage('node')->resetCache();
+        $menu_links?->resetCache();
         $skip(sprintf('The Canvas page at %s was not created, its save failed: %s', $alias, $error->getMessage()));
         continue;
       }
