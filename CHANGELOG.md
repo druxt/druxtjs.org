@@ -23,6 +23,17 @@ Druxt 1.0.0.
   block components on all three, and views and the router on Mercury,
   whose pages are all Canvas pages.
 
+- A Canvas page with a path of its own is a page of the site, for a page
+  that is not a standard documentation page. DruxtRouter resolves it and
+  `@druxt-contrib/canvas` renders it from the site's own components, with a
+  head and a table of contents, and it is in the sitemap, `llms.txt`, search
+  and the docs MCP server. A page header, a section of formatted text and
+  the MCP server's install tabs are new components for it. Canvas's editor
+  draws an aliased page's draft where it opens it. The front page's Canvas
+  page renders through DruxtEntity too, so with Canvas Headless off it is
+  drawn from the same components and no longer falls back to the built-in
+  page.
+
 ### Changed
 
 - Druxt renders every Drupal page. DruxtRouter's catch-all route resolves

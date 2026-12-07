@@ -7,7 +7,10 @@ dependencies:
     - canvas.component.js.feature
     - canvas.component.js.features
     - canvas.component.js.hero
+    - canvas.component.js.mcp-install
     - canvas.component.js.modules
+    - canvas.component.js.page-header
+    - canvas.component.js.prose
     - canvas.component.js.quickstart-command
     - canvas.component.js.showcase
     - canvas.component.marker.page_content
@@ -21,7 +24,10 @@ items:
   - js.feature
   - js.features
   - js.hero
+  - js.mcp-install
   - js.modules
+  - js.page-header
+  - js.prose
   - js.quickstart-command
   - js.showcase
   - marker.page_content

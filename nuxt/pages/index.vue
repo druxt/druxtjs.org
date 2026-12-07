@@ -8,8 +8,10 @@
     <CanvasPage :path="headless.path" :page="headless.page" :session="headless.session" />
   </div>
 
+  <!-- DruxtRouter's store resolved the Canvas page's path, and DruxtEntity
+       renders the page it names, each component through its wrapper. -->
   <div v-else-if="canvas">
-    <DruxtCanvas :value="canvas" />
+    <DruxtEntity v-bind="canvas" mode="full" />
   </div>
 
   <div v-else>
@@ -55,7 +57,7 @@
 import CanvasPage from '~/modules/canvas-headless/CanvasPage'
 import load from '~/modules/canvas-headless/load'
 import layout from '~/modules/canvas-headless/layout'
-import { FRONT_PATH, drawnFromTree, usesOwnComponents } from '~/modules/canvas-headless/front'
+import { FRONT_PATH, drawnFromTree } from '~/modules/canvas-headless/front'
 import { SITE_DESCRIPTION } from '~/lib/site'
 import { seoHead } from '~/utils/seo'
 
@@ -72,9 +74,9 @@ export default {
   // With Canvas Headless on, the front page's Canvas page comes from Canvas's
   // content API, built from the site's own components, and Canvas's editor
   // frames this page to preview it. Without a Canvas page, the page below
-  // renders either way. A Canvas page with none of the site's components is
-  // left to the JSON:API rendering, which draws Drupal's, except in a draft
-  // session: the editor needs the draft, and elements it can select.
+  // renders either way. Outside a draft session, a Canvas page with none of
+  // the site's components is left to the JSON:API rendering, which draws
+  // Drupal's. Without Canvas Headless, JSON:API draws any page.
   async asyncData({ $config, req }) {
     if (!$config.canvasHeadless) return { headless: null }
     const { page, session } = await load(CANVAS_PATH, req).catch(() => ({}))
@@ -82,7 +84,7 @@ export default {
   },
 
   data: () => ({
-    // The front page's Canvas page, when Drupal has one that loads.
+    // The front page's Canvas page, `{ type, uuid }`, when Drupal has one at its path.
     canvas: null,
     slogan: 'The Fully Decoupled Drupal Framework',
     features: [
@@ -112,24 +114,19 @@ export default {
   }),
 
   /**
-   * Asks Drupal for the Canvas page. Until one is published at its path, the
-   * answer is an error, and the page below renders. It renders too when the
-   * page itself does not load, which is why the page is fetched here and
-   * handed to the component: the store answers a failure without rejecting.
+   * Asks DruxtRouter's store what is at the Canvas page's path. Until a
+   * Canvas page is published there, the answer is an error, and the page
+   * below renders.
+   *
+   * The store and not the DruxtRouter component: given a path, the component
+   * still sets the document's title and canonical link to the path's own,
+   * and this page's are the site's.
    */
   async fetch() {
     if (this.headless) return
-    try {
-      const { route } = (await this.$store.dispatch('druxtRouter/get', CANVAS_PATH)) || {}
-      const { type, uuid } = (route || {}).props || {}
-      const resource = type === CANVAS_PAGE ? await this.$store.dispatch('druxt/getResource', { type, id: uuid }) : null
-      const page = (resource || {}).data || null
-      // A page with any of the site's own components is drawn from the content
-      // API's tree, with Canvas Headless on. Without it, the page below renders.
-      this.canvas = page && !usesOwnComponents(page) ? page : null
-    } catch (e) {
-      this.canvas = null
-    }
+    const route = await this.$store.dispatch('druxtRouter/getRoute', CANVAS_PATH).catch(() => null)
+    const { type, uuid } = (route || {}).props || {}
+    this.canvas = type === CANVAS_PAGE && uuid ? { type, uuid } : null
   },
 
   head() {

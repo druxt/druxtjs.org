@@ -325,12 +325,152 @@ const fetchCollection = async (baseUrl, bundle, issues, { fetch, log }) => {
   return documents
 }
 
-// Documentation pages, and troubleshooting issues, each of which has a page
-// of its own. Issues first, so the page their list is on can link each one.
+/** The Drupal path of the front page's Canvas page, which the site answers at `/`. */
+const CANVAS_FRONT_PATH = '/home'
+
+/**
+ * The Canvas page collection: each page's title, description, path and
+ * component instances. Canvas answers a reader the pages they may see, so
+ * an anonymous read is the published ones.
+ *
+ * @param {string} baseUrl - Drupal's base URL.
+ * @returns {string} The absolute URL.
+ */
+const canvasCollectionUrl = (baseUrl) => {
+  const url = new URL('/jsonapi/canvas_page/canvas_page', baseUrl)
+  url.searchParams.set('page[limit]', String(PAGE_SIZE))
+  url.searchParams.set('fields[canvas_page--canvas_page]', 'title,description,path,status,components')
+  return url.href
+}
+
+const ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#039;': "'", '&#39;': "'", '&nbsp;': ' ' }
+
+/**
+ * A formatted text's lists as markdown lists. Each item starts a line, and
+ * a list inside an item is indented under it, so a nested item stays an
+ * item of its own.
+ *
+ * @param {string} html - The formatted text.
+ * @returns {string} The text with its list tags replaced.
+ */
+const listMarkdown = (html) => {
+  let depth = 0
+  return html.replace(/<(\/?)(ul|ol|li)(?:\s[^>]*)?>/g, (tag, closing, name) => {
+    if (name === 'li') return closing ? '' : `\n${'  '.repeat(Math.max(depth - 1, 0))}- `
+    depth = Math.max(depth + (closing ? -1 : 1), 0)
+    return closing && depth === 0 ? '\n\n' : ''
+  })
+}
+
+/**
+ * Canvas's formatted text as markdown. Its text format allows paragraphs,
+ * lists, links and emphasis, and nothing else.
+ *
+ * @param {string} html - The formatted text.
+ * @returns {string} The markdown.
+ */
+const htmlMarkdown = (html) =>
+  listMarkdown(
+    String(html || '')
+      .replace(/<a\s[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, '[$2]($1)')
+      .replace(/<\/?strong>/g, '**')
+      .replace(/<\/?em>/g, '*')
+      .replace(/<br\s*\/?>/g, '\n')
+  )
+    .replace(/<\/p>/g, '\n\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(amp|lt|gt|quot|nbsp|#0?39);/g, (entity) => ENTITIES[entity])
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+
+/**
+ * A Canvas page's text: each component's heading, lead and formatted text,
+ * in the page's order. The first heading is the page's own title, which the
+ * document already carries.
+ *
+ * @param {Array<object>} components - The page's component instances.
+ * @param {string} title - The page's title.
+ * @returns {string} The body markdown.
+ */
+const canvasMarkdown = (components, title) =>
+  (components || [])
+    .flatMap(({ inputs_resolved: inputs }) => {
+      const { heading, lead, text } = inputs || {}
+      return [
+        typeof heading === 'string' && heading !== title ? `## ${heading}` : '',
+        typeof lead === 'string' ? lead.trim() : '',
+        typeof text === 'string' ? htmlMarkdown(text) : '',
+      ]
+    })
+    .filter((markdown) => markdown !== '')
+    .join('\n\n')
+
+/**
+ * One Canvas page as an index document.
+ *
+ * @param {object} page - The `canvas_page` resource.
+ * @returns {object|null} The document, or null for an unpublished page, one
+ *   without an alias, and the front page's.
+ */
+const canvasDocumentOf = (page) => {
+  const attributes = page.attributes || {}
+  const alias = attributes.path && attributes.path.alias
+  if (attributes.status === false || typeof alias !== 'string' || !alias.startsWith('/')) return null
+  if (alias === CANVAS_FRONT_PATH) return null
+  return {
+    route: alias,
+    title: attributes.title || '',
+    description: attributes.description || '',
+    weight: 0,
+    section: alias.split('/').filter(Boolean)[0] || null,
+    content: canvasMarkdown(attributes.components, attributes.title),
+  }
+}
+
+/**
+ * Every published Canvas page with a path of its own, read as
+ * fetchCollection() reads the documentation: all of it, or a failure.
+ *
+ * @param {string} baseUrl - Drupal's base URL.
+ * @param {object} options - Options.
+ * @param {Function} options.fetch - The JSON getter.
+ * @param {Function} options.log - Logs a line.
+ * @throws {Error} When Drupal cannot be read, or answers something unusable.
+ * @returns {Promise<Array<object>>} The documents.
+ */
+const fetchCanvasPages = async (baseUrl, { fetch, log }) => {
+  const documents = []
+  let next = canvasCollectionUrl(baseUrl)
+  let requests = 0
+
+  while (next && requests < MAX_REQUESTS) {
+    requests += 1
+    const body = await fetch(next)
+    if (!body || !Array.isArray(body.data)) {
+      log(`drupal corpus: no usable answer from ${next}`)
+      throw new Error(`Drupal did not answer with a page of documents: ${next}`)
+    }
+    documents.push(...body.data.map(canvasDocumentOf).filter(Boolean))
+    const link = (body.links || {}).next
+    next = link && typeof link.href === 'string' ? link.href : null
+  }
+
+  if (next) {
+    log(`drupal corpus: still paginating after ${MAX_REQUESTS} requests`)
+    throw new Error(`Drupal has more pages than ${MAX_REQUESTS} requests can read`)
+  }
+
+  return documents
+}
+
+// Documentation pages, troubleshooting issues, each of which has a page of
+// its own, and Canvas pages. Issues first, so the page their list is on can
+// link each one.
 const fetchDrupalDocs = async (baseUrl, { fetch = getJson, log = () => {} } = {}) => {
   const issues = await fetchCollection(baseUrl, 'docs_issue', [], { fetch, log })
   const pages = await fetchCollection(baseUrl, 'doc_page', issues, { fetch, log })
-  return [...pages, ...issues]
+  const canvas = await fetchCanvasPages(baseUrl, { fetch, log })
+  return [...pages, ...canvas, ...issues]
 }
 
 /**
@@ -353,6 +493,8 @@ const mergeCorpus = (drupalDocs, generatedDocs) => {
 
 module.exports = {
   PARAGRAPH_TYPES,
+  canvasCollectionUrl,
+  canvasDocumentOf,
   collectionUrl,
   fetchDrupalDocs,
   mergeCorpus,

@@ -10,6 +10,8 @@ import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
 const {
+  canvasCollectionUrl,
+  canvasDocumentOf,
   collectionUrl,
   fetchDrupalDocs,
   mergeCorpus,
@@ -39,10 +41,12 @@ const get = (url) =>
     })
   })
 
-// A reader that answers the issue collection with no issues, and everything
-// else as the test's own reader does, for tests about pages alone.
+// A reader that answers the issue and Canvas page collections with none, and
+// everything else as the test's own reader does, for tests about pages alone.
 const pagesOnly = (fetch) => async (url) =>
-  url.includes('/jsonapi/node/docs_issue') ? { data: [] } : fetch(url)
+  url.includes('/jsonapi/node/docs_issue') || url.includes('/jsonapi/canvas_page/')
+    ? { data: [] }
+    : fetch(url)
 
 const page = (
   alias,
@@ -330,6 +334,7 @@ describe('fetchDrupalDocs', () => {
     const docs = await fetchDrupalDocs('http://drupal', {
       fetch: async (url) => {
         urls.push(url)
+        if (url.includes('/jsonapi/canvas_page/')) return { data: [] }
         if (url.includes('/jsonapi/node/docs_issue'))
           return {
             data: [
@@ -576,5 +581,102 @@ describe('artefacts', () => {
       assert.equal(answer.status, 503)
       assert.equal(answer.headers['retry-after'], '60')
     })
+  })
+})
+
+describe('Canvas pages', () => {
+  const canvasPage = (alias, attributes = {}) => ({
+    type: 'canvas_page--canvas_page',
+    id: alias,
+    attributes: { title: 'A page', status: true, path: { alias }, components: [], ...attributes },
+  })
+  const instance = (inputs) => ({ component_id: 'js.prose', inputs_resolved: inputs })
+
+  test('a page is a document: its sections as headings, its formatted text as markdown', () => {
+    const doc = canvasDocumentOf(
+      canvasPage('/mcp', {
+        title: 'The docs server',
+        description: 'A read-only server.',
+        components: [
+          {
+            component_id: 'js.page-header',
+            inputs_resolved: { heading: 'The docs server', lead: 'A read-only server.' },
+          },
+          instance({
+            heading: 'Use it',
+            text: '<p>Ask <strong>your agent</strong>, or read <a href="/how-to">a guide</a>.</p><ul><li>One &amp; two</li><li>Three</li></ul>',
+          }),
+          { component_id: 'js.mcp-install', inputs_resolved: {} },
+        ],
+      })
+    )
+    assert.deepEqual(doc, {
+      route: '/mcp',
+      title: 'The docs server',
+      description: 'A read-only server.',
+      weight: 0,
+      section: 'mcp',
+      content:
+        'A read-only server.\n\n## Use it\n\nAsk **your agent**, or read [a guide](/how-to).\n\n- One & two\n- Three',
+    })
+  })
+
+  // The header draws its lead, so a page that is a header alone still has a
+  // body, and the docs MCP server keeps it.
+  test("a page header's lead is part of the page's text", () => {
+    const doc = canvasDocumentOf(
+      canvasPage('/requirements', {
+        title: 'Example',
+        components: [
+          {
+            component_id: 'js.page-header',
+            inputs_resolved: { heading: 'Example', lead: 'Requires Drupal 11.' },
+          },
+        ],
+      })
+    )
+    assert.equal(doc.content, 'Requires Drupal 11.')
+  })
+
+  test('a list inside a list item stays a list of its own, indented', () => {
+    const doc = canvasDocumentOf(
+      canvasPage('/lists', {
+        components: [
+          instance({
+            text: '<p>Before</p><ul><li>Parent<ul><li>Child</li><li>Second child</li></ul></li><li>Next</li></ul><p>After</p>',
+          }),
+        ],
+      })
+    )
+    assert.equal(doc.content, 'Before\n\n- Parent\n  - Child\n  - Second child\n- Next\n\nAfter')
+  })
+
+  test("an unpublished page, one without a path, and the front page's are left out", () => {
+    assert.equal(canvasDocumentOf(canvasPage('/draft', { status: false })), null)
+    assert.equal(canvasDocumentOf(canvasPage(null)), null)
+    assert.equal(canvasDocumentOf(canvasPage('/home')), null)
+  })
+
+  test('are read with the documentation, after its pages', async () => {
+    const docs = await fetchDrupalDocs('http://drupal', {
+      fetch: async (url) => {
+        if (url === canvasCollectionUrl('http://drupal')) return { data: [canvasPage('/mcp')] }
+        return { data: url.includes('/doc_page') ? [page('/how-to/a')] : [] }
+      },
+    })
+    assert.deepEqual(
+      docs.map((doc) => doc.route),
+      ['/how-to/a', '/mcp']
+    )
+  })
+
+  test('a collection that cannot be read fails the corpus', async () => {
+    await assert.rejects(
+      () =>
+        fetchDrupalDocs('http://drupal', {
+          fetch: async (url) => (url.includes('/canvas_page/') ? null : { data: [] }),
+        }),
+      /did not answer with a page of documents/
+    )
   })
 })

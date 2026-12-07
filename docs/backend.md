@@ -422,12 +422,39 @@ opens. Drupal's copy is tracked configuration: export it after adding or
 changing a component, and `tests/canvas-headless.test.mjs` fails when the
 two differ.
 
-The front page's seven components are there. With this on, the front page
-renders its Canvas page from them, through Canvas's content API, and the
-editor frames the front page itself. Any other Canvas page built from them
-renders at its own path, `/page/<id>`. The front page's own does not:
-Drupal redirects its `/page/<id>` to `/home`, and the site redirects that to
-`/`.
+The front page's seven components are there. So are a page header and a
+section of formatted text under a heading, for a page of text, and the MCP
+server's install tabs. With this on, the front page renders its Canvas
+page from them, through Canvas's content API, and the editor frames the
+front page itself. The front page's own `/page/<id>` is not drawn: Drupal
+redirects it to `/home`, and the site redirects that to `/`.
+
+### A Canvas page at a path of its own
+
+A published Canvas page with a path alias, such as `/mcp`, is a page of the
+site. DruxtRouter resolves the path and `@druxt-contrib/canvas` renders the
+page from JSON:API, with Canvas Headless on or off. Each of the site's
+components has a wrapper under `nuxt/components/druxt/canvas/js` that draws
+the same component the editor shows, and `tests/canvas-wrappers.test.mjs`
+fails when one is missing. `nuxt/components/druxt/canvas/CanvasCanvasPage.vue`
+gives the page its head, and a table of contents from its sections'
+headings.
+
+A Canvas page is also in the sitemap, `llms.txt`, the search index and the
+docs MCP server: `nuxt/lib/drupal-corpus.js` reads its headings and text.
+
+Canvas's editor opens a page at `/page/<id>`, which Drupal redirects to the
+alias. In a draft session the site draws the alias's draft there, without
+the site around it, so the editor selects its components.
+
+Canvas's formatted text allows paragraphs, lists, links and emphasis. It
+has no headings and no inline code, so a section's heading is an input of
+its own.
+
+To move a documentation page to Canvas, build the Canvas page, unpublish
+the documentation page and clear its URL alias, then give the Canvas page
+the alias. Both cannot hold the alias at once, and an unpublished page keeps
+its alias until it is cleared.
 
 The front page renders whichever way its Canvas page can be drawn, so
 turning this on or off never leaves it broken:
@@ -438,7 +465,8 @@ turning this on or off never leaves it broken:
   styles: only that rendering shows a draft and can be selected.
 - A page with any of the site's components renders through the content API
   with this on. A component of Drupal's on the same page shows as Drupal's
-  markup. With this off, the built-in front page renders.
+  markup. With this off, it renders through `@druxt-contrib/canvas`, from
+  the same components.
 
 A page built from Drupal's components shows in the editor as bare markup,
 because only the site's components are drawn there as the site draws them.
@@ -449,7 +477,7 @@ version, and the page's unsaved draft is dropped. A page a workspace is
 editing moves inside that workspace instead, and the live page follows
 when the workspace publishes. A page that does not validate is left as it
 is and logged, and the rollout goes on. Turning this off afterwards leaves
-the built-in front page.
+the page as it is, rendered from JSON:API.
 
 Framed by the editor, the page stands alone, without the site's header and
 footer, so an editor arranges the page and not the site around it. Anywhere

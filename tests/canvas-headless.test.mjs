@@ -175,7 +175,19 @@ describe('Canvas Headless page results', () => {
     readFileSync(new URL(`../nuxt/modules/canvas-headless/${file}`, import.meta.url), 'utf8')
 
   test('a path Drupal redirects is followed, not drawn', () => {
-    assert.match(read('page.vue'), /if \(data\.page\.redirect\) return redirect\(/)
+    assert.match(read('page.vue'), /if \(to\) return redirect\(/)
+  })
+
+  test("a draft session draws an aliased page where the editor opened it, the front page's apart", () => {
+    const source = read('page.vue')
+    assert.match(
+      source,
+      /if \(to && data\.session\.enabled && to\.url !== FRONT_PATH\) \{\s+data = await load\(to\.url, req\)/
+    )
+    assert.match(
+      source,
+      /if \(data\.page && !data\.page\.redirect\) return \{ \.\.\.data, path: to\.url \}/
+    )
   })
 
   test('a refresh that fails or redirects reloads the document', () => {
@@ -237,39 +249,6 @@ describe("the front page's Canvas page", () => {
     assert.equal(hasOwnComponents('<p>Hero</p>'), false)
   })
 
-  test('the document and the JSON:API page agree on whose a page is', async () => {
-    const { hasOwnComponents, usesOwnComponents } = await front()
-    const page = (...ids) => ({
-      attributes: { components: ids.map((id) => ({ component_id: id })) },
-    })
-    // Canvas answers a component of Drupal's as its markup.
-    const tree = (...ids) =>
-      doc(
-        'c',
-        ['c', 'renderless-container', ids.map((id, index) => `e${index}`)],
-        ...ids.map((id, index) =>
-          id.startsWith('js.') ? [`e${index}`, id] : markupOf(`e${index}`)
-        )
-      )
-    for (const ids of [
-      ['js.hero', 'js.modules'],
-      ['sdc.druxtjsorg.hero', 'js.modules'],
-      ['sdc.druxtjsorg.hero'],
-    ]) {
-      assert.equal(hasOwnComponents(tree(...ids)), usesOwnComponents(page(...ids)), ids.join(' '))
-    }
-  })
-
-  test("a JSON:API page says whether it holds the site's own components", async () => {
-    const { usesOwnComponents } = await front()
-    const page = (...ids) => ({
-      attributes: { components: ids.map((id) => ({ component_id: id })) },
-    })
-    assert.equal(usesOwnComponents(page('sdc.druxtjsorg.hero', 'sdc.druxtjsorg.action')), false)
-    assert.equal(usesOwnComponents(page('sdc.druxtjsorg.hero', 'js.action')), true)
-    assert.equal(usesOwnComponents(null), false)
-  })
-
   test("a draft session draws any page from the tree, Drupal's components included", async () => {
     const { drawnFromTree } = await front()
     const theirs = { content: doc('c', ['c', 'renderless-container', ['m']], markupOf('m')) }
@@ -286,7 +265,8 @@ describe("the front page's Canvas page", () => {
   test('the front page asks the one rule which rendering draws it', () => {
     const page = readFileSync('nuxt/pages/index.vue', 'utf8')
     assert.match(page, /headless: drawnFromTree\(page, session\)/)
-    assert.match(page, /page && !usesOwnComponents\(page\) \? page : null/)
+    assert.match(page, /this\.canvas = type === CANVAS_PAGE && uuid \? \{ type, uuid \} : null/)
+    assert.match(page, /<DruxtEntity v-bind="canvas" mode="full" \/>/)
   })
 
   test("Lagoon names the site as Canvas's frontend, with every component the site has", () => {

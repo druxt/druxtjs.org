@@ -19,3 +19,14 @@ export default async function load(path, req) {
   ])
   return { page, session: session || { enabled: false } }
 }
+
+/**
+ * Whether this request may be in a draft session, known without a read: the
+ * session's flag on the server, and a page in a frame in the browser, which
+ * is how Canvas's editor shows one.
+ *
+ * @param {object} [req] - The request, on the server.
+ * @returns {boolean} True when a draft is worth reading.
+ */
+export const drafting = (req) =>
+  req ? Boolean(req.canvasHeadless && req.canvasHeadless.drafting) : window.self !== window.top

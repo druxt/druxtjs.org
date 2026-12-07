@@ -1,0 +1,22 @@
+uuid: a0505f76-e052-4223-90c5-83df33e6b20b
+langcode: en
+status: true
+dependencies: {  }
+machineName: page-header
+name: 'Page header'
+type: external
+required:
+  - heading
+props:
+  heading:
+    type: string
+    title: Heading
+    examples:
+      - 'Give your AI tool the Druxt docs'
+  lead:
+    type: string
+    title: Lead
+    examples:
+      - 'A read-only server your coding agent can search and read.'
+slots: {  }
+dataDependencies: {  }

@@ -17,7 +17,7 @@
 /**
  * A Canvas page as the content API answered: the published page, or the
  * editor's draft in a draft session, which is read again each time Canvas
- * saves one.
+ * saves one. `refreshed` hands the page read again to whatever drew this.
  */
 import CanvasComponentTree from './CanvasComponentTree'
 import load from './load'
@@ -38,6 +38,12 @@ export default {
 
   computed: {
     current: ({ refreshed, page }) => refreshed || page,
+  },
+
+  watch: {
+    refreshed(page) {
+      this.$emit('refreshed', page)
+    },
   },
 
   // The SDK's session element and its styles, in a draft session only.

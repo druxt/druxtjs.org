@@ -1,0 +1,18 @@
+name: Page header
+machineName: page-header
+status: true
+required:
+- heading
+props:
+  properties:
+    heading:
+      type: string
+      title: Heading
+      examples:
+      - Give your AI tool the Druxt docs
+    lead:
+      type: string
+      title: Lead
+      examples:
+      - A read-only server your coding agent can search and read.
+slots: {}
