@@ -15,15 +15,20 @@ import { headingId } from '~/utils/headings'
 
 // A section of formatted text, styled as a documentation page's body is.
 // Canvas's text format has no headings, so the section's heading is an input
-// of its own, with the anchor a documentation page's headings have.
+// of its own, with the anchor a documentation page's headings have. On a
+// page the anchor is the page's to give, so two sections under one heading
+// have one each. Drawn alone, as in Canvas's editor, it is the heading's own.
 export default {
+  inject: { canvasAnchors: { default: () => () => ({}) } },
+
   props: {
     heading: { type: String, default: undefined },
     text: { type: String, default: undefined },
   },
 
   computed: {
-    id: ({ heading }) => headingId(heading || ''),
+    id: ({ heading, canvasAnchors, $attrs }) =>
+      canvasAnchors()[($attrs.canvas || {}).uuid] || headingId(heading || ''),
   },
 }
 </script>

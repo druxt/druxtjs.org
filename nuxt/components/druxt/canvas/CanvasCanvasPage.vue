@@ -11,7 +11,7 @@
 import routedPage from '~/mixins/routed-page'
 import CanvasPage from '~/modules/canvas-headless/CanvasPage'
 import load, { drafting } from '~/modules/canvas-headless/load'
-import { headingId } from '~/utils/headings'
+import { canvasSections } from '~/lib/canvas-sections'
 import { SITE_DESCRIPTION } from '~/lib/site'
 import { seoHead } from '~/utils/seo'
 
@@ -36,6 +36,11 @@ export default {
   components: { CanvasPage },
 
   mixins: [routedPage],
+
+  // Each section asks for its anchor by its instance's id.
+  provide() {
+    return { canvasAnchors: () => this.anchors }
+  },
 
   props: {
     /** The page's component instances, as DruxtCanvas built them. */
@@ -72,10 +77,10 @@ export default {
     /** Whether Drupal names this page as its front page. */
     front: ({ $store }) => Boolean(($store.state.druxtRouter.route || {}).isHomePath),
     description: ({ attributes }) => attributes.description || '',
-    toc: ({ tree }) =>
-      tree
-        .filter((item) => item.componentId === 'js.prose' && (item.props || {}).heading)
-        .map(({ props: { heading } }) => ({ id: headingId(heading), depth: 2, text: heading })),
+    /** The page's sections, each with an anchor no other section has. */
+    sections: ({ tree }) => canvasSections(tree),
+    anchors: ({ sections }) => Object.fromEntries(sections.map(({ uuid, id }) => [uuid, id])),
+    toc: ({ sections }) => sections.map(({ id, text }) => ({ id, depth: 2, text })),
   },
 }
 </script>

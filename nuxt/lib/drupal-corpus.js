@@ -346,6 +346,23 @@ const canvasCollectionUrl = (baseUrl) => {
 const ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#039;': "'", '&#39;': "'", '&nbsp;': ' ' }
 
 /**
+ * A formatted text's lists as markdown lists. Each item starts a line, and
+ * a list inside an item is indented under it, so a nested item stays an
+ * item of its own.
+ *
+ * @param {string} html - The formatted text.
+ * @returns {string} The text with its list tags replaced.
+ */
+const listMarkdown = (html) => {
+  let depth = 0
+  return html.replace(/<(\/?)(ul|ol|li)(?:\s[^>]*)?>/g, (tag, closing, name) => {
+    if (name === 'li') return closing ? '' : `\n${'  '.repeat(Math.max(depth - 1, 0))}- `
+    depth = Math.max(depth + (closing ? -1 : 1), 0)
+    return closing && depth === 0 ? '\n\n' : ''
+  })
+}
+
+/**
  * Canvas's formatted text as markdown. Its text format allows paragraphs,
  * lists, links and emphasis, and nothing else.
  *
@@ -353,21 +370,22 @@ const ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#039
  * @returns {string} The markdown.
  */
 const htmlMarkdown = (html) =>
-  String(html || '')
-    .replace(/<a\s[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, '[$2]($1)')
-    .replace(/<\/?strong>/g, '**')
-    .replace(/<\/?em>/g, '*')
-    .replace(/<br\s*\/?>/g, '\n')
-    .replace(/<li>([\s\S]*?)<\/li>/g, '- $1\n')
-    .replace(/<\/(p|ul|ol)>/g, '\n\n')
+  listMarkdown(
+    String(html || '')
+      .replace(/<a\s[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, '[$2]($1)')
+      .replace(/<\/?strong>/g, '**')
+      .replace(/<\/?em>/g, '*')
+      .replace(/<br\s*\/?>/g, '\n')
+  )
+    .replace(/<\/p>/g, '\n\n')
     .replace(/<[^>]+>/g, '')
     .replace(/&(amp|lt|gt|quot|nbsp|#0?39);/g, (entity) => ENTITIES[entity])
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 
 /**
- * A Canvas page's text: each component's heading and formatted text, in the
- * page's order. The first heading is the page's own title, which the
+ * A Canvas page's text: each component's heading, lead and formatted text,
+ * in the page's order. The first heading is the page's own title, which the
  * document already carries.
  *
  * @param {Array<object>} components - The page's component instances.
@@ -377,9 +395,10 @@ const htmlMarkdown = (html) =>
 const canvasMarkdown = (components, title) =>
   (components || [])
     .flatMap(({ inputs_resolved: inputs }) => {
-      const { heading, text } = inputs || {}
+      const { heading, lead, text } = inputs || {}
       return [
         typeof heading === 'string' && heading !== title ? `## ${heading}` : '',
+        typeof lead === 'string' ? lead.trim() : '',
         typeof text === 'string' ? htmlMarkdown(text) : '',
       ]
     })
