@@ -12,6 +12,7 @@ use Drupal\Core\Utility\UpdateException;
 use Drupal\druxtjsorg\CalloutText;
 use Drupal\druxtjsorg\NextSteps;
 use Drupal\druxtjsorg\SiteComponents;
+use Drupal\druxtjsorg\SitePages;
 use Drupal\druxtjsorg\TopicUuid;
 use Drupal\node\Entity\Node;
 use Drupal\node\NodeInterface;
@@ -436,5 +437,141 @@ function druxtjsorg_deploy_canvas_site_components(): string {
   return sprintf('Moved %d components on %d Canvas pages.', $components, $pages)
     . ($in_workspaces ? sprintf(' Moved inside the workspaces editing them, where the live page follows their publish: %s.', implode(', ', $in_workspaces)) : '')
     . ($left ? ' Left, for want of a twin at their version: ' . implode(', ', $left) . '.' : '')
+    . ($skipped ? ' ' . implode(' ', $skipped) : '');
+}
+
+/**
+ * Creates the Canvas pages the frontend serves from Drupal alone.
+ *
+ * The playground and the MCP server's page are Canvas pages, which the
+ * frontend reads at their paths and has no copy of. Each is created here
+ * once, from the site's own components, as Stuart's. A page that exists is
+ * an editor's and is left as it is, so this runs again without effect.
+ *
+ * A documentation page that holds a path gives it up: its alias is deleted
+ * and the page unpublished, since two pages cannot hold one path. Anything
+ * else at the path keeps it. A page a workspace is editing can only be saved
+ * in that workspace, so its path is left alone and the Canvas page is not
+ * created, which is logged. So is a page that needs a component not yet
+ * installed, does not validate, or fails to save, which undoes what its path
+ * had changed: a rollout is never stopped by one page.
+ */
+function druxtjsorg_deploy_canvas_site_pages(): string {
+  $entity_type_manager = \Drupal::entityTypeManager();
+  if (!$entity_type_manager->hasDefinition('canvas_page') || !$entity_type_manager->hasDefinition('component')) {
+    return 'Canvas is not installed; no page was created.';
+  }
+  $versions = [];
+  foreach ($entity_type_manager->getStorage('component')->loadMultiple() as $id => $component) {
+    if (str_starts_with((string) $id, 'js.') && $component->status()) {
+      $versions[$id] = $component->getActiveVersion();
+    }
+  }
+  $storage = $entity_type_manager->getStorage('canvas_page');
+  $aliases = $entity_type_manager->getStorage('path_alias');
+  $tracker = \Drupal::hasService('workspaces.tracker') ? \Drupal::service('workspaces.tracker')
+    : (\Drupal::hasService('workspaces.association') ? \Drupal::service('workspaces.association') : NULL);
+  // Stuart's account on this site, and the first account anywhere else.
+  $users = $entity_type_manager->getStorage('user');
+  $owner = $users->load(2) ?? $users->load(1);
+  $uuid = \Drupal::service('uuid');
+  $switcher = \Drupal::service('account_switcher');
+  $created = [];
+  $kept = [];
+  $skipped = [];
+  $skip = function (string $message) use (&$skipped): void {
+    \Drupal::logger('druxtjsorg')->error($message);
+    $skipped[] = $message;
+  };
+  if ($owner) {
+    $switcher->switchTo($owner);
+  }
+  try {
+    foreach (SitePages::pages() as $alias => $definition) {
+      $held = $aliases->loadByProperties(['alias' => $alias]);
+      $nodes = [];
+      $taken = FALSE;
+      foreach ($held as $path_alias) {
+        $path = $path_alias->getPath();
+        $node = preg_match('#^/node/(\d+)$#', $path, $match) ? Node::load((int) $match[1]) : NULL;
+        if ($match && (!$node || $node->bundle() === 'doc_page')) {
+          // A documentation page, or the alias a deleted one left behind.
+          $nodes[$path_alias->id()] = $node;
+        }
+        else {
+          // A Canvas page, or anything else that is not a documentation page.
+          $taken = TRUE;
+        }
+      }
+      if ($taken) {
+        $kept[] = $alias;
+        continue;
+      }
+      $items = SitePages::items($definition['components'], $versions, fn (): string => $uuid->generate());
+      if ($items === NULL) {
+        $skip(sprintf('The Canvas page at %s was not created: a component it needs is not installed.', $alias));
+        continue;
+      }
+      foreach ($nodes as $node) {
+        if ($node && $tracker && $tracker->getEntityTrackingWorkspaceIds($node)) {
+          $skip(sprintf('The Canvas page at %s was not created: a workspace is editing the page that holds the path.', $alias));
+          continue 2;
+        }
+      }
+      $page = $storage->create([
+        'title' => $definition['title'],
+        'description' => $definition['description'],
+        'components' => $items,
+        'owner' => $owner ? $owner->id() : 0,
+        'status' => 1,
+      ]);
+      $violations = $page->validate();
+      if (count($violations)) {
+        $skip(sprintf('The Canvas page at %s was not created, it does not validate: %s', $alias, strip_tags((string) $violations->get(0)->getMessage())));
+        continue;
+      }
+      // The path changes hands whole: a save that fails leaves the
+      // documentation page published at its alias.
+      $transaction = \Drupal::database()->startTransaction();
+      try {
+        foreach ($nodes as $alias_id => $node) {
+          $aliases->load($alias_id)?->delete();
+          if ($node instanceof NodeInterface && $node->isPublished()) {
+            $node->setUnpublished();
+            // Moderation decides whether a moderated page is published.
+            if ($node->hasField('moderation_state')) {
+              $node->set('moderation_state', 'archived');
+            }
+            $node->setNewRevision(TRUE);
+            $node->setRevisionLogMessage('Replaced by a Canvas page at the same path.');
+            $node->setRevisionCreationTime(\Drupal::time()->getRequestTime());
+            if ($owner) {
+              $node->setRevisionUserId($owner->id());
+            }
+            $node->save();
+          }
+        }
+        $page->set('path', ['alias' => $alias]);
+        $page->save();
+      }
+      catch (\Throwable $error) {
+        $transaction->rollBack();
+        // What the failed saves cached is no longer what the database holds.
+        $aliases->resetCache();
+        $entity_type_manager->getStorage('node')->resetCache();
+        $skip(sprintf('The Canvas page at %s was not created, its save failed: %s', $alias, $error->getMessage()));
+        continue;
+      }
+      unset($transaction);
+      $created[] = $alias;
+    }
+  }
+  finally {
+    if ($owner) {
+      $switcher->switchBack();
+    }
+  }
+  return sprintf('Created %d Canvas pages%s.', count($created), $created ? ': ' . implode(', ', $created) : '')
+    . ($kept ? ' Already there: ' . implode(', ', $kept) . '.' : '')
     . ($skipped ? ' ' . implode(' ', $skipped) : '');
 }

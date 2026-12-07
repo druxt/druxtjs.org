@@ -398,6 +398,35 @@ describe('createHandler', () => {
     }
   })
 
+  // The stored page has the site around it. `?layout=page` asks for the page
+  // alone, which only the renderer can answer.
+  test('renders a page whose query picks its layout live, and keeps no copy of it', async () => {
+    const dir = tempDir()
+    try {
+      const cache = createPageCache({
+        dir,
+        ttl: 60000,
+        render: async () => ({ html: '<p>stored</p>' }),
+      })
+      await cache.store('/mcp')
+      await withServer(createHandler({ cache, live: live() }), async (base) => {
+        for (const url of [
+          '/mcp?layout=page',
+          '/mcp?layout=site',
+          '/mcp?utm_source=x&layout=page',
+        ]) {
+          const picked = await request(`${base}${url}`)
+          assert.equal(picked.body, 'live', url)
+          assert.equal(picked.headers['x-docs-cache'], undefined, url)
+        }
+        // A layout the frontend does not have is the stored page.
+        assert.equal((await request(`${base}/mcp?layout=other`)).body, '<p>stored</p>')
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   // The troubleshooting list keeps its area and search in the URL, so a
   // shared filtered list is its own page. Stored, every search anyone typed
   // would be a page on disk, so it is rendered live and not kept.

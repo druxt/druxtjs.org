@@ -30,7 +30,7 @@ const SITE_DESCRIPTION
  * `description` is reused by llms.txt and the section pages' og:description;
  * `priority` and `changefreq` feed sitemap.xml.
  */
-/** What the playground page says about itself; its share card and sitemap entry come from PAGES. */
+/** What the playground page says about itself, for its section and for site search. */
 const PLAYGROUND_DESCRIPTION = 'Render every Druxt component live against a Drupal backend, change its props, read the requests it makes, and copy the markup.'
 
 /** The MCP server page's section, for its sitemap entry and llms.txt heading. The page is in Drupal. */
@@ -241,8 +241,10 @@ const docTypeExpression = () => {
 }
 
 /**
- * Pages that are not documents but belong in the sitemap, the share cards and
- * llms.txt all the same, in the shape readContent() gives a document.
+ * What site search knows a page by besides its own words. The playground is
+ * a Canvas page, so the sitemap, the share cards and llms.txt read it from
+ * Drupal, and search adds the components it renders, which its text does not
+ * name.
  */
 const PAGES = [
   {

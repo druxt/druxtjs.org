@@ -156,11 +156,3 @@ const isDocument = (tree) =>
  * @returns {boolean} True when an element of it is the region.
  */
 export const hasRegion = (tree) => isDocument(tree) && reachable(tree).some(({ type }) => type === REGION)
-
-/**
- * Whether a document holds any of the site's own components.
- *
- * @param {object|null} tree - The document.
- * @returns {boolean} True when an element of it is the site's own.
- */
-export const hasOwn = (tree) => isDocument(tree) && reachable(tree).some(({ type }) => ownName(type) !== null)

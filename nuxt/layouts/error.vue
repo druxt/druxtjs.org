@@ -1,33 +1,25 @@
 <template>
-  <AppErrorState :status-code="statusCode" />
+  <!-- DruxtRouter is given the error as its route, and renders it through its error wrapper. -->
+  <DruxtRouter :value="route" />
 </template>
 
 <script>
-import { errorState } from '~/lib/error-states'
-
 /**
  * Error page.
  *
- * Exists for the `noindex` below: Nuxt's built-in error page carries no robots
- * directive. The body lives in components/app/ErrorState.vue, shared with
- * pages/404.vue.
+ * Nuxt renders this layout for any error, DruxtRouter's among them. The body
+ * is DruxtRouter's error wrapper, components/druxt/router/Error.vue, which
+ * sets the head too.
  */
 export default {
   props: {
     error: { type: Object, default: () => ({}) },
   },
 
-  head() {
-    return {
-      title: errorState(this.statusCode).heading,
-      meta: [
-        { hid: 'robots', name: 'robots', content: 'noindex, follow' },
-      ],
-    }
-  },
-
   computed: {
     statusCode: ({ error }) => error.statusCode || 404,
+    /** The error as a route DruxtRouter can render without asking Drupal. */
+    route: ({ error, statusCode }) => ({ error: { ...error, statusCode } }),
   },
 }
 </script>

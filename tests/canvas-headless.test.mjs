@@ -213,60 +213,20 @@ const doc = (root, ...elements) => ({
 const markupOf = (key, markup = '<p>Hero</p>') => [key, 'drupal-markup', [], undefined, { markup }]
 
 describe("the front page's Canvas page", () => {
-  const front = () => import('../nuxt/modules/canvas-headless/front.js')
-  const own = doc(
-    'c',
-    ['c', 'renderless-container', ['hero']],
-    ['hero', 'js.hero', [], { actions: ['action'] }],
-    ['action', 'js.action']
-  )
+  test('DruxtRouter serves it: the site has no front page of its own', () => {
+    assert.equal(existsSync('nuxt/pages/index.vue'), false)
+    const site = readFileSync('drupal/config/sync/system.site.yml', 'utf8')
+    assert.match(site, /^ {2}front: \/home$/m)
+  })
 
-  test("a document with any of the site's own components is drawn from it", async () => {
-    const { hasOwnComponents } = await front()
-    assert.equal(hasOwnComponents(own), true)
-    // Drupal's markup beside them, a mixed page or an empty slot's default, changes nothing.
-    assert.equal(
-      hasOwnComponents(
-        doc('c', ['c', 'renderless-container', ['hero', 'm']], ['hero', 'js.hero'], markupOf('m'))
-      ),
-      true
+  test("the page's wrapper draws the editor's draft, and gives the front page the site's head", () => {
+    const wrapper = readFileSync('nuxt/components/druxt/canvas/CanvasCanvasPage.vue', 'utf8')
+    assert.match(wrapper, /if \(!this\.\$config\.canvasHeadless \|\| !drafting\(req\)\) return/)
+    assert.match(wrapper, /<CanvasPage v-if="draft" v-bind="draft" @refreshed="draftToc" \/>/)
+    assert.match(
+      wrapper,
+      /front: \(\{ \$store \}\) => Boolean\(\(\$store\.state\.druxtRouter\.route \|\| \{\}\)\.isHomePath\)/
     )
-    assert.equal(hasOwnComponents(doc('hero', ['hero', 'js.hero'])), true)
-  })
-
-  test("a document of Drupal's markup alone is not, and neither is no document", async () => {
-    const { hasOwnComponents } = await front()
-    assert.equal(
-      hasOwnComponents(
-        doc('c', ['c', 'renderless-container', ['a', 'b']], markupOf('a'), markupOf('b'))
-      ),
-      false
-    )
-    // An element nothing refers to is not on the page.
-    assert.equal(hasOwnComponents(doc('a', markupOf('a'), ['stray', 'js.hero'])), false)
-    assert.equal(hasOwnComponents({ root: '', elements: {} }), false)
-    assert.equal(hasOwnComponents(null), false)
-    assert.equal(hasOwnComponents('<p>Hero</p>'), false)
-  })
-
-  test("a draft session draws any page from the tree, Drupal's components included", async () => {
-    const { drawnFromTree } = await front()
-    const theirs = { content: doc('c', ['c', 'renderless-container', ['m']], markupOf('m')) }
-    assert.equal(drawnFromTree(theirs, { enabled: false }), false)
-    assert.equal(drawnFromTree(theirs, undefined), false)
-    // The editor's frame: only the tree is the draft, and can be selected.
-    assert.equal(drawnFromTree(theirs, { enabled: true }), true)
-    assert.equal(drawnFromTree({ content: own }, { enabled: false }), true)
-    // Nothing to draw, in a session or out of one.
-    assert.equal(drawnFromTree(null, { enabled: true }), false)
-    assert.equal(drawnFromTree({ redirect: '/elsewhere' }, { enabled: true }), false)
-  })
-
-  test('the front page asks the one rule which rendering draws it', () => {
-    const page = readFileSync('nuxt/pages/index.vue', 'utf8')
-    assert.match(page, /headless: drawnFromTree\(page, session\)/)
-    assert.match(page, /this\.canvas = type === CANVAS_PAGE && uuid \? \{ type, uuid \} : null/)
-    assert.match(page, /<DruxtEntity v-bind="canvas" mode="full" \/>/)
   })
 
   test("Lagoon names the site as Canvas's frontend, with every component the site has", () => {

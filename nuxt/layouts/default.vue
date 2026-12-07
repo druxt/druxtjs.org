@@ -1,5 +1,12 @@
 <template>
-  <div class="min-h-screen flex flex-col bg-base-100 text-base-content font-sans antialiased">
+  <!-- Framed by Canvas's editor, the page alone: an editor arranges the page
+       and not the site around it. No minimum height, so the editor's frame
+       can shrink to the page. -->
+  <div v-if="bare" class="bg-base-100 text-base-content font-sans antialiased">
+    <Nuxt />
+  </div>
+
+  <div v-else class="min-h-screen flex flex-col bg-base-100 text-base-content font-sans antialiased">
     <a
       href="#main"
       class="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:m-3 focus:px-4 focus:py-2 focus:rounded-btn focus:bg-primary focus:text-primary-content"
@@ -72,14 +79,21 @@ import { trapTab } from '~/utils/focus'
 import { badgeOf, titleOf } from '~/lib/version-badge'
 import { generatedCrumbs } from '~/utils/crumbs'
 import { modulePkgs } from '~/components/app/icon/module'
+import canvasLayout from '~/modules/canvas-headless/layout'
 
 export default {
-  data: () => ({
-    sidebar: false,
-    searchOpen: false,
-    /** Element to return focus to when the drawer closes. */
-    restoreFocusTo: null,
-  }),
+  data() {
+    // DruxtRouter's catch-all page has this layout, so the layout asks what
+    // a Canvas Headless page of its own asks: whether the editor frames it.
+    const req = process.server ? this.$ssrContext.req : undefined
+    return {
+      bare: this.isBare(this.$route.query, req),
+      sidebar: false,
+      searchOpen: false,
+      /** Element to return focus to when the drawer closes. */
+      restoreFocusTo: null,
+    }
+  },
 
   computed: {
     /** The version badge: a development build names its tag, with the build time in the title. */
@@ -101,10 +115,24 @@ export default {
     wide: ({ $route }) => $route.path.replace(/\/$/, '') === '/playground',
   },
 
+  methods: {
+    /**
+     * Whether the page stands alone, without the site around it.
+     *
+     * @param {object} query - The route's query.
+     * @param {object} [req] - The request, on the server.
+     * @returns {boolean} True where Canvas's editor frames the page, or the query asks for the page alone.
+     */
+    isBare(query, req) {
+      return Boolean(this.$config.canvasHeadless) && canvasLayout({ query, req }) === 'canvas-headless'
+    },
+  },
+
   watch: {
     // Nuxt's own scroll-to-top does not fire when a navigation crosses the
     // isDocs boundary. Path-gated, so table of contents jumps still work.
     $route(to, from) {
+      this.bare = this.isBare(to.query)
       this.sidebar = false
       this.searchOpen = false
       if (to.path !== from.path) {

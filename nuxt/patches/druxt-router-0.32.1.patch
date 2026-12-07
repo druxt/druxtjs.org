@@ -19,3 +19,27 @@ index b72bae0..e2ece42 100644
        redirect(result.redirect)
      }
    },
+diff --git a/dist/druxt-router.esm.js b/dist/druxt-router.esm.js
+--- a/dist/druxt-router.esm.js
++++ b/dist/druxt-router.esm.js
+@@ -108,7 +108,7 @@
+     return resource.data || false;
+   }
+   async getRoute(path = "/") {
+-    const url = `/router/translate-path?path=${path}`;
++    const url = `/router/translate-path?path=${encodeURIComponent(path)}`;
+     const response = await this.druxt.get(url, {
+       validateStatus: (status) => status < 500
+     });
+diff --git a/dist/druxt-router.ssr.js b/dist/druxt-router.ssr.js
+--- a/dist/druxt-router.ssr.js
++++ b/dist/druxt-router.ssr.js
+@@ -117,7 +117,7 @@
+     return resource.data || false;
+   }
+   async getRoute(path = "/") {
+-    const url = `/router/translate-path?path=${path}`;
++    const url = `/router/translate-path?path=${encodeURIComponent(path)}`;
+     const response = await this.druxt.get(url, {
+       validateStatus: (status) => status < 500
+     });

@@ -11,7 +11,7 @@
 const fs = require('fs')
 const path = require('path')
 
-const { PAGES, normalisePath, titleFromPath } = require('./site')
+const { normalisePath, titleFromPath } = require('./site')
 
 /** A leading `---` fence, which is the only place frontmatter is frontmatter. */
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/
@@ -143,8 +143,7 @@ const walk = (dir, root) => {
 const readContent = (contentDir) => {
   if (!fs.existsSync(contentDir)) return []
 
-  // The site's own pages ride along, so every list built from here has them.
-  return [...PAGES, ...walk(contentDir, contentDir)
+  return [...walk(contentDir, contentDir)
     .map((relative) => {
       const absolute = path.join(contentDir, relative)
       const raw = fs.readFileSync(absolute, 'utf8')
