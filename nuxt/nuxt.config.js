@@ -98,8 +98,6 @@ export default {
     // The druxt.js commit the API reference is generated from: where its
     // source links point, so they never depend on a branch name.
     druxtSourceRef: docsSource.docgenRef || docsSource.ref || 'HEAD',
-    // "markdown" reads the authored pages from content/ instead of Drupal.
-    docsSource: process.env.DOCS_SOURCE || 'drupal',
     // The environment's Storybook, when it has one: linked from the footer and the playground.
     storybookUrl:
       serviceRoute(process.env.LAGOON_ROUTES, 'storybook') ||
@@ -278,8 +276,10 @@ export default {
     baseUrl: DRUXT_BASE_URL,
     // JSON:API, path lookups and files are served on this origin.
     proxy: { api: true, files: true },
-    // The section pages resolve paths themselves; no catch-all route.
-    router: { wildcard: false },
+    // A path no page in pages/ claims goes to DruxtRouter's catch-all route,
+    // which resolves it through Drupal: a page, a redirect, or Drupal's 403
+    // or 404. The generated reference pages are the pages/ overrides.
+    router: { wildcard: true },
     // A preview document carries the page's paragraphs; the include adds the
     // media an image paragraph refers to and its file, so the preview renders
     // them from the one request. The layouts are the ones a preview's Layout
@@ -345,6 +345,9 @@ export default {
       content: true,
     },
   },
+
+  // Before any page: an editor's URL names the revision the page is read at.
+  router: { middleware: ['editor-view'] },
 
   // @nuxtjs/auth-next: a signed-in editor is sent back to the page they
   // started from, or home; the callback page is the site's own.

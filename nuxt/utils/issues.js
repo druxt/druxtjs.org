@@ -16,23 +16,20 @@ export const AREAS = [
 
 export const ISSUE_TYPE = 'node--docs_issue'
 
-/** The page every issue is listed on, and whose child route opens one. */
+/** The page every issue is listed on. Each issue's own page is below it. */
 export const ISSUES_PATH = '/how-to/troubleshooting'
 
 /**
- * Whether a path is the troubleshooting page, with or without an issue open.
+ * Whether a path is the troubleshooting page or one of its issues' pages.
  *
  * @param {string} path - A route's path.
- * @returns {boolean} True for the page and each issue's URL.
+ * @returns {boolean} True for the page and each issue's page.
  */
 export const onIssuesPage = (path) => path === ISSUES_PATH || String(path).startsWith(`${ISSUES_PATH}/`)
 
-/**
- * The views page the list keeps in the URL: the search, which the view
- * runs, with the open issue as a param the page owns.
- */
+/** The views page the list keeps in the URL: the search, which the view runs. */
 export const ISSUES_PAGE = {
-  pattern: `${ISSUES_PATH}/:issue?`,
+  pattern: ISSUES_PATH,
   viewId: 'docs_issues',
   displayId: 'default',
   filters: { q: { query: 'q' } },
@@ -60,23 +57,17 @@ export const areaFromQuery = (query = {}) => {
  * The area chips: All, then each area the issues have, with its count and
  * the location that picks it.
  *
- * A chip keeps the open issue's URL only when its area still lists that
- * issue, and goes to the page's URL otherwise, so no URL names an issue
- * the list hides.
- *
  * @param {Array<object>} issues - Issues from issueOf().
  * @param {string} active - The area picked, or an empty string.
- * @param {object} route - The current route, `{ path, query, params }`.
+ * @param {object} route - The current route, `{ query }`.
  * @returns {Array<object>} `{ value, label, count, active, to }` each.
  */
 export const chipsOf = (issues, active, route) => {
-  const slug = String((route.params || {}).issue || '')
-  const open = slug && issues.find((issue) => issue.slug === slug)
   const to = (value) => {
     const query = { ...(route.query || {}) }
     if (value) query[AREA_KEY] = value
     else delete query[AREA_KEY]
-    return { path: open && (!value || open.area === value) ? route.path : ISSUES_PATH, query }
+    return { path: ISSUES_PATH, query }
   }
   return [{ value: '', label: 'All' }, ...AREAS]
     .map((area) => ({
@@ -163,49 +154,30 @@ export const groupByArea = (issues, toc = []) => {
 }
 
 /**
- * The issue at a path, from the issues the list already put in the Druxt
- * store, so opening one from the list asks Drupal for nothing.
- *
- * @param {object} state - The Druxt store's state.
- * @param {string} path - The issue's URL path.
- * @returns {object|undefined} The issue's attributes, or undefined when the
- *   store has no issue at that path.
- */
-export const storedIssue = (state, path) => {
-  const stored = ((state || {}).resources || {})[ISSUE_TYPE] || {}
-  for (const entry of Object.values(stored)) {
-    for (const resource of Object.values(entry || {})) {
-      const attributes = ((resource || {}).data || {}).attributes || {}
-      if ((attributes.path || {}).alias === path) return attributes
-    }
-  }
-  return undefined
-}
-
-/**
- * The URL that opens an issue, keeping the list's filters.
- *
- * @param {string} slug - The issue's slug, or an empty string for none open.
- * @param {object} [query] - The current query.
- * @returns {{ path: string, query: object }} A router location.
- */
-export const issueLocation = (slug, query = {}) => ({
-  path: slug ? `${ISSUES_PATH}/${slug}` : ISSUES_PATH,
-  query: { ...query },
-})
-
-/**
- * The issue an old heading link names, from before issues had their own
- * URL: `#<id>` was the id the page's contents gave the issue's title.
- * Drupal's pathauto makes the URL now, by its own rules, so the id is
- * matched against the title's heading id as well as the slug.
+ * The issue a hash on the troubleshooting page names: by its slug, which
+ * the list gives an open issue, or by the id the page's contents once gave
+ * the issue's title, which older links carry.
  *
  * @param {string} hash - The URL's hash, with or without its `#`.
  * @param {Array<object>} issues - Issues from issueOf().
  * @returns {string} The issue's slug, or an empty string when no issue has it.
  */
+/**
+ * A URL's hash, decoded. One that is not valid percent-encoding names nothing.
+ *
+ * @param {string} hash - The hash, with or without its `#`.
+ * @returns {string} The decoded hash, or an empty string.
+ */
+export const decodeHash = (hash) => {
+  try {
+    return decodeURIComponent(String(hash || '').replace(/^#/, ''))
+  } catch (error) {
+    return ''
+  }
+}
+
 export const slugFromHash = (hash, issues) => {
-  const id = decodeURIComponent(String(hash || '').replace(/^#/, ''))
+  const id = decodeHash(hash)
   const found = id && issues.find((issue) => issue.slug && (issue.slug === id || headingId(issue.title) === id))
   return found ? found.slug : ''
 }

@@ -1,11 +1,8 @@
 <template>
-  <article v-if="mode === 'full'">
+  <div v-if="mode === 'full'">
     <AppPreviewDiffToggle />
-    <AppPageHeader :title="title" :description="description" :entity="entity" />
-    <AppProse :key="uuid" :title="title">
-      <slot />
-    </AppProse>
-  </article>
+    <slot />
+  </div>
   <div v-else class="mx-auto max-w-2xl px-4 py-8" :data-view-mode="mode">
     <AppPreviewDiffToggle />
     <slot />
@@ -17,11 +14,11 @@
  * A page's preview, in the shell the view mode gets on the site.
  *
  * The preview module renders the unsaved node through DruxtEntity in this
- * wrapper's slot. In the full view mode it gets what
- * components/app/SectionDocument.vue gives a saved page: the page header and
- * the prose container. Other view modes, a teaser card or a tutorial step,
- * appear inside another page's list rather than as a page, so they render
- * alone, without a page title above them.
+ * wrapper's slot. In the full view mode that is the whole page, as the
+ * page's own wrapper draws it: the header, the body and where to go next.
+ * Other view modes, a teaser card or a tutorial step, appear inside another
+ * page's list rather than as a page, so they render alone, in a narrow
+ * column.
  *
  * Both start with the toggle that shows the unsaved changes against the live
  * page.
@@ -33,14 +30,6 @@ export default {
     /** The view mode being previewed. */
     mode: { type: String, default: 'full' },
     uuid: { type: String, default: null },
-  },
-  computed: {
-    title() {
-      return (this.entity.attributes || {}).title || 'Preview'
-    },
-    description() {
-      return (this.entity.attributes || {}).field_description || null
-    },
   },
 }
 </script>

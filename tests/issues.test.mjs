@@ -14,11 +14,9 @@ const {
   ISSUE_TYPE,
   ISSUES_PAGE,
   groupByArea,
-  issueLocation,
   issueOf,
   segmentsOf,
   slugFromHash,
-  storedIssue,
   slugOf,
 } = await import('../nuxt/utils/issues.js')
 
@@ -126,22 +124,6 @@ describe('groupByArea', () => {
   })
 })
 
-describe('issueLocation', () => {
-  test("opens an issue at its URL, keeping the list's filters", () => {
-    assert.deepEqual(issueLocation('cors', { area: 'backend' }), {
-      path: '/how-to/troubleshooting/cors',
-      query: { area: 'backend' },
-    })
-  })
-
-  test('closes back to the page', () => {
-    assert.deepEqual(issueLocation('', { q: 'cors' }), {
-      path: '/how-to/troubleshooting',
-      query: { q: 'cors' },
-    })
-  })
-})
-
 describe('slugFromHash', () => {
   const issues = [issueOf(issue('a', { path: { alias: '/how-to/troubleshooting/cors-errors' } }))]
 
@@ -217,21 +199,18 @@ describe('chipsOf', () => {
     )
   })
 
-  test("keeps an open issue's URL only for All and the issue's own area", () => {
+  test("never links an issue's own page, which is not the list", () => {
     const listed = [
       issueOf(
         issue('a', { field_issue_area: 'install', path: { alias: '/how-to/troubleshooting/a' } })
       ),
       issueOf(issue('c', { field_issue_area: 'stale' })),
     ]
-    const open = { path: '/how-to/troubleshooting/a', query: {}, params: { issue: 'a' } }
     assert.deepEqual(
-      chipsOf(listed, '', open).map(({ value, to }) => [value, to.path]),
-      [
-        ['', '/how-to/troubleshooting/a'],
-        ['install', '/how-to/troubleshooting/a'],
-        ['stale', '/how-to/troubleshooting'],
-      ]
+      chipsOf(listed, '', { path: '/how-to/troubleshooting/a', query: {} }).map(
+        ({ to }) => to.path
+      ),
+      ['/how-to/troubleshooting', '/how-to/troubleshooting', '/how-to/troubleshooting']
     )
   })
 
@@ -264,29 +243,11 @@ describe('onIssuesPage', () => {
   })
 })
 
-describe('storedIssue', () => {
-  const resource = (id, alias) => ({
-    data: { id, type: ISSUE_TYPE, attributes: { title: id, path: { alias } } },
-  })
-  const state = {
-    resources: {
-      [ISSUE_TYPE]: {
-        a: { undefined: resource('a', '/how-to/troubleshooting/cors') },
-        b: { en: resource('b', '/how-to/troubleshooting/stale') },
-      },
-      'node--doc_page': { c: { undefined: resource('c', '/how-to/troubleshooting/other') } },
-    },
-  }
-
-  test('finds the issue the list stored at a path, in any language prefix', () => {
-    assert.equal(storedIssue(state, '/how-to/troubleshooting/cors').title, 'a')
-    assert.equal(storedIssue(state, '/how-to/troubleshooting/stale').title, 'b')
-  })
-
-  test("is undefined for a path no stored issue has, such as a renamed issue's old one", () => {
-    assert.equal(storedIssue(state, '/how-to/troubleshooting/other'), undefined)
-    assert.equal(storedIssue(state, '/how-to/troubleshooting/old-name'), undefined)
-    assert.equal(storedIssue({}, '/how-to/troubleshooting/cors'), undefined)
-    assert.equal(storedIssue(undefined, '/how-to/troubleshooting/cors'), undefined)
+describe('a hash that is not valid percent-encoding', () => {
+  test('names no issue, and does not throw', async () => {
+    const { decodeHash, slugFromHash } = await import('../nuxt/utils/issues.js')
+    assert.equal(decodeHash('#%E0%A4%A'), '')
+    assert.equal(decodeHash('#cors%20error'), 'cors error')
+    assert.equal(slugFromHash('#%E0%A4%A', [{ slug: 'cors', title: 'CORS' }]), '')
   })
 })
