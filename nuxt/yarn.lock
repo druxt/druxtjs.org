@@ -11601,7 +11601,7 @@ __metadata:
 
 "druxt-router@patch:druxt-router@npm%3A0.32.1#./patches/druxt-router-0.32.1.patch::locator=druxtjs-org%40workspace%3A.":
   version: 0.32.1
-  resolution: "druxt-router@patch:druxt-router@npm%3A0.32.1#./patches/druxt-router-0.32.1.patch::version=0.32.1&hash=33aafe&locator=druxtjs-org%40workspace%3A."
+  resolution: "druxt-router@patch:druxt-router@npm%3A0.32.1#./patches/druxt-router-0.32.1.patch::version=0.32.1&hash=1afbae&locator=druxtjs-org%40workspace%3A."
   dependencies:
     drupal-jsonapi-params: ^2.3.2
     druxt: ^0.25.1
@@ -11609,7 +11609,7 @@ __metadata:
   peerDependencies:
     vue: ^2.7.14
     vuex: ^3.6.2
-  checksum: 559fbad5a80895e482b173fa320e9cbeda336e613796d611ffb387ebb518babe94cafb5551d465fe98901cffe00f950869d5f782210edee262bf1b9d9589bb84
+  checksum: 97a011571ec60f822e15f94aee166f5fa7fcb61e4ca766e0296fdbf7eaee3434739c46b12ff94b41fbc92b0db56b2c43c82f589722fac0fc693b3116a03d52df
   languageName: node
   linkType: hard
 

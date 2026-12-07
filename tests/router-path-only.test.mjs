@@ -1,8 +1,11 @@
-// DruxtRouter asks Drupal about a page by its URL, query string included, so
-// a redirect that depends on the query still matches. druxt-router 0.32.1
-// puts that URL into the request unencoded, and Drupal then reads the page's
-// own `&path=` as the page to look up: the playground's shared links, which
-// name a path to render, answered 404. The patch encodes it, in both builds.
+// DruxtRouter hands the page's URL to its client, query string included.
+// druxt-router 0.32.1 puts all of it into the request to Drupal, so Drupal
+// read the page's own `&path=` as the page to look up: the playground's
+// shared links, which name a path to render, answered 404.
+//
+// The release after 0.32.1 sends the path alone, without its query or hash.
+// The site's patch is that release's line, in both builds, so the site
+// routes the same way before and after it installs the release.
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -20,9 +23,9 @@ const added = (file) =>
 
 describe("the path DruxtRouter sends to Drupal's router", () => {
   for (const file of ['dist/druxt-router.esm.js', 'dist/druxt-router.ssr.js']) {
-    test(`is encoded in ${file}`, () => {
+    test(`is the path alone in ${file}`, () => {
       assert.deepEqual(added(file), [
-        '+    const url = `/router/translate-path?path=${encodeURIComponent(path)}`;',
+        '+    const url = `/router/translate-path?path=${String(path).split(/[?#]/)[0] || "/"}`;',
       ])
     })
   }
