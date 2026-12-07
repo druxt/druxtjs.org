@@ -222,7 +222,7 @@ describe("the front page's Canvas page", () => {
   test("the page's wrapper draws the editor's draft, and gives the front page the site's head", () => {
     const wrapper = readFileSync('nuxt/components/druxt/canvas/CanvasCanvasPage.vue', 'utf8')
     assert.match(wrapper, /if \(!this\.\$config\.canvasHeadless \|\| !drafting\(req\)\) return/)
-    assert.match(wrapper, /<CanvasPage v-if="draft" v-bind="draft" \/>/)
+    assert.match(wrapper, /<CanvasPage v-if="draft" v-bind="draft" @refreshed="draftToc" \/>/)
     assert.match(
       wrapper,
       /front: \(\{ \$store \}\) => Boolean\(\(\$store\.state\.druxtRouter\.route \|\| \{\}\)\.isHomePath\)/

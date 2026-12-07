@@ -1,7 +1,7 @@
 <template>
   <component :is="isRoute ? 'article' : 'div'">
     <!-- In a draft session, the editor's draft, which only Canvas's content API has. -->
-    <CanvasPage v-if="draft" v-bind="draft" />
+    <CanvasPage v-if="draft" v-bind="draft" @refreshed="draftToc" />
     <!-- The page's components, each through its own wrapper. -->
     <slot v-else />
   </component>
@@ -11,7 +11,7 @@
 import routedPage from '~/mixins/routed-page'
 import CanvasPage from '~/modules/canvas-headless/CanvasPage'
 import load, { drafting } from '~/modules/canvas-headless/load'
-import { canvasSections } from '~/lib/canvas-sections'
+import { canvasDraftSections, canvasSections } from '~/lib/canvas-sections'
 import { SITE_DESCRIPTION } from '~/lib/site'
 import { seoHead } from '~/utils/seo'
 
@@ -61,6 +61,7 @@ export default {
     const path = this.$route.path
     const { page, session } = await load(path, req).catch(() => ({}))
     this.draft = page && page.content && session && session.enabled ? { path, page, session } : null
+    if (this.draft) this.draftToc(page)
   },
 
   // The front page's head is the site's: its title is the site's name alone.
@@ -81,6 +82,18 @@ export default {
     sections: ({ tree }) => canvasSections(tree),
     anchors: ({ sections }) => Object.fromEntries(sections.map(({ uuid, id }) => [uuid, id])),
     toc: ({ sections }) => sections.map(({ id, text }) => ({ id, depth: 2, text })),
+  },
+
+  methods: {
+    /**
+     * Lists a draft's sections, in place of the published page's.
+     *
+     * @param {object} page - The draft, as the content API answered.
+     */
+    draftToc(page) {
+      const toc = canvasDraftSections(page.content).map(({ id, text }) => ({ id, depth: 2, text }))
+      this.$store.commit('setToc', toc)
+    },
   },
 }
 </script>

@@ -17,7 +17,7 @@ import { headingId } from '~/utils/headings'
 // Canvas's text format has no headings, so the section's heading is an input
 // of its own, with the anchor a documentation page's headings have. On a
 // page the anchor is the page's to give, so two sections under one heading
-// have one each. Drawn alone, as in Canvas's editor, it is the heading's own.
+// have one each. Drawn alone it is the heading's own.
 export default {
   inject: { canvasAnchors: { default: () => () => ({}) } },
 
@@ -27,8 +27,10 @@ export default {
   },
 
   computed: {
-    id: ({ heading, canvasAnchors, $attrs }) =>
-      canvasAnchors()[($attrs.canvas || {}).uuid] || headingId(heading || ''),
+    // The instance's id: the wrapper's `canvas` on a published page, and the
+    // key the draft's renderer draws the component under.
+    id: ({ heading, canvasAnchors, $attrs, $vnode }) =>
+      canvasAnchors()[($attrs.canvas || {}).uuid || ($vnode || {}).key] || headingId(heading || ''),
   },
 }
 </script>
