@@ -34,6 +34,11 @@ Druxt 1.0.0.
   drawn from the same components and no longer falls back to the built-in
   page.
 
+- The navigation menu has the MCP server's page, which only the footer
+  linked to. Its icon is the Model Context Protocol's mark, which search
+  results and the recently viewed list show too: the page had no icon, and
+  the browser logged a missing component.
+
 ### Changed
 
 - The front page, the error page, the sign-in page and the OAuth callback
@@ -120,9 +125,6 @@ Druxt 1.0.0.
   page's query instead. A playground link with a path to render answered
   "Page not found". The site's `druxt-router` patch encodes the URL until a
   release does.
-- The MCP server's page has an icon in search results and the recently
-  viewed list: the Model Context Protocol's mark. It had none, and the
-  browser logged a missing component.
 
 ## [0.21.0] - 2026-11-24
 
