@@ -116,10 +116,10 @@ Druxt 1.0.0.
   they did `composer` and `npm`, and a code paragraph can be PHP, so the
   `settings.php` block on the caching page is highlighted.
 - A page Drupal serves keeps its own query string. DruxtRouter sent the
-  page's URL to Drupal unencoded, so Drupal looked up the `path` in the
+  page's URL to Drupal with its query, so Drupal looked up the `path` in the
   page's query instead. A playground link with a path to render answered
-  "Page not found". The site's `druxt-router` patch encodes the URL until a
-  release does.
+  "Page not found". The site's `druxt-router` patch sends the path alone, as
+  the release after 0.32.1 does.
 
 ## [0.21.0] - 2026-11-24
 

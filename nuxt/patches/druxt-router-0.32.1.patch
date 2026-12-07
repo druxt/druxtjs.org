@@ -27,7 +27,7 @@ diff --git a/dist/druxt-router.esm.js b/dist/druxt-router.esm.js
    }
    async getRoute(path = "/") {
 -    const url = `/router/translate-path?path=${path}`;
-+    const url = `/router/translate-path?path=${encodeURIComponent(path)}`;
++    const url = `/router/translate-path?path=${String(path).split(/[?#]/)[0] || "/"}`;
      const response = await this.druxt.get(url, {
        validateStatus: (status) => status < 500
      });
@@ -39,7 +39,7 @@ diff --git a/dist/druxt-router.ssr.js b/dist/druxt-router.ssr.js
    }
    async getRoute(path = "/") {
 -    const url = `/router/translate-path?path=${path}`;
-+    const url = `/router/translate-path?path=${encodeURIComponent(path)}`;
++    const url = `/router/translate-path?path=${String(path).split(/[?#]/)[0] || "/"}`;
      const response = await this.druxt.get(url, {
        validateStatus: (status) => status < 500
      });
