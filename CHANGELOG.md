@@ -93,6 +93,11 @@ Druxt 1.0.0.
 
 ### Fixed
 
+- A page Drupal serves keeps its own query string. DruxtRouter sent the
+  page's URL to Drupal unencoded, so Drupal looked up the `path` in the
+  page's query instead. A playground link with a path to render answered
+  "Page not found". The site's `druxt-router` patch encodes the URL until a
+  release does.
 - A fresh install of the Drupal site from its config works again. Since
   Canvas Headless arrived, the install stopped because Canvas asked for a
   service that only the site's own module named, and that module is not
