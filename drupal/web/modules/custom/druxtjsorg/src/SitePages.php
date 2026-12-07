@@ -20,6 +20,11 @@ final class SitePages {
   private const FORMAT = 'canvas_html_block';
 
   /**
+   * The revision log of a documentation page a Canvas page replaced.
+   */
+  public const REPLACED = 'Replaced by a Canvas page at the same path.';
+
+  /**
    * Returns the pages, by path alias.
    *
    * @return array<string, array{title: string, description: string, components: array<int, array{0: string, 1: array<string, mixed>}>}>

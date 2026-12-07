@@ -470,7 +470,6 @@ function druxtjsorg_deploy_canvas_site_pages(): string {
   }
   $storage = $entity_type_manager->getStorage('canvas_page');
   $aliases = $entity_type_manager->getStorage('path_alias');
-  $menu_links = $entity_type_manager->hasDefinition('menu_link_content') ? $entity_type_manager->getStorage('menu_link_content') : NULL;
   $tracker = \Drupal::hasService('workspaces.tracker') ? \Drupal::service('workspaces.tracker')
     : (\Drupal::hasService('workspaces.association') ? \Drupal::service('workspaces.association') : NULL);
   // Stuart's account on this site, and the first account anywhere else.
@@ -545,7 +544,7 @@ function druxtjsorg_deploy_canvas_site_pages(): string {
               $node->set('moderation_state', 'archived');
             }
             $node->setNewRevision(TRUE);
-            $node->setRevisionLogMessage('Replaced by a Canvas page at the same path.');
+            $node->setRevisionLogMessage(SitePages::REPLACED);
             $node->setRevisionCreationTime(\Drupal::time()->getRequestTime());
             if ($owner) {
               $node->setRevisionUserId($owner->id());
@@ -557,22 +556,16 @@ function druxtjsorg_deploy_canvas_site_pages(): string {
         $page->save();
         // A menu link to the documentation page is a link to the Canvas
         // page now. Left on the archived page it would leave the menu.
-        foreach ($menu_links ? array_filter($nodes) : [] as $node) {
-          $uris = ['entity:node/' . $node->id(), 'internal:/node/' . $node->id()];
-          foreach ($menu_links->loadByProperties(['link.uri' => $uris]) as $menu_link) {
-            $link = $menu_link->get('link')->first()->getValue();
-            $link['uri'] = 'entity:canvas_page/' . $page->id();
-            $menu_link->set('link', $link);
-            $menu_link->save();
-          }
-        }
+        _druxtjsorg_canvas_page_menu_links(array_map(fn ($node) => (int) $node->id(), array_filter($nodes)), (int) $page->id());
       }
       catch (\Throwable $error) {
         $transaction->rollBack();
         // What the failed saves cached is no longer what the database holds.
         $aliases->resetCache();
         $entity_type_manager->getStorage('node')->resetCache();
-        $menu_links?->resetCache();
+        if ($entity_type_manager->hasDefinition('menu_link_content')) {
+          $entity_type_manager->getStorage('menu_link_content')->resetCache();
+        }
         $skip(sprintf('The Canvas page at %s was not created, its save failed: %s', $alias, $error->getMessage()));
         continue;
       }
@@ -588,4 +581,79 @@ function druxtjsorg_deploy_canvas_site_pages(): string {
   return sprintf('Created %d Canvas pages%s.', count($created), $created ? ': ' . implode(', ', $created) : '')
     . ($kept ? ' Already there: ' . implode(', ', $kept) . '.' : '')
     . ($skipped ? ' ' . implode(' ', $skipped) : '');
+}
+
+/**
+ * Points the menu links of replaced documentation pages at their Canvas pages.
+ *
+ * The site pages hook does this as it creates a page. An environment that
+ * created its pages before that hook repaired menu links has them already,
+ * and a hook that has run does not run again, so its links are repaired here:
+ * the documentation page a Canvas page replaced is the archived one of the
+ * same title whose last revision says so.
+ */
+function druxtjsorg_deploy_canvas_site_page_menu_links(): string {
+  $entity_type_manager = \Drupal::entityTypeManager();
+  if (!$entity_type_manager->hasDefinition('canvas_page') || !$entity_type_manager->hasDefinition('menu_link_content')) {
+    return 'Canvas or menu links are not installed; no menu link was changed.';
+  }
+  $aliases = $entity_type_manager->getStorage('path_alias');
+  $nodes = $entity_type_manager->getStorage('node');
+  $changed = 0;
+  foreach (SitePages::pages() as $alias => $definition) {
+    foreach ($aliases->loadByProperties(['alias' => $alias]) as $path_alias) {
+      if (!preg_match('#^/page/(\d+)$#', $path_alias->getPath(), $match)) {
+        continue;
+      }
+      $replaced = $nodes->getQuery()
+        ->accessCheck(FALSE)
+        ->condition('type', 'doc_page')
+        ->condition('status', 0)
+        ->condition('title', $definition['title'])
+        ->condition('revision_log', SitePages::REPLACED)
+        ->execute();
+      $changed += _druxtjsorg_canvas_page_menu_links(array_map('intval', $replaced), (int) $match[1]);
+    }
+  }
+  return sprintf('Pointed %d menu links at Canvas pages.', $changed);
+}
+
+/**
+ * Points the menu links to the given nodes at a Canvas page.
+ *
+ * A link's query and fragment are kept, and a link to any other node is left
+ * as it is.
+ *
+ * @param int[] $node_ids
+ *   The nodes the Canvas page replaced.
+ * @param int $page_id
+ *   The Canvas page.
+ *
+ * @return int
+ *   How many menu links changed.
+ */
+function _druxtjsorg_canvas_page_menu_links(array $node_ids, int $page_id): int {
+  $entity_type_manager = \Drupal::entityTypeManager();
+  if (!$node_ids || !$entity_type_manager->hasDefinition('menu_link_content')) {
+    return 0;
+  }
+  $storage = $entity_type_manager->getStorage('menu_link_content');
+  $query = $storage->getQuery()->accessCheck(FALSE);
+  $targets = $query->orConditionGroup();
+  foreach ($node_ids as $node_id) {
+    foreach (['entity:node/' . $node_id, 'internal:/node/' . $node_id] as $uri) {
+      $targets->condition('link.uri', $uri);
+      $targets->condition('link.uri', $uri . '?', 'STARTS_WITH');
+      $targets->condition('link.uri', $uri . '#', 'STARTS_WITH');
+    }
+  }
+  $ids = $query->condition($targets)->execute();
+  $pattern = '#^(?:entity:|internal:/)node/(?:' . implode('|', $node_ids) . ')(?=[?\#]|$)#';
+  foreach ($storage->loadMultiple($ids) as $menu_link) {
+    $link = $menu_link->get('link')->first()->getValue();
+    $link['uri'] = preg_replace($pattern, 'entity:canvas_page/' . $page_id, $link['uri']);
+    $menu_link->set('link', $link);
+    $menu_link->save();
+  }
+  return count($ids);
 }
