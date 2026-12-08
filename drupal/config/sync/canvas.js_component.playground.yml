@@ -1,0 +1,11 @@
+uuid: b02ecee8-03e1-40bd-a8ad-da7ae4d9a19e
+langcode: en
+status: true
+dependencies: {  }
+machineName: playground
+name: Playground
+type: external
+required: {  }
+props: {  }
+slots: {  }
+dataDependencies: {  }

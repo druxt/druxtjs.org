@@ -37,8 +37,7 @@ const DEBOUNCE = 250
  *
  * The docs_issues view gives the issues, filtered by the words of the
  * search. The search is in the URL through druxt-views' page model, and
- * the area through the view's wrapper, so a filtered list can be shared,
- * and changing either keeps the open issue's URL.
+ * the area through the view's wrapper, so a filtered list can be shared.
  */
 export default {
   mixins: [DruxtViewsPageMixin],

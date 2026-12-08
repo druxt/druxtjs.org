@@ -1,5 +1,12 @@
 <template>
-  <div class="min-h-screen flex flex-col bg-base-100 text-base-content font-sans antialiased">
+  <!-- Framed by Canvas's editor, the page alone: an editor arranges the page
+       and not the site around it. No minimum height, so the editor's frame
+       can shrink to the page. -->
+  <div v-if="bare" class="bg-base-100 text-base-content font-sans antialiased">
+    <Nuxt />
+  </div>
+
+  <div v-else class="min-h-screen flex flex-col bg-base-100 text-base-content font-sans antialiased">
     <a
       href="#main"
       class="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:m-3 focus:px-4 focus:py-2 focus:rounded-btn focus:bg-primary focus:text-primary-content"
@@ -20,7 +27,10 @@
       <AppSidebar :open="sidebar" @close="sidebar = false" @open-search="searchOpen = true" />
 
       <main id="main" class="min-w-0 px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
-        <AppBreadcrumbBar />
+        <!-- A page Drupal holds: DruxtBreadcrumb resolves its trail. A generated
+             page has no Drupal route, so its trail is handed over as the value. -->
+        <DruxtBreadcrumb v-if="routed" :key="`drupal:${$route.path}`" />
+        <DruxtBreadcrumb v-else :key="$route.path" :value="generatedCrumbs" />
         <!-- Module identity chrome, in the layout so it survives navigation
              between a module's pages. On other routes it renders only the
              slot. -->
@@ -67,15 +77,23 @@
 <script>
 import { trapTab } from '~/utils/focus'
 import { badgeOf, titleOf } from '~/lib/version-badge'
-import { onIssuesPage } from '~/utils/issues'
+import { generatedCrumbs } from '~/utils/crumbs'
+import { modulePkgs } from '~/components/app/icon/module'
+import canvasLayout from '~/modules/canvas-headless/layout'
 
 export default {
-  data: () => ({
-    sidebar: false,
-    searchOpen: false,
-    /** Element to return focus to when the drawer closes. */
-    restoreFocusTo: null,
-  }),
+  data() {
+    // DruxtRouter's catch-all page has this layout, so the layout asks what
+    // a Canvas Headless page of its own asks: whether the editor frames it.
+    const req = process.server ? this.$ssrContext.req : undefined
+    return {
+      bare: this.isBare(this.$route.query, req),
+      sidebar: false,
+      searchOpen: false,
+      /** Element to return focus to when the drawer closes. */
+      restoreFocusTo: null,
+    }
+  },
 
   computed: {
     /** The version badge: a development build names its tag, with the build time in the title. */
@@ -85,18 +103,39 @@ export default {
     isDocs: ({ $route }) =>
       $route.name !== 'canvas-headless-page' &&
       !['/', '/login', '/callback'].includes($route.path.replace(/(.)\/$/, '$1')),
+    /** Whether DruxtRouter's catch-all route answers this path: a page Drupal holds. */
+    routed: ({ $route }) => $route.name === 'druxt-router',
+    /** A generated page's breadcrumb, titled by the recent-documents store the page records itself into. */
+    generatedCrumbs({ $route, $store }) {
+      const path = $route.path.replace(/(.)\/$/, '$1')
+      const { text: title } = ($store.state.recent || []).find((o) => (o.to || '').replace(/(.)\/$/, '$1') === path) || {}
+      return generatedCrumbs({ path, menu: $store.state.menu, modules: $store.state.modules || [], packages: modulePkgs, title })
+    },
     /** The playground has no prose to cap and no headings to list. */
     wide: ({ $route }) => $route.path.replace(/\/$/, '') === '/playground',
   },
 
+  methods: {
+    /**
+     * Whether the page stands alone, without the site around it.
+     *
+     * @param {object} query - The route's query.
+     * @param {object} [req] - The request, on the server.
+     * @returns {boolean} True where Canvas's editor frames the page, or the query asks for the page alone.
+     */
+    isBare(query, req) {
+      return Boolean(this.$config.canvasHeadless) && canvasLayout({ query, req }) === 'canvas-headless'
+    },
+  },
+
   watch: {
     // Nuxt's own scroll-to-top does not fire when a navigation crosses the
-    // isDocs boundary. Path-gated, so table of contents jumps still work, and
-    // opening or closing a troubleshooting issue keeps the reader's place.
+    // isDocs boundary. Path-gated, so table of contents jumps still work.
     $route(to, from) {
+      this.bare = this.isBare(to.query)
       this.sidebar = false
       this.searchOpen = false
-      if (to.path !== from.path && !(onIssuesPage(to.path) && onIssuesPage(from.path))) {
+      if (to.path !== from.path) {
         window.scrollTo({ top: 0, behavior: 'instant' })
       }
     },

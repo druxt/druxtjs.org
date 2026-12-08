@@ -21,7 +21,8 @@
             <svg class="account-icon !text-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
-        <AppSignInForm />
+        <!-- druxt-auth's sign-in, through the site's wrapper. -->
+        <DruxtAuthLogin data-dialog />
       </div>
     </div>
   </transition>

@@ -333,6 +333,18 @@ gave it. The first link is the page's **Next**, drawn large at the end of the pa
 the rest follow under **Also**. A page with no links takes the next page in
 the docs menu as its Next, so none ends without a way on.
 
+The field is on the page's full display, and
+`nuxt/components/druxt/field/LinkFieldNext.vue` is its DruxtField wrapper.
+It resolves a link to a page of this site with DruxtRouter and renders the
+page with DruxtEntity in its teaser display. The way back, and the next
+page where the field is empty, are the docs menu's: `DruxtMenu` with the
+`pager` variant of `nuxt/components/druxt/menu/Docs.vue`.
+
+The breadcrumb is `DruxtBreadcrumb`, drawn by
+`nuxt/components/druxt/breadcrumb/Default.vue`. A generated page has no
+Drupal route, so the layout passes the component a trail from
+`nuxt/utils/crumbs.js` as its value.
+
 The release that made this moved every hand-written list once, in
 `druxtjsorg_deploy_next_steps()`: each page's section into its field, and
 each landing's list out of its text, with the "Pages in this section" block
@@ -361,12 +373,13 @@ representation. `npm run docs:fetch` checks the commit out into
 
 ## Canvas
 
-The front page is a Canvas page once one is published at `/home`. The
-frontend asks Drupal's router for that path and renders the page with
+The front page is the Canvas page at `/home`, which Drupal names as its
+front page in `system.site`. The site has no front page of its own:
+DruxtRouter asks Drupal what serves `/` and renders the answer with
 `@druxt-contrib/canvas`, which is vendored under `nuxt/vendor/druxt-canvas`
-until it is published. Without a Canvas page, the frontend renders its
-built-in front page. `/home` redirects to `/`, and Canvas's editor is
-reached through the site at `/canvas`.
+until it is published. A Drupal with no Canvas page at `/home` answers `/`
+with a 404, so publish one before pointing the site at it. `/home` redirects
+to `/`, and Canvas's editor is reached through the site at `/canvas`.
 
 The page's components are the single-directory components under
 `drupal/web/modules/custom/druxtjsorg/components`. Each has a wrapper of the
@@ -410,23 +423,50 @@ opens. Drupal's copy is tracked configuration: export it after adding or
 changing a component, and `tests/canvas-headless.test.mjs` fails when the
 two differ.
 
-The front page's seven components are there. With this on, the front page
-renders its Canvas page from them, through Canvas's content API, and the
-editor frames the front page itself. Any other Canvas page built from them
-renders at its own path, `/page/<id>`. The front page's own does not:
-Drupal redirects its `/page/<id>` to `/home`, and the site redirects that to
-`/`.
+The front page's seven components are there. So are a page header and a
+section of formatted text under a heading, for a page of text, the MCP
+server's install tabs and the playground. The editor frames the front page itself. The front
+page's own `/page/<id>` is not drawn: Drupal redirects it to `/`.
 
-The front page renders whichever way its Canvas page can be drawn, so
-turning this on or off never leaves it broken:
+### A Canvas page at a path of its own
 
-- A page with none of the site's components renders through
-  `@druxt-contrib/canvas`, with this on or off. In Canvas's editor it renders
-  through the content API instead, as Drupal's markup without the site's
-  styles: only that rendering shows a draft and can be selected.
-- A page with any of the site's components renders through the content API
-  with this on. A component of Drupal's on the same page shows as Drupal's
-  markup. With this off, the built-in front page renders.
+A published Canvas page with a path alias, such as `/mcp`, is a page of the
+site. DruxtRouter resolves the path and `@druxt-contrib/canvas` renders the
+page from JSON:API, with Canvas Headless on or off. Each of the site's
+components has a wrapper under `nuxt/components/druxt/canvas/js` that draws
+the same component the editor shows, and `tests/canvas-wrappers.test.mjs`
+fails when one is missing. `nuxt/components/druxt/canvas/CanvasCanvasPage.vue`
+gives the page its head, and a table of contents from its sections'
+headings.
+
+A Canvas page is also in the sitemap, `llms.txt`, the search index and the
+docs MCP server: `nuxt/lib/drupal-corpus.js` reads its headings and text.
+
+Canvas's editor opens a page at its alias, and the front page at `/`. In a
+draft session the page's wrapper draws the editor's draft there, from
+Canvas's content API and without the site around it, so the editor selects
+its components.
+
+Canvas's formatted text allows paragraphs, lists, links and emphasis. It
+has no headings and no inline code, so a section's heading is an input of
+its own.
+
+To move a documentation page to Canvas, build the Canvas page, unpublish
+the documentation page and clear its URL alias, then give the Canvas page
+the alias. Both cannot hold the alias at once, and an unpublished page keeps
+its alias until it is cleared.
+
+The playground and the MCP server's page are Canvas pages the frontend has
+no copy of, so a rollout creates them: the `canvas_site_pages` deploy hook
+builds each one once, from `SitePages` in the `druxtjsorg` module. A
+documentation page that holds the path gives it up and is archived. A page
+that exists is left as it is, and so is a path whose page a workspace is
+editing, which is logged.
+
+Outside a draft session every Canvas page, the front page included, renders
+through `@druxt-contrib/canvas` from JSON:API, with this on or off. In a
+draft session it renders through the content API: only that rendering shows
+a draft and can be selected.
 
 A page built from Drupal's components shows in the editor as bare markup,
 because only the site's components are drawn there as the site draws them.
@@ -437,20 +477,9 @@ version, and the page's unsaved draft is dropped. A page a workspace is
 editing moves inside that workspace instead, and the live page follows
 when the workspace publishes. A page that does not validate is left as it
 is and logged, and the rollout goes on. Turning this off afterwards leaves
-the built-in front page.
+the page as it is, rendered from JSON:API.
 
 Framed by the editor, the page stands alone, without the site's header and
 footer, so an editor arranges the page and not the site around it. Anywhere
 else it has the site's layout. `?layout=site` or `?layout=page` on the
 page's address picks either.
-
-With Canvas 1.12.0 and Custom Elements 3.5.0, Drupal needs the following,
-and each can go when a release no longer needs it:
-
-- `DruxtjsorgServiceProvider` aliases a service class that Canvas Headless
-  asks for by name and Custom Elements registers by id only. It does so
-  only once Custom Elements is installed, so a site can still start in
-  order to install it.
-- `drupal/patches/canvas-headless-component-uuid.patch` keeps each
-  component's instance id in the tree. Without it nothing in the editor can
-  be selected.

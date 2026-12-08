@@ -9,8 +9,10 @@ name: CI
 on:
   push:
     branches: [develop, main]
+  # No branch filter: it matches a pull request's base, and a stacked pull
+  # request's base is another pull request's branch. Filtered, its jobs did not run
+  # and it reported no checks at all, which reads as passing.
   pull_request:
-    branches: [develop, main]
 
 permissions:
   contents: read
@@ -136,6 +138,9 @@ jobs:
 
       # The coverage floor in the script is what fails here.
       - run: npm run test:coverage
+
+      # The protocol's own conformance suite, against the docs MCP server.
+      - run: npm run test:mcp
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
