@@ -131,7 +131,7 @@ no pages to begin with, and edits in it are not sent anywhere.
 | UI                         | `nuxt/components/dui/` holds presentational components with no Drupal dependency: code blocks, diagrams, rich text and columns. They will move to the shared Druxt UI library.                                                                                                                                                     |
 | Playground                 | `nuxt/components/global/DruxtExample.vue` renders any Druxt component under a runtime of its own for the chosen backend (`nuxt/utils/druxt-runtime.js`), with what it knows about each component in `nuxt/utils/live-examples.js`. The same card is on the module and component reference pages.                                   |
 
-To change how something looks, find the wrapper name Druxt looked for (the Vue devtools show it), and add a component at the matching path under `nuxt/components/druxt/`. [Component resolution](https://druxtjs.org/explanation/component-resolution) explains the naming.
+To change how something looks, find the wrapper name Druxt looked for (the Vue DevTools show it), and add a component at the matching path under `nuxt/components/druxt/`. [Component resolution](https://druxtjs.org/explanation/component-resolution) explains the naming.
 
 ## Deployment
 

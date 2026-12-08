@@ -18,6 +18,8 @@ Druxt 1.0.0.
   the Std, write-good and A11y packages for Vale. They flag a Latin
   abbreviation and a sentence that opens with "There is" or "So". They also
   check an image's alt text, a link's text and the order of heading levels.
+- The prose lint checks the docs' terms, such as JSON:API, Vue DevTools and
+  wrapper component, against the list in `docs/terminology.md`.
 
 <!-- A released entry keeps the words it was reviewed with, so a newer rule
 in the prose lint does not rewrite the record. Vale reads the Unreleased
