@@ -474,7 +474,7 @@ a draft and can be selected.
 
 A page built from Drupal's components shows in the editor as bare markup,
 because only the site's components are drawn there as the site draws them.
-So a rollout with `CANVAS_SITE_URL` set moves every Canvas page to the
+A rollout with `CANVAS_SITE_URL` set moves every Canvas page to the
 site's components once, through the `canvas_site_components` deploy hook. Each
 component moves only when the site's one of the same name is at the same
 version, and the page's unsaved draft is dropped. Pages a workspace is

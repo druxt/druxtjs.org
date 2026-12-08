@@ -25,8 +25,8 @@ services, and `.lagoon.yml` adds the post-rollout task.
 | `mariadb`   | `uselagoon/mariadb-10.11-drupal` image | Drupal's database, with no route                                             |
 
 Storybook writes its Druxt stories from Drupal when its container starts,
-and the task that runs after the rollout imports the configuration later. So
-a change to something those stories read, such as a menu's description,
+and the task that runs after the rollout imports the configuration later. That
+means a change to something those stories read, such as a menu's description,
 shows on the rollout after the one that imports it.
 
 `nuxt`, `nginx` and `storybook` each get a route, named after the service:
@@ -165,8 +165,8 @@ one the browser accepts, with `Vary: Accept-Encoding`.
 Every response sends `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy`
 that turns off the camera, microphone and location, plus HSTS when the request
-came over HTTPS. There is no `X-Frame-Options`, because Drupal's preview frames
-the site. Every environment except production also sends
+came over HTTPS. The site sends no `X-Frame-Options`, because Drupal's preview
+frames the site. Every environment except production also sends
 `X-Robots-Tag: noindex, nofollow`. The header is also sent on any
 `*.amazee.io` host, which production no longer has, so that rule now only
 covers an environment that acquires one.
