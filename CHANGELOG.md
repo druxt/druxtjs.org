@@ -15,6 +15,14 @@ Druxt 1.0.0.
 - A module's guide and its API index have titles of their own, such as `Breadcrumb module` and `druxt-breadcrumb API reference`. The API index is titled `API reference` and describes what it lists.
 - A troubleshooting issue's title has no site suffix, which pushed the longer ones past what a search result shows.
 
+### Fixed
+
+- A troubleshooting issue has a diff in a workspace's review, and on its own
+  page. The page asked Drupal for a documentation page's diff whatever it
+  was showing, which Drupal answered with "not found" for an issue, and the
+  review left the Diff link off an issue's row. The review also lists issues
+  under Troubleshooting, where it had them among the how-to guides.
+
 ## [0.22.0] - 2026-12-08
 
 ### Added
