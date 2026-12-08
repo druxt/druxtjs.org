@@ -10,4 +10,4 @@ level: error
 scope: raw
 nonword: true
 raw:
-  - '(?i)(?:\[\s*(?:https?://|www\.)[^\]]*\]\(|<a\b[^>]*>\s*(?:https?://|www\.)[^<]*</a>)'
+  - '(?i)(?:(?<!`)\[\s*(?:https?://|www\.)[^\]]*\](?:\(|\[)|<a\b[^>]*>\s*(?:https?://|www\.)[^<]*</a>)'

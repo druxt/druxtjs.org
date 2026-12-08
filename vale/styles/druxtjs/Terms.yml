@@ -24,7 +24,7 @@ swap:
   '\bTailwindCSS\b': Tailwind CSS
   '\bVue Devtools\b|\bVue devtools\b|\bVue\.js devtools\b': Vue DevTools
   '\bvuex\b': Vuex
-  '(?<=[a-z,;] )Webpack\b': webpack
+  '(?<=[^.!?:\s]\s)Webpack\b': webpack
   '\b(?:Front|front)[- ]end\b': frontend
   '\b(?:Back|back)[- ]end\b': backend
   '\btheme components\b': wrapper components

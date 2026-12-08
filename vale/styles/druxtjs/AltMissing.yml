@@ -11,4 +11,4 @@ level: error
 scope: raw
 nonword: true
 raw:
-  - '(?i)<img(?:\s+(?:src|srcset|sizes|width|height|class|id|style|loading|decoding|title|role)(?:\s*=\s*(?:"[^"]*"|''[^'']*''|[^\s>]+))?)*\s*/?>'
+  - '(?i)<img(?:\s+(?:src|srcset|sizes|width|height|class|id|style|loading|decoding|title|role)(?:\s*=\s*(?:"[^"]*"|''[^'']*''|[^\s"''>]+))?)*\s*/?>'
