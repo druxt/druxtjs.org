@@ -21,7 +21,7 @@ set -euo pipefail
 bin_dir="${1:?usage: install-vale.sh <bin-dir> [<styles-dir>]}"
 styles_dir="${2:-}"
 
-pinned_vale="3.29.0"
+pinned_vale="3.30.0"
 pinned_ai_tells="1.37.0"
 pinned_ai_tells_sha256="f8d1e981abbfbac1aa092d1623a1ac9bc935f0b15e8071e7a072915abddf0570"
 
@@ -31,16 +31,16 @@ ai_tells_version="${AI_TELLS_VERSION:-$pinned_ai_tells}"
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64)
     asset="Linux_64-bit"
-    pinned_vale_sha256="00356ae1bacd1160aa415664f3ed0d34ce9ef5319c61d31123a97366ea1a2f64" ;;
+    pinned_vale_sha256="7405d6da97dc2484650a96fefad003f844ff968def2d7a816e6953f001ab4819" ;;
   Linux-aarch64|Linux-arm64)
     asset="Linux_arm64"
-    pinned_vale_sha256="ffff63b3aaf97ca3c7e0a0c5226a8ddf7c21f21f1695e40461b0037d2189ba74" ;;
+    pinned_vale_sha256="0ca729cfa7bf51f92033c7524a1c8ec9dfe8f6636935de0dc87d8a77ff5b0584" ;;
   Darwin-x86_64)
     asset="macOS_64-bit"
-    pinned_vale_sha256="5c983d634074ea0a7a9b40e6450dff1035f2b406a3f79b130ec4cddd8ff14675" ;;
+    pinned_vale_sha256="8e2f00a4b64a211b47ec97303c15cea6ded191d83baf3d548782194fbc4523fa" ;;
   Darwin-arm64)
     asset="macOS_arm64"
-    pinned_vale_sha256="62b0eb911aa9255ad4520afa5284d0b8a27f11eea5ffe40390a1eaaca9baab73" ;;
+    pinned_vale_sha256="c8680746aef073cbb35d84b4e56de5c0d62d03e6d8b7eb6335410c145731cfdc" ;;
   *)
     echo "Unsupported platform: $(uname -s) $(uname -m)" >&2
     exit 2 ;;
