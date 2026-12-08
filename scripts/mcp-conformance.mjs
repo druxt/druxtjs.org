@@ -137,8 +137,15 @@ suite.on('error', (error) => {
   server.close()
   process.exitCode = 1
 })
-suite.on('exit', (code) => {
+suite.on('exit', (code, signal) => {
   const held = failures()
   server.close()
+  // A suite a signal stopped has no exit code, and the checks it saved before
+  // then say nothing about the ones it never ran.
+  if (code === null) {
+    console.error(`The suite was stopped by ${signal}.`)
+    process.exitCode = 1
+    return
+  }
   process.exitCode = code || (held ? 0 : 1)
 })
