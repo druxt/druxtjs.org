@@ -105,3 +105,6 @@ giget
 renderless
 dashi
 modelcontextprotocol
+mrtr
+xmcp
+rerequests

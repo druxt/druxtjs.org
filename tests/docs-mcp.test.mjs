@@ -210,6 +210,12 @@ describe('the current revision', () => {
       { ...list, params: { _meta: { [META_VERSION]: '2025-03-26' } } },
       { 'MCP-Protocol-Version': '2025-06-18' }
     )
+    // They differ, and the one in the body is no revision at all: the
+    // disagreement is the answer, not the unknown version.
+    await headerMismatch(
+      { ...list, params: { _meta: { [META_VERSION]: 'v999.0.0' } } },
+      { 'MCP-Protocol-Version': VERSION, 'Mcp-Method': 'tools/list' }
+    )
     // The method does not.
     await headerMismatch(list, { 'MCP-Protocol-Version': VERSION, 'Mcp-Method': 'tools/call' })
     await headerMismatch(list, { 'MCP-Protocol-Version': VERSION })
@@ -318,6 +324,20 @@ describe('the current revision', () => {
     assert.equal(body.error.code, -32022)
     assert.equal(body.error.data.requested, '2025-11-25')
     assert.ok(body.error.data.supported.includes(VERSION))
+  })
+
+  test('the handshake and the ping are gone from the current revision, and kept for an older one', async () => {
+    for (const method of ['initialize', 'ping']) {
+      const { status, body } = await current({ jsonrpc: '2.0', id: 1, method })
+      assert.equal(status, 404, method)
+      assert.equal(body.error.code, -32601, method)
+      assert.equal(body.result, undefined, method)
+    }
+    const older = await post({ jsonrpc: '2.0', id: 1, method: 'ping' }, false, {
+      'MCP-Protocol-Version': '2025-06-18',
+    })
+    assert.equal(older.status, 200)
+    assert.deepEqual(older.body.error, undefined)
   })
 
   test('a client of an older revision is answered as before', async () => {

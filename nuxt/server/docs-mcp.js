@@ -44,6 +44,8 @@ const HEADER_MISMATCH = -32020
 const UNSUPPORTED_VERSION = -32022
 const INVALID_PARAMS = -32602
 const METHOD_NOT_FOUND = -32601
+// What the current revision dropped, and an older client still sends.
+const REMOVED_METHODS = ['initialize', 'ping']
 /**
  * How long a list may be held, and by whom. These answers are the documents the
  * site publishes to anyone, and they change when it deploys, so an hour in a
@@ -198,9 +200,10 @@ const callTool = (docs, origin, name, args = {}) => {
  * @param {object} options - Options.
  * @param {Function} options.corpus - Resolves to the documents.
  * @param {string} options.origin - The origin links are written against.
+ * @param {string} [options.version] - The revision the request is read as.
  * @returns {Promise<object|null>} The response, or null for a notification.
  */
-const respond = async (message, { corpus, origin }) => {
+const respond = async (message, { corpus, origin, version }) => {
   const { id, method, params = {} } = message
   if (id === undefined) return null
   // Every result says what kind it is and who answered, which the current
@@ -220,6 +223,11 @@ const respond = async (message, { corpus, origin }) => {
       ...CACHEABLE,
     })
   }
+  // The current revision has no handshake and no ping. A client on it is told
+  // so, and one on an older revision is still answered.
+  if (version === CURRENT_VERSION && REMOVED_METHODS.includes(method)) {
+    return failure(METHOD_NOT_FOUND, `${method} is not a method of ${CURRENT_VERSION}.`)
+  }
   if (method === 'initialize') {
     // A handshake belongs to the revisions that have one, so it is answered
     // with the newest of those rather than with the version above them.
@@ -232,7 +240,6 @@ const respond = async (message, { corpus, origin }) => {
       instructions: INSTRUCTIONS,
     })
   }
-  // Dropped in the current revision, kept for a client that still sends it.
   if (method === 'ping') return result({})
   // The tools come back in the same order every time, so a client may cache them.
   if (method === 'tools/list') return result({ tools: TOOLS, ...CACHEABLE })
@@ -303,6 +310,12 @@ const negotiate = (req, message) => {
     return invalid(`_meta ${META_VERSION} must be a string.`)
   }
   if (!stated && !sent) return { version: UNSTATED_VERSION }
+  const mismatch = (reason) => ({ error: { code: HEADER_MISMATCH, message: reason } })
+  // Two versions that differ are a disagreement whichever of them this
+  // server speaks, so that is answered before either is looked up.
+  if (stated && sent && stated !== sent) {
+    return mismatch('The version in MCP-Protocol-Version and the one in _meta differ.')
+  }
   const version = stated || sent
   if (!PROTOCOL_VERSIONS.includes(version)) {
     return {
@@ -313,13 +326,8 @@ const negotiate = (req, message) => {
       },
     }
   }
-  const mismatch = (reason) => ({ error: { code: HEADER_MISMATCH, message: reason } })
-  if (version !== CURRENT_VERSION) {
-    // An older client sends the version as a header, after its handshake.
-    return stated && sent && stated !== sent
-      ? mismatch('The version in MCP-Protocol-Version and the one in _meta differ.')
-      : { version }
-  }
+  // An older client sends the version as a header, after its handshake.
+  if (version !== CURRENT_VERSION) return { version }
   if (sent !== version) {
     return mismatch('MCP-Protocol-Version is required, and must match the version in _meta.')
   }
@@ -406,14 +414,16 @@ const createDocsMcp = ({ corpus, origin, log = () => {} }) => async (req, res) =
     // Reading the request is inside the try with answering it, so that a
     // malformed one cannot throw past the handler, where the rejection would
     // take the process down and leave the request unanswered.
+    let version
     if (message.id !== undefined) {
-      const { error } = negotiate(req, message)
+      const { error, version: agreed } = negotiate(req, message)
+      version = agreed
       // A client of the current revision probes with a current request and
       // reads the body of a 400 before it falls back: a protocol error in it
       // says the server is current and the request wrong, not the server old.
       if (error) return send(400, { jsonrpc: '2.0', id: message.id, error })
     }
-    const answer = await respond(message, { corpus, origin })
+    const answer = await respond(message, { corpus, origin, version })
     if (!answer) return send(202)
     // A method this server does not have answers 404, so a client can tell it
     // from a path that is no MCP endpoint at all.
