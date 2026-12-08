@@ -12,7 +12,7 @@ import routedPage from '~/mixins/routed-page'
 import CanvasPage from '~/modules/canvas-headless/CanvasPage'
 import load, { drafting } from '~/modules/canvas-headless/load'
 import { canvasDraftSections, canvasSections } from '~/lib/canvas-sections'
-import { SITE_DESCRIPTION } from '~/lib/site'
+import { SITE_DESCRIPTION, SITE_TITLE } from '~/lib/site'
 import { seoHead } from '~/utils/seo'
 
 /**
@@ -64,12 +64,12 @@ export default {
     if (this.draft) this.draftToc(page)
   },
 
-  // The front page's head is the site's: its title is the site's name alone.
+  // The front page's head is the site's: its title is the site's own.
   head() {
     if (!this.isRoute) return {}
     if (!this.front) return seoHead({ title: this.plainTitle, description: this.description, path: this.$route.path })
     return {
-      titleTemplate: 'DruxtJS - The Fully Decoupled Drupal Framework',
+      titleTemplate: SITE_TITLE,
       ...seoHead({ title: null, description: SITE_DESCRIPTION, path: '/', type: 'website' }),
     }
   },
