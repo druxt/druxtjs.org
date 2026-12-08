@@ -9,6 +9,8 @@ Druxt 1.0.0.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-08
+
 ### Added
 
 - Each troubleshooting issue has a page of its own, at the URL its "Copy
@@ -40,6 +42,14 @@ Druxt 1.0.0.
   the browser logged a missing component.
 
 ### Changed
+
+- The docs MCP server answers the 2026-07-28 revision of the Model Context
+  Protocol, which has no handshake: a client names the revision on each
+  request, and the list of tools says how long it may be kept. A client on
+  an older revision connects as before. The protocol's own conformance
+  suite runs against the server on every pull request, and a check the
+  server fails must be listed with its reason in
+  `tests/mcp-conformance-baseline.yml`.
 
 - The front page, the error page, the sign-in page and the OAuth callback
   are Druxt's. The front page is the Canvas page Drupal names as its front
@@ -125,6 +135,11 @@ Druxt 1.0.0.
   page's query instead. A playground link with a path to render answered
   "Page not found". The site's `druxt-router` patch sends the path alone, as
   the release after 0.32.1 does.
+- A menu link to a page that became a Canvas page follows it. The rollout
+  that moved `/mcp` to a Canvas page left its menu link on the archived
+  documentation page, so the link went nowhere. The link now points at the
+  Canvas page and keeps its query, fragment and options, and a rollout that
+  already moved the page repoints the link once.
 
 ## [0.21.0] - 2026-11-24
 
