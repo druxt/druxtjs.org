@@ -315,6 +315,11 @@ test:unit:
     - section_start "node-test" "Running the node tests with the coverage floor"
     - npm run test:coverage
     - section_end "node-test"
+    # The protocol's own conformance suite, against the docs MCP server on a
+    # two-page corpus. The suite is fetched at the version the script pins.
+    - section_start "mcp-conformance" "Running the MCP conformance suite"
+    - npm run test:mcp
+    - section_end "mcp-conformance"
   # Puts the line coverage in the merge request widget.
   coverage: '/all files\s*\|\s*([\d.]+)/'
   artifacts:
