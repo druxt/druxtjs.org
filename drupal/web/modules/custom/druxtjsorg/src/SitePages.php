@@ -20,6 +20,17 @@ final class SitePages {
   private const FORMAT = 'canvas_html_block';
 
   /**
+   * The documentation pages the Canvas pages replaced, by path alias.
+   *
+   * The UUID of the page that held the path before its Canvas page took it,
+   * which is the same on every environment whose content came from
+   * production.
+   */
+  public const REPLACES = [
+    '/mcp' => '7892f042-ac62-4564-99c3-932d693637e0',
+  ];
+
+  /**
    * Returns the pages, by path alias.
    *
    * @return array<string, array{title: string, description: string, components: array<int, array{0: string, 1: array<string, mixed>}>}>
