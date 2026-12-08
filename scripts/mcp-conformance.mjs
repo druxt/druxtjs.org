@@ -56,6 +56,15 @@ handle = createDocsMcp({ corpus, origin })
 // a failure with a cross, and a warning, which fails the run as well, with
 // an exclamation mark.
 const work = mkdtempSync(join(tmpdir(), 'mcp-conformance-'))
+// The suite leaves a scenario out of its verdict when the revision does not
+// score it yet, the header validation among them, so a failure there would
+// pass. Every saved check is held to the baseline here as well.
+const excused = new Set(
+  readFileSync(BASELINE, 'utf8')
+    .split('\n')
+    .map((line) => (line.match(/^\s*-\s+(\S+:\S+)\s*$/) || [])[1])
+    .filter(Boolean)
+)
 const failures = () => {
   const files = []
   const walk = (dir) => {
@@ -66,22 +75,35 @@ const failures = () => {
   }
   walk(work)
   if (!files.length) console.log(`\nNo checks were written under ${work}.`)
+  const unexcused = []
   for (const file of files.sort()) {
     let checks = []
     try {
       checks = JSON.parse(readFileSync(file, 'utf8'))
     } catch (error) {
+      unexcused.push(`${file.slice(work.length + 1)} could not be read`)
       continue
     }
     const failed = checks.filter((check) => /fail|error|warn/i.test(String(check.status)))
     if (!failed.length) continue
-    console.log(`\n${file.slice(work.length + 1)}`)
+    const directory = file.slice(work.length + 1)
+    // server-<scenario>-<timestamp>/checks.json
+    const scenario = directory
+      .replace(/^server-/, '')
+      .replace(/-\d{4}-\d{2}-\d{2}T[^/]*\/checks\.json$/, '')
+    console.log(`\n${directory}`)
     for (const check of failed) {
       const mark = /warn/i.test(String(check.status)) ? '!' : '✗'
       console.log(`  ${mark} ${check.id} (${check.name}): ${check.description || ''}`)
       if (check.errorMessage) console.log(`      ${check.errorMessage}`)
+      if (!excused.has(`${scenario}:${check.id}`)) unexcused.push(`${scenario}:${check.id}`)
     }
   }
+  if (unexcused.length) {
+    console.log('\nNot in the baseline:')
+    for (const entry of [...new Set(unexcused)]) console.log(`  ✗ ${entry}`)
+  }
+  return files.length > 0 && unexcused.length === 0
 }
 
 const args = process.argv.slice(2)
@@ -116,7 +138,7 @@ suite.on('error', (error) => {
   process.exitCode = 1
 })
 suite.on('exit', (code) => {
-  failures()
+  const held = failures()
   server.close()
-  process.exitCode = code === null ? 1 : code
+  process.exitCode = code || (held ? 0 : 1)
 })
