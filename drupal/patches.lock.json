@@ -1,5 +1,5 @@
 {
-    "_hash": "701d3039aef4e32d34fb0e193a614a3adcad8a988e5d4e2ba18a6e304af0bc57",
+    "_hash": "23c811e547199fb5224053da255d4b9eac21781f85fdfff879d779d42b117fa5",
     "patches": {
         "drupal/core": [
             {
@@ -33,16 +33,6 @@
                 "extra": {
                     "provenance": "root"
                 }
-            },
-            {
-                "package": "drupal/canvas",
-                "description": "Canvas Headless: keep each component's instance UUID with Custom Elements 3.5",
-                "url": "patches/canvas-headless-component-uuid.patch",
-                "sha256": "bd1f26ea9a7283a33f12844f2f96efe367a86ba5fc7fb10fdabe13cc6f564a00",
-                "depth": 1,
-                "extra": {
-                    "provenance": "root"
-                }
             }
         ],
         "drupal/decoupled_settings": [
@@ -50,7 +40,7 @@
                 "package": "drupal/decoupled_settings",
                 "description": "Expose the theme's regions, and let a consumer select its theme",
                 "url": "https://github.com/Decipher/decoupled_settings/pull/15.diff",
-                "sha256": "8d0086ba8c96616acb34f5da681a8aac0a1f643be64db95354ecce1fca97213c",
+                "sha256": "9419ccde6f13da3660e0dcc083d45135c37903bae55036d0188b881243305f6a",
                 "depth": 1,
                 "extra": {
                     "provenance": "root"

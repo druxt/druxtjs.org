@@ -9,8 +9,149 @@ Druxt 1.0.0.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-08
+
+### Added
+
+- Each troubleshooting issue has a page of its own, at the URL its "Copy
+  link" gives: the issue's title, its summary and its fix, with a link back
+  to the list. The list still opens an issue in place, and the address bar
+  then names it with a hash.
+
+- The playground renders against three more Drupal sites in the browser:
+  Drupal CMS's Dashi, Haven and Mercury site templates, mocked by
+  decoupled-drupal-mock. The backend select groups the live Drupal sites
+  and the mocks apart. A component a mock cannot serve says why: the
+  block components on all three, and views and the router on Mercury,
+  whose pages are all Canvas pages.
+
+- A Canvas page with a path of its own is a page of the site, for a page
+  that is not a standard documentation page. DruxtRouter resolves it and
+  `@druxt-contrib/canvas` renders it from the site's own components, with a
+  head and a table of contents, and it is in the sitemap, `llms.txt`, search
+  and the docs MCP server. A page header, a section of formatted text and
+  the MCP server's install tabs are new components for it. Canvas's editor
+  draws an aliased page's draft where it opens it. The front page's Canvas
+  page renders through DruxtEntity too, so with Canvas Headless off it is
+  drawn from the same components and no longer falls back to the built-in
+  page.
+
+- The navigation menu has the MCP server's page, which only the footer
+  linked to. Its icon is the Model Context Protocol's mark, which search
+  results and the recently viewed list show too: the page had no icon, and
+  the browser logged a missing component.
+
 ### Changed
 
+- The docs MCP server answers the 2026-07-28 revision of the Model Context
+  Protocol, which has no handshake: a client names the revision on each
+  request, and the list of tools says how long it may be kept. A client on
+  an older revision connects as before. The protocol's own conformance
+  suite runs against the server on every pull request, and a check the
+  server fails must be listed with its reason in
+  `tests/mcp-conformance-baseline.yml`.
+
+- The front page, the error page, the sign-in page and the OAuth callback
+  are Druxt's. The front page is the Canvas page Drupal names as its front
+  page, which DruxtRouter serves at `/` like any other path, so the site's
+  built-in front page is gone. An error page is DruxtRouter's error wrapper.
+  The sign-in page is druxt-auth's, drawn by the site's DruxtAuthLogin
+  wrapper, which the sign-in dialog shows too, and the callback is
+  druxt-auth's own page.
+
+- The playground is a Canvas page at `/playground`, built from a page
+  header, a playground component and a section of text, so its words are
+  edited in Drupal. Its browser tab no longer names the component a shared
+  link opens on. A rollout creates the page, and the MCP server's page as a
+  Canvas page at `/mcp`, once: the documentation page that held `/mcp` is
+  archived.
+
+- Druxt renders every Drupal page. DruxtRouter's catch-all route resolves
+  the path, so a redirect, a 403 and a 404 are Drupal's answer, and a saved
+  redirect is sent with the status it was saved with. DruxtEntity renders
+  the page through its wrapper, and the body is the display's own field,
+  drawn by DruxtField and druxt-layout-paragraphs. The pages in `pages/` are
+  the generated reference sections and the site's own screens, which
+  override the router. The Nuxt pages that resolved their own paths for the
+  tutorials, the how-to guides, the explanations, `/mcp` and `/privacy` are
+  gone.
+- A page's next steps, its pager and the breadcrumb are Druxt's own
+  components. "Where to go next" is the page's `field_next`, shown on the
+  full display and drawn by a DruxtField wrapper, which renders each linked
+  page with DruxtEntity in its teaser display. The previous and next pages
+  are a DruxtMenu wrapper over the docs menu. The breadcrumb is
+  DruxtBreadcrumb with the site's wrapper, and a generated page passes it a
+  trail as its value. The library that looked the next pages up, the mixin
+  that read a section's pages and the menu the store loaded by hand are
+  gone. A media image is its display's image field, drawn by a DruxtField
+  wrapper that renders the file with DruxtEntity.
+- A signed-in editor's revision and diff are read from the URL before the
+  page is, in a route middleware. A revision Drupal refuses falls back to
+  the published page in the plugin that asks for revisions.
+- druxt-layout-paragraphs is patched to read a field's paragraphs through
+  the Druxt store, at the revision the page names, in place of a second
+  request for the whole field.
+
+- Drupal runs Canvas 1.13.0. The patch that kept each component's id for
+  Canvas's editor, and the service alias Canvas Headless 1.12.0 needed, are
+  gone: 1.13.0 does both itself.
+- The frontend's Canvas Headless adapter runs on version 0.13 of Canvas's
+  SDK. A Canvas page drawn from the site's components now arrives as a
+  json-render document, which the adapter checks on the server and draws
+  with the same markers for the editor.
+
+### Removed
+
+- `DOCS_SOURCE=markdown`, which read the authored sections from markdown in
+  place of Drupal. Drupal has been the only source since the pages moved
+  there.
+
+### Fixed
+
+- A stacked pull request runs the lint and test checks on GitHub. The
+  workflows ran only for a pull request into `develop` or `main`, so one
+  based on another pull request's branch reported no checks at all.
+
+- A fresh install of the Drupal site from its config works again. Since
+  Canvas Headless arrived, the install stopped because Canvas asked for a
+  service that only the site's own module named, and that module is not
+  installed yet at that point.
+- A signed-in reader whose sign-in Drupal no longer accepts sees "Your
+  sign-in has expired", with a 401, rather than "Page not found". A page
+  their account may not read says so, with a 403. A page that doesn't exist
+  is still a 404.
+- A page Drupal no longer holds, such as one deleted since its path was
+  looked up, is "Page not found" rather than an error page. An editor's
+  version falls back to the published page only when Drupal refuses it or
+  has none, so an outage is no longer shown as the published page.
+- The page cache no longer keeps a page that sends `Cache-Control: no-store`
+  or `private`, such as an editor's preview, and drops a copy it had. Before,
+  it kept every page that answered 200.
+- Code blocks colour `drush`, `ddev`, `lagoon` and `npx` as commands, as
+  they did `composer` and `npm`, and a code paragraph can be PHP, so the
+  `settings.php` block on the caching page is highlighted.
+- A page Drupal serves keeps its own query string. DruxtRouter sent the
+  page's URL to Drupal with its query, so Drupal looked up the `path` in the
+  page's query instead. A playground link with a path to render answered
+  "Page not found". The site's `druxt-router` patch sends the path alone, as
+  the release after 0.32.1 does.
+- A menu link to a page that became a Canvas page follows it. The rollout
+  that moved `/mcp` to a Canvas page left its menu link on the archived
+  documentation page, so the link went nowhere. The link now points at the
+  Canvas page and keeps its query, fragment and options, and a rollout that
+  already moved the page repoints the link once.
+
+## [0.21.0] - 2026-11-24
+
+### Changed
+
+- The site runs on Druxt 0.25.2, every package at its release except
+  druxt-router and druxt-breadcrumb, which had no changes, and axios 0.35.0,
+  the version Druxt 0.25.2 asks for. The API reference and the package
+  changelogs are generated from the 0.25.2 release commit.
+- The views pages patch to druxt-views is rebuilt for 0.23.2. The
+  troubleshooting page's search and area filters, and an issue opened at its
+  own URL, work as before.
 - Canvas's preview through the site is set up by one variable on Lagoon.
   With `CANVAS_SITE_URL` set on an environment, Drupal names the site as
   Canvas's headless frontend on every rollout, where a rollout used to

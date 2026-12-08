@@ -71,9 +71,10 @@ const CONSUMER_ID = process.env.DRUXT_CONSUMER_ID || 'druxtjs_org'
 const OAUTH_CLIENT = {
   clientId: CONSUMER_ID,
   scope: ['editor', 'contributor', 'administrator'],
-  // Not the module's own sign-in page: `/user/login` is Drupal's, proxied
-  // whole below, and this site signs in at `/login`.
-  login: false,
+  // The module's sign-in page, which the site's DruxtAuthLogin wrapper
+  // draws. Not at the default `/user/login`: that is Drupal's, proxied whole
+  // below.
+  login: '/login',
   // The password grant issues a token and nothing else, and this site's
   // editing is Drupal's own forms proxied onto this origin, which need a
   // Drupal session. With this on, the credentials open one through the
@@ -98,8 +99,6 @@ export default {
     // The druxt.js commit the API reference is generated from: where its
     // source links point, so they never depend on a branch name.
     druxtSourceRef: docsSource.docgenRef || docsSource.ref || 'HEAD',
-    // "markdown" reads the authored pages from content/ instead of Drupal.
-    docsSource: process.env.DOCS_SOURCE || 'drupal',
     // The environment's Storybook, when it has one: linked from the footer and the playground.
     storybookUrl:
       serviceRoute(process.env.LAGOON_ROUTES, 'storybook') ||
@@ -278,8 +277,10 @@ export default {
     baseUrl: DRUXT_BASE_URL,
     // JSON:API, path lookups and files are served on this origin.
     proxy: { api: true, files: true },
-    // The section pages resolve paths themselves; no catch-all route.
-    router: { wildcard: false },
+    // A path no page in pages/ claims goes to DruxtRouter's catch-all route,
+    // which resolves it through Drupal: a page, a redirect, or Drupal's 403
+    // or 404. The generated reference pages are the pages/ overrides.
+    router: { wildcard: true },
     // A preview document carries the page's paragraphs; the include adds the
     // media an image paragraph refers to and its file, so the preview renders
     // them from the one request. The layouts are the ones a preview's Layout
@@ -346,10 +347,13 @@ export default {
     },
   },
 
+  // Before any page: an editor's URL names the revision the page is read at.
+  router: { middleware: ['editor-view'] },
+
   // @nuxtjs/auth-next: a signed-in editor is sent back to the page they
-  // started from, or home; the callback page is the site's own.
+  // started from, or home. The sign-in and callback pages are druxt-auth's.
   auth: {
-    redirect: { login: '/login', logout: '/', home: '/', callback: '/callback' },
+    redirect: { logout: '/', home: '/' },
     strategies: { 'drupal-password': OAUTH_STRATEGY },
   },
 
@@ -440,8 +444,8 @@ export default {
 
   hooks: {
     /**
-     * Writes the Umami mock into static/, for the playground's in-browser
-     * backend. A child process, because the preset is an ES module.
+     * Writes the mocks into static/, for the playground's in-browser
+     * backends. A child process, because the presets are ES modules.
      *
      * @param {object} builder - The Nuxt builder.
      */

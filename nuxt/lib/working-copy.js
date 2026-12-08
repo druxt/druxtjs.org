@@ -1,8 +1,9 @@
 /**
  * The revision a signed-in editor is viewing, expressed as JSON:API's
  * `resourceVersion`. Applied to an individual `node/doc_page` request only:
- * the page's paragraphs are fetched at the revisions the node names, by
- * DocPageFull, because a JSON:API include always returns the default revision.
+ * the page's paragraphs are read at the revisions the node names, by
+ * druxt-layout-paragraphs, because a JSON:API include always returns the
+ * default revision.
  *
  * CommonJS so the tests and the plugin can both require it.
  */
@@ -40,4 +41,26 @@ const applyVersion = (url, version) => {
   return `${path}?${query ? `${query}&` : ''}resourceVersion=${rv}`
 }
 
-module.exports = { WORKING_COPY, applyVersion, resourceVersionFor }
+/** The statuses Drupal answers a revision with when this account may not read it, or it has none. */
+const REFUSED = [403, 404]
+
+/**
+ * The published page's URL for a versioned page request Drupal refused, or
+ * null for any other failure.
+ *
+ * Drupal refuses a revision this account may not read, and has none at a
+ * version the page never had. The published page is the one every reader may
+ * see, so it is read instead.
+ *
+ * @param {string} url - The URL that was requested.
+ * @param {number} status - The status Drupal answered with.
+ * @returns {string|null} The URL without its `resourceVersion`, or null.
+ */
+const publishedFallback = (url, status) => {
+  const [path, query = ''] = String(url).split('?')
+  if (!REFUSED.includes(Number(status)) || !PAGE.test(path) || !/(^|&)resourceVersion=/.test(query)) return null
+  const rest = query.split('&').filter((part) => part && !part.startsWith('resourceVersion='))
+  return rest.length ? `${path}?${rest.join('&')}` : path
+}
+
+module.exports = { WORKING_COPY, applyVersion, publishedFallback, resourceVersionFor }

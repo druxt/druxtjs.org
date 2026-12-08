@@ -1,0 +1,18 @@
+uuid: d0c83c8f-2777-4d19-a84d-4ef5c21da1a8
+langcode: en
+status: true
+dependencies:
+  config:
+    - canvas.js_component.playground
+active_version: 8fe3be948e0194e1
+versioned_properties:
+  active:
+    settings:
+      prop_field_definitions: {  }
+    fallback_metadata:
+      slot_definitions: {  }
+label: Playground
+id: js.playground
+provider: null
+source: js
+source_local_id: playground

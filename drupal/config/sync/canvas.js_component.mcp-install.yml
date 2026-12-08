@@ -1,0 +1,11 @@
+uuid: ec1f4cfc-634a-45e4-bf43-ca1177388bf3
+langcode: en
+status: true
+dependencies: {  }
+machineName: mcp-install
+name: 'MCP install'
+type: external
+required: {  }
+props: {  }
+slots: {  }
+dataDependencies: {  }

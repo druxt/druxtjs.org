@@ -24,7 +24,7 @@
         :key="issue.entity.id"
         ref="issues"
         :data-slug="issue.slug"
-        :open="issue.slug === open"
+        :open="issue.slug === opened"
         class="issue"
         @toggle="toggled(issue, $event)"
       >
@@ -71,7 +71,7 @@
 
 <script>
 import { COPY_STATES, copyText } from '~/utils/copy-button'
-import { ISSUE_TYPE, ISSUES_PATH, areaFromQuery, chipsOf, groupByArea, issueLocation, issueOf, slugFromHash } from '~/utils/issues'
+import { ISSUE_TYPE, ISSUES_PATH, areaFromQuery, chipsOf, decodeHash, groupByArea, issueOf, slugFromHash } from '~/utils/issues'
 
 /** What each issue's fix renders, fetched for every issue in one request. */
 const INCLUDE = ['field_content', 'field_content.field_media', 'field_content.field_media.field_media_image']
@@ -81,11 +81,11 @@ const INCLUDE = ['field_content', 'field_content.field_media', 'field_content.fi
  * closed until a reader opens it, with a chip per area. The area is the
  * route's, and filters the view's results here, so every chip has its count.
  *
- * The open issue is the route's: opening one goes to its URL, closing it
- * goes back to the page's, and arriving at an issue's URL opens it and
- * scrolls to it. An area or a search that hides the open issue goes back
- * to the page's URL too. Every fix is in the server-rendered HTML, so the page
- * reads without JavaScript.
+ * Each issue has a page of its own, at its alias, which its "Copy link"
+ * gives. Here an issue opens in place: the URL's hash names the one a
+ * reader opened, so the address bar can be shared too, and arriving with
+ * a hash opens that issue and scrolls to it. Every fix is in the
+ * server-rendered HTML, so the page reads without JavaScript.
  */
 export default {
   props: {
@@ -98,10 +98,9 @@ export default {
   async fetch() {
     // Every issue with its fix's blocks in one request, which the Druxt store
     // keeps, so each issue's DruxtEntity and its blocks find theirs there
-    // rather than asking one at a time. A signed-in editor's fixes are read
-    // at the chosen revision instead, by the fix itself.
+    // rather than asking one at a time.
     const ids = this.results.map((result) => result.id)
-    if (!ids.length || (this.$auth && this.$auth.loggedIn)) return
+    if (!ids.length) return
     await this.$store
       .dispatch('druxt/getCollection', {
         type: ISSUE_TYPE,
@@ -114,8 +113,9 @@ export default {
       .catch(() => null)
   },
   data: () => ({
-    // The issue a click opened, which is already in view.
-    clicked: '',
+    // The issue the URL's hash named when the page was last told of one. The
+    // server never sees a hash, so it is read once the page has mounted.
+    opened: '',
     // The issue whose link was last copied, and how that went.
     copied: { slug: '', state: '' },
   }),
@@ -127,9 +127,6 @@ export default {
     groups() {
       return groupByArea(this.shown, this.$store.state.toc || [])
     },
-    open: ({ $route }) => String(($route.params || {}).issue || ''),
-    // The open issue is not in the list, because the area or the search hides it.
-    hidden: ({ open, shown }) => Boolean(open) && !shown.some((issue) => issue.slug === open),
     copiedLabel: ({ copied }) => (COPY_STATES[copied.state] || {}).label || '',
     copiedAnnounce: ({ copied }) => (COPY_STATES[copied.state] || {}).announce || '',
     countText: ({ issues, shown }) => {
@@ -138,52 +135,45 @@ export default {
     },
   },
   watch: {
-    hidden(hidden) {
-      if (hidden) this.close()
-    },
-    open(slug) {
-      // A click opened this one where the reader is; anything else, such as
-      // back and forward, moves to it.
-      if (slug && slug !== this.clicked) this.reveal(slug)
-      this.clicked = ''
+    // A link to an issue on this page, or back and forward between them.
+    '$route.hash'() {
+      this.openFromHash()
     },
   },
   beforeDestroy() {
     clearTimeout(this.copyTimer)
   },
   mounted() {
-    this.prefetch()
-    // A link to an old heading names an issue by the id it had.
-    const fromHash = !this.open && slugFromHash(this.$route.hash, this.issues)
-    if (fromHash) {
-      this.navigate('replace', { ...issueLocation(fromHash, this.$route.query), hash: '' })
-      return
-    }
-    if (this.hidden) this.close()
-    else if (this.open) this.reveal(this.open)
+    this.openFromHash()
   },
   methods: {
-    locationOf(slug) {
-      return issueLocation(slug, this.$route.query)
+    /** Opens the issue the URL's hash names, by its slug or its title's heading id, and scrolls to it. */
+    openFromHash() {
+      const slug = slugFromHash(this.$route.hash, this.shown)
+      if (!slug) return
+      this.opened = slug
+      this.$nextTick(() => {
+        const element = (this.$refs.issues || []).find((details) => details.dataset.slug === slug)
+        if (element) element.scrollIntoView({ block: 'start' })
+      })
     },
 
     /**
-     * A reader opened or closed an issue. Opening goes to its URL, adding a
-     * history entry; closing the open one goes back to the page's URL in
-     * its place.
+     * A reader opened or closed an issue. The hash follows, in place: the
+     * reader has not gone anywhere, so the router is not asked to navigate
+     * and the page does not scroll.
      */
     toggled(issue, event) {
-      const isOpen = event.target.open
-      if (!issue.slug || isOpen === (issue.slug === this.open)) return
-      if (isOpen) {
-        this.clicked = issue.slug
-        this.navigate('push', this.locationOf(issue.slug))
-      } else {
-        this.close()
-      }
+      if (!issue.slug) return
+      // Closed by the reader: following its hash again opens it again.
+      if (!event.target.open && this.opened === issue.slug) this.opened = ''
+      const { pathname, search, hash } = window.location
+      const named = decodeHash(hash) === issue.slug
+      if (event.target.open === named) return
+      window.history.replaceState(window.history.state, '', `${pathname}${search}${event.target.open ? `#${issue.slug}` : ''}`)
     },
 
-    /** An issue's own URL, without the list's filters, as a link to share. */
+    /** An issue's own page. */
     hrefOf(slug) {
       return `${ISSUES_PATH}/${slug}`
     },
@@ -203,45 +193,6 @@ export default {
       this.copyTimer = setTimeout(() => {
         this.copied = { slug: '', state: '' }
       }, 2000)
-    },
-
-    /** Goes back to the page's URL, keeping the filters, in the open issue's place. */
-    close() {
-      this.navigate('replace', this.locationOf(''))
-    },
-
-    /**
-     * Goes to a location. Nuxt's router returns no promise, and Vue Router's
-     * rejects a navigation another replaces, which is not an error here.
-     */
-    navigate(method, location) {
-      const navigation = this.$router[method](location)
-      if (navigation && navigation.catch) navigation.catch(() => {})
-    },
-
-    /**
-     * Loads the code of an issue's URL while the browser is idle, as a link
-     * in view would, so the first issue opened does not wait for it. The
-     * summaries that open issues are not links, and the issues' links are
-     * hidden until one opens.
-     */
-    prefetch() {
-      const slug = (this.issues.find((issue) => issue.slug) || {}).slug
-      if (!slug) return
-      const idle = window.requestIdleCallback || ((callback) => setTimeout(callback, 1))
-      idle(() => {
-        for (const component of this.$router.getMatchedComponents(this.locationOf(slug))) {
-          if (typeof component === 'function' && !component.options) component()
-        }
-      })
-    },
-
-    /** Scrolls to an issue, once it has rendered. */
-    reveal(slug) {
-      this.$nextTick(() => {
-        const element = (this.$refs.issues || []).find((details) => details.dataset.slug === slug)
-        if (element) element.scrollIntoView({ block: 'start' })
-      })
     },
   },
 }

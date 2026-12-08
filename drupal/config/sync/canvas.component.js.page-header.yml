@@ -1,0 +1,42 @@
+uuid: f1d0868d-382b-4b67-9143-2226383bdd44
+langcode: en
+status: true
+dependencies:
+  config:
+    - canvas.js_component.page-header
+active_version: ff896a4a101ad762
+versioned_properties:
+  active:
+    settings:
+      prop_field_definitions:
+        heading:
+          required: true
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 'Give your AI tool the Druxt docs'
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+        lead:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 'A read-only server your coding agent can search and read.'
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+    fallback_metadata:
+      slot_definitions: {  }
+label: 'Page header'
+id: js.page-header
+provider: null
+source: js
+source_local_id: page-header

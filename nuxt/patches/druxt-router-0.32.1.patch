@@ -1,0 +1,45 @@
+diff --git a/dist/components/DruxtRouter.vue b/dist/components/DruxtRouter.vue
+index b72bae0..e2ece42 100644
+--- a/dist/components/DruxtRouter.vue
++++ b/dist/components/DruxtRouter.vue
+@@ -78,8 +78,15 @@ export default {
+       return error(result.error)
+     }
+ 
+-    // Process redirect.
++    // Process redirect. A redirect saved in Drupal is sent with the status it
++    // was saved with. The router's own redirects, to the canonical path, have
++    // none and keep Nuxt's default of 302.
+     if (result.redirect) {
++      const [saved] = (result.route || {}).redirect || []
++      const status = saved && saved.to === result.redirect ? Number(saved.status) : NaN
++      if (status >= 300 && status < 400) {
++        return redirect(status, result.redirect)
++      }
+       redirect(result.redirect)
+     }
+   },
+diff --git a/dist/druxt-router.esm.js b/dist/druxt-router.esm.js
+--- a/dist/druxt-router.esm.js
++++ b/dist/druxt-router.esm.js
+@@ -108,7 +108,7 @@
+     return resource.data || false;
+   }
+   async getRoute(path = "/") {
+-    const url = `/router/translate-path?path=${path}`;
++    const url = `/router/translate-path?path=${String(path).split(/[?#]/)[0] || "/"}`;
+     const response = await this.druxt.get(url, {
+       validateStatus: (status) => status < 500
+     });
+diff --git a/dist/druxt-router.ssr.js b/dist/druxt-router.ssr.js
+--- a/dist/druxt-router.ssr.js
++++ b/dist/druxt-router.ssr.js
+@@ -117,7 +117,7 @@
+     return resource.data || false;
+   }
+   async getRoute(path = "/") {
+-    const url = `/router/translate-path?path=${path}`;
++    const url = `/router/translate-path?path=${String(path).split(/[?#]/)[0] || "/"}`;
+     const response = await this.druxt.get(url, {
+       validateStatus: (status) => status < 500
+     });

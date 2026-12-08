@@ -1,0 +1,123 @@
+diff --git a/dist/components/DruxtFieldLayoutParagraphs.vue b/dist/components/DruxtFieldLayoutParagraphs.vue
+index b4055e328739ce4fee134305ae2618febf9935a2..b65a768cfa89ab40807dc73f7db42d1d89646559 100644
+--- a/dist/components/DruxtFieldLayoutParagraphs.vue
++++ b/dist/components/DruxtFieldLayoutParagraphs.vue
+@@ -2,7 +2,7 @@
+   <div v-if="!$fetchState.pending">
+     <DruxtEntity
+       v-for="paragraph of rootParagraphs"
+-      :key="paragraph.uuid"
++      :key="paragraph.id"
+       :type="paragraph.type"
+       :uuid="paragraph.id"
+       v-bind="{ ...$attrs }"
+@@ -12,8 +12,8 @@
+         #default="{ entity }"
+       >
+         <DruxtLayoutParagraph
+-          :entity="entity"
+-          :children="getChildren(entity)"
++          :entity="{ ...paragraph, ...entity }"
++          :children="getChildren(paragraph)"
+           v-bind="{ ...$attrs }"
+         />
+       </template>
+@@ -35,27 +35,71 @@ export default {
+   }),
+ 
+   async fetch() {
+-    let { href } = this.model.links.related
+-
+-    // Use API proxy if enabled.
+-    if ((this.$druxt.settings.proxy || {}.api)) {
+-      href = href.replace(this.$druxt.settings.baseUrl, '')
+-    }
++    await this.load()
++  },
+ 
+-    const { data } = await this.$druxt.axios.get(href)
+-    this.paragraphs = data.data
++  watch: {
++    // The host entity can change in place, as a preview does while its
++    // author types. Its paragraphs are then read again.
++    refs(next, previous) {
++      const key = (refs) => refs.map((ref) => `${ref.id}@${(ref.meta || {}).target_revision_id}`).join()
++      if (key(next) !== key(previous)) this.load()
++    },
+   },
+ 
+   computed: {
++    /**
++     * The field's paragraph references, in order.
++     *
++     * @return {object[]}
++     */
++    refs: ({ model }) => (model || {}).data || [],
++
+     /**
+      * Root level paragraphs.
+      *
+      * @return {object[]}
+      */
+-    rootParagraphs: ({ paragraphs, isLayout }) => (paragraphs || []).filter((o) => isLayout(o) || (!isLayout(o) && !(o.attributes.behavior_settings.layout_paragraphs || {}).parent_uuid)),
++    rootParagraphs: ({ paragraphs, isLayout }) => (paragraphs || []).filter((o) => isLayout(o) || (!isLayout(o) && !((o.attributes.behavior_settings || {}).layout_paragraphs || {}).parent_uuid)),
+   },
+ 
+   methods: {
++    /**
++     * Reads the field's paragraphs through the Druxt store, so paragraphs
++     * that came with the host entity, as an include, are not requested again.
++     */
++    async load() {
++      const refs = this.refs
++      const paragraphs = await Promise.all(refs.map((ref) => this.read(ref)))
++      // A change of host while these were read has its own load.
++      if (refs === this.refs) this.paragraphs = paragraphs.filter(Boolean)
++    },
++
++    /**
++     * Reads one paragraph, at the revision its host names.
++     *
++     * A host read at an older revision, or as a draft, names paragraph
++     * revisions that an include does not return. A stored paragraph at
++     * another revision is read again at the one named.
++     *
++     * @param {object} ref - The paragraph's resource identifier.
++     *
++     * @return {object|undefined} - The paragraph, as stored when that revision can not be read.
++     */
++    async read(ref) {
++      const get = (options = {}) => this.$store
++        .dispatch('druxt/getResource', { type: ref.type, id: ref.id, ...options })
++        .then((resource) => (((resource || {}).data || {}).attributes ? resource.data : undefined))
++        .catch(() => undefined)
++
++      const stored = await get()
++      const wanted = (ref.meta || {}).target_revision_id
++      const held = ((stored || {}).attributes || {}).drupal_internal__revision_id
++      if (!wanted || !held || wanted === held) return stored
++
++      return (await get({ query: { resourceVersion: `id:${wanted}` }, bypassCache: true })) || stored
++    },
++
+     /**
+      * Returns the child paragraphs of a layout paragraph entity.
+      *
+@@ -66,7 +110,7 @@ export default {
+     getChildren(entity) {
+       return this.paragraphs.filter(
+         (o) =>
+-          (o.attributes.behavior_settings.layout_paragraphs || {}).parent_uuid ===
++          ((o.attributes.behavior_settings || {}).layout_paragraphs || {}).parent_uuid ===
+           entity.id
+       )
+     },
+@@ -79,7 +123,7 @@ export default {
+      * @return {boolean}
+      */
+     isLayout(entity) {
+-      return !!(entity.attributes.behavior_settings.layout_paragraphs || {}).layout
++      return !!((entity.attributes.behavior_settings || {}).layout_paragraphs || {}).layout
+     }
+   },
+ }

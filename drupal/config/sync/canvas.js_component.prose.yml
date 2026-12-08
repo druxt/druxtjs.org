@@ -1,0 +1,25 @@
+uuid: 76c18a1c-5f73-4b1f-a2f1-84071c244815
+langcode: en
+status: true
+dependencies: {  }
+machineName: prose
+name: Prose
+type: external
+required:
+  - text
+props:
+  heading:
+    type: string
+    title: Heading
+    description: 'A section heading over the text.'
+    examples:
+      - 'Use it'
+  text:
+    type: string
+    contentMediaType: text/html
+    x-formatting-context: block
+    title: Text
+    examples:
+      - '<p>Ask your agent about Druxt as you normally would.</p>'
+slots: {  }
+dataDependencies: {  }

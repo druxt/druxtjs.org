@@ -20,8 +20,5 @@ module.exports = function canvasHeadless() {
   // A Canvas page at its own path, which is where the editor opens one.
   this.extendRoutes((routes) => {
     routes.unshift({ name: 'canvas-headless-page', path: '/page/:id', component: path.join(__dirname, 'page.vue') })
-    // The front page's Canvas page has a path of its own in Drupal, which the
-    // editor opens. The front page renders it.
-    routes.unshift({ path: '/home', redirect: '/' })
   })
 }

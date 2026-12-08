@@ -58,6 +58,13 @@ export default () => ({
     children: [],
   },
   {
+    component: 'NuxtLink',
+    text: 'MCP server',
+    icon: 'mcp',
+    props: { to: '/mcp' },
+    children: [],
+  },
+  {
     component: 'a',
     text: 'GitHub',
     icon: 'github',
