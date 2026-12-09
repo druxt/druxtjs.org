@@ -26,6 +26,10 @@ in the prose lint does not rewrite the record. Vale reads the Unreleased
 section only. -->
 <!-- vale off -->
 
+### Fixed
+
+- The sign-in callback page at `/callback` is kept out of search indexes and has a title of its own.
+
 ## [0.22.0] - 2026-12-08
 
 ### Added
