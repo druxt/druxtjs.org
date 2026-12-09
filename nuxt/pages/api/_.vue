@@ -28,7 +28,7 @@
 <script>
 import { seoHead } from '~/utils/seo'
 import { apiSourceUrl } from '~/utils/api-source'
-import { documentDescription } from '~/utils/content'
+import { apiDescription, apiTitle } from '~/utils/api-meta'
 import { releaseNotes } from '~/lib/release-notes'
 import { knowsComponent } from '~/utils/live-examples'
 import { isPackageRoot } from '~/components/app/icon/module'
@@ -75,8 +75,8 @@ export default {
     // both come from the pinned build, so the card's URL can follow them.
     const { notes } = this
     return seoHead({
-      title: notes ? notes.title : this.document.title,
-      description: notes ? notes.description : documentDescription(this.document),
+      title: notes ? notes.title : apiTitle(this.document),
+      description: notes ? notes.description : apiDescription(this.document, this.$route.path),
       path: this.$route.path,
       card: this.card,
     })
