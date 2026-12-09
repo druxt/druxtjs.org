@@ -124,4 +124,17 @@ const queryFor = (version, compare) => {
   return query
 }
 
-module.exports = { actionsFor, hasDraft, kindOf, queryFor, versionFromQuery, versionOf, viewing, whenOf }
+/**
+ * The entity type and bundle a page's diff is asked for, as the diff routes
+ * take them.
+ *
+ * @param {string} [type] - The page's JSON:API type, such as `node--docs_issue`.
+ * @returns {string} `node/docs_issue`, or a documentation page's when the type
+ *   is not known yet.
+ */
+const diffResource = (type) => {
+  const [entityType, bundle] = String(type || '').split('--')
+  return entityType && bundle ? `${entityType}/${bundle}` : 'node/doc_page'
+}
+
+module.exports = { actionsFor, diffResource, hasDraft, kindOf, queryFor, versionFromQuery, versionOf, viewing, whenOf }

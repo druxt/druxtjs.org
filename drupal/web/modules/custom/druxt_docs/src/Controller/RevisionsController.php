@@ -19,14 +19,16 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 final class RevisionsController extends ControllerBase {
 
   /**
-   * A doc_page's revisions, newest first.
+   * The revisions of a documentation page or a troubleshooting issue, newest
+   * first.
    *
    * @param string $uuid
    *   The page's uuid, as the frontend knows it.
    */
   public function list(string $uuid): JsonResponse {
     $storage = $this->entityTypeManager()->getStorage('node');
-    $nodes = $storage->loadByProperties(['uuid' => $uuid, 'type' => 'doc_page']);
+    // An issue has a page of its own, with the same revision menu and diff.
+    $nodes = $storage->loadByProperties(['uuid' => $uuid, 'type' => ['doc_page', 'docs_issue']]);
     $node = $nodes ? reset($nodes) : NULL;
     if ($node === NULL) {
       throw new NotFoundHttpException();

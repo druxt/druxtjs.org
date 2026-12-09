@@ -5,7 +5,7 @@
  * data tags are decided.
  */
 
-import { SITE_ORIGIN, SITE_NAME, SITE_DESCRIPTION, TITLE_SUFFIX, TWITTER_HANDLE, SECTIONS, canonicalUrl, ogImageUrl, sectionFor, titleFromPath } from '~/lib/site'
+import { SITE_ORIGIN, SITE_NAME, SITE_TITLE, SITE_DESCRIPTION, TITLE_SUFFIX, TWITTER_HANDLE, SECTIONS, bareTitle, canonicalUrl, normalisePath, ogImageUrl, pageTitle, sectionFor, titleFromPath } from '~/lib/site'
 
 /** Longest description worth emitting. Google truncates around 160 characters. */
 const DESCRIPTION_LIMIT = 160
@@ -38,7 +38,8 @@ export const clampDescription = (text) => {
  * @returns {string} A description.
  */
 export const descriptionFor = ({ description, path }) => {
-  if (description) return clampDescription(description)
+  // The API index's own description is docgen's placeholder, so the section's stands in.
+  if (description && normalisePath(path) !== '/api') return clampDescription(description)
   const section = sectionFor(path)
   return clampDescription(section ? SECTIONS[section].description : SITE_DESCRIPTION)
 }
@@ -128,11 +129,13 @@ export const seoHead = ({ title, description, path, image, type, card }) => {
   const url = canonicalUrl(path)
   // A document with no frontmatter title falls back to its path. The homepage
   // passes none deliberately.
-  const heading = title || (path === '/' ? '' : titleFromPath(path))
+  const heading = pageTitle(title || (path === '/' ? '' : titleFromPath(path)), path)
   const summary = descriptionFor({ description, path })
+  const bare = bareTitle(path)
   // og:title carries the suffix because a share card has no browser chrome;
-  // <title> gets it from head.titleTemplate instead.
-  const shareTitle = heading ? heading + TITLE_SUFFIX : SITE_NAME
+  // <title> gets it from head.titleTemplate instead. The homepage's is the
+  // site's own title.
+  const shareTitle = heading ? heading + (bare ? '' : TITLE_SUFFIX) : SITE_TITLE
   // Section pages get their generated card; everything else the site card.
   // Given what the card draws, its URL changes when the card does, so a
   // release reaches share previews. An authored page's card is drawn only
@@ -145,6 +148,7 @@ export const seoHead = ({ title, description, path, image, type, card }) => {
 
   return {
     title: heading || undefined,
+    ...(bare ? { titleTemplate: '%s' } : {}),
     meta: [
       { hid: 'description', name: 'description', content: summary },
 

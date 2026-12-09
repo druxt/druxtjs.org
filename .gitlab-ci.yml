@@ -168,7 +168,7 @@ lint:prose:
     GIT_DEPTH: 0
     PROSE_LINT_GLOB: "!nuxt/**"
   cache:
-    key: vale-3.17.1
+    key: vale-3.30.0
     paths:
       - .vale/
   script:
