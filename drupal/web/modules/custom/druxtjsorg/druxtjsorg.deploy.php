@@ -10,6 +10,7 @@ declare(strict_types=1);
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Utility\UpdateException;
 use Drupal\druxtjsorg\CalloutText;
+use Drupal\druxtjsorg\HomeDemo;
 use Drupal\druxtjsorg\NextSteps;
 use Drupal\druxtjsorg\SiteComponents;
 use Drupal\druxtjsorg\SitePages;
@@ -656,4 +657,83 @@ function _druxtjsorg_canvas_page_menu_links(array $node_ids, int $page_id): int 
     $menu_link->save();
   }
   return count($ids);
+}
+
+/**
+ * Puts the browser demo on the front page, in the showcase's place.
+ *
+ * The front page is a Canvas page, and its sections are content, so a
+ * release that adds the demo's component leaves the page as it was. The
+ * showcase there gives way to the demo, which keeps its heading and its
+ * button. The page gets a new revision as Stuart's, and its unsaved draft
+ * is dropped, since that draft still holds the showcase. A page a workspace
+ * is editing can only be saved in that workspace, so it is changed there,
+ * and the live page follows when the workspace publishes. A page that does
+ * not validate is left as it is and logged. Runs again without effect: a
+ * page with the demo, or without a showcase, is an editor's own.
+ */
+function druxtjsorg_deploy_home_browser_demo(): string {
+  $entity_type_manager = \Drupal::entityTypeManager();
+  if (!$entity_type_manager->hasDefinition('canvas_page') || !$entity_type_manager->hasDefinition('component')) {
+    return 'Canvas is not installed; the front page was left as it is.';
+  }
+  $component = $entity_type_manager->getStorage('component')->load(HomeDemo::DEMO);
+  if (!$component || !$component->status()) {
+    return 'The browser demo component is not installed; the front page was left as it is.';
+  }
+  $versions = [HomeDemo::DEMO => $component->getActiveVersion()];
+  $aliases = $entity_type_manager->getStorage('path_alias')->loadByProperties(['alias' => HomeDemo::ALIAS]);
+  $id = NULL;
+  foreach ($aliases as $alias) {
+    if (preg_match('#^/page/(\d+)$#', $alias->getPath(), $match)) {
+      $id = (int) $match[1];
+    }
+  }
+  $storage = $entity_type_manager->getStorage('canvas_page');
+  if ($id === NULL || !$storage->load($id)) {
+    return sprintf('No Canvas page is at %s; nothing was changed.', HomeDemo::ALIAS);
+  }
+  $uuid = \Drupal::service('uuid');
+  $users = $entity_type_manager->getStorage('user');
+  // Stuart's account on this site, and the first account anywhere else.
+  $owner = $users->load(2) ?? $users->load(1);
+  $result = 'The front page has the browser demo already, or has no showcase to replace.';
+  $place = function ($page) use ($versions, $uuid, $owner, &$result): void {
+    $items = HomeDemo::place($page->get('components')->getValue(), $versions, fn (): string => $uuid->generate());
+    if ($items === NULL) {
+      return;
+    }
+    $page->set('components', $items);
+    $violations = $page->validate();
+    if (count($violations)) {
+      $result = sprintf('The front page was left as it is, it does not validate with the browser demo: %s', strip_tags((string) $violations->get(0)->getMessage()));
+      \Drupal::logger('druxtjsorg')->error($result);
+      return;
+    }
+    $page->setNewRevision(TRUE);
+    $page->setRevisionLogMessage('Replaced the showcase with the browser demo.');
+    $page->setRevisionCreationTime(\Drupal::time()->getRequestTime());
+    if ($owner) {
+      $page->setRevisionUserId($owner->id());
+    }
+    $page->save();
+    if (\Drupal::hasService('Drupal\\canvas\\AutoSave\\AutoSaveManager')) {
+      \Drupal::service('Drupal\\canvas\\AutoSave\\AutoSaveManager')->delete($page);
+    }
+    $result = 'The browser demo replaced the showcase on the front page.';
+  };
+  $tracker = \Drupal::hasService('workspaces.tracker') ? \Drupal::service('workspaces.tracker')
+    : (\Drupal::hasService('workspaces.association') ? \Drupal::service('workspaces.association') : NULL);
+  $workspace_manager = \Drupal::hasService('workspaces.manager') ? \Drupal::service('workspaces.manager') : NULL;
+  $tracking = $tracker && $workspace_manager ? $tracker->getEntityTrackingWorkspaceIds($storage->load($id)) : [];
+  if ($tracking) {
+    $workspace_id = reset($tracking);
+    $workspace_manager->executeInWorkspace($workspace_id, function () use ($storage, $id, $place): void {
+      $place($storage->load($id));
+    });
+    $workspace = $entity_type_manager->getStorage('workspace')->load($workspace_id);
+    return $result . sprintf(' Changed inside the workspace editing the page, where the live page follows its publish: %s.', $workspace ? $workspace->label() : $workspace_id);
+  }
+  $place($storage->load($id));
+  return $result;
 }
