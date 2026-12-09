@@ -9,6 +9,13 @@ Druxt 1.0.0.
 
 ## [Unreleased]
 
+<!-- A released entry keeps the words it was reviewed with, so a newer rule
+in the prose lint does not rewrite the record. Vale reads the Unreleased
+section only. -->
+<!-- vale off -->
+
+## [0.23.0] - 2026-12-09
+
 ### Changed
 
 - The front page's title and description name Drupal and Nuxt, and its share title matches.
@@ -21,16 +28,9 @@ Druxt 1.0.0.
 - The prose lint checks the docs' terms, such as JSON:API, Vue DevTools and
   wrapper component, against the list in `docs/terminology.md`.
 
-<!-- A released entry keeps the words it was reviewed with, so a newer rule
-in the prose lint does not rewrite the record. Vale reads the Unreleased
-section only. -->
-<!-- vale off -->
-
 ### Fixed
 
 - The sign-in callback page at `/callback` is kept out of search indexes and has a title of its own.
-
-### Fixed
 
 - A troubleshooting issue has a diff in a workspace's review, and on its own
   page. The page asked Drupal for a documentation page's diff whatever it
