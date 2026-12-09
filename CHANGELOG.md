@@ -9,6 +9,10 @@ Druxt 1.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- `/sitemap.xml` gives a `<lastmod>` for each page authored in Drupal, from the date Drupal last saved it. The generated reference pages have no date to give and stay without one.
+
 ### Changed
 
 - An API page's description is the page's opening paragraphs, led by the package name, where it was one sentence that many pages shared. A deprecated component's description says what the component does before it says the component is deprecated.

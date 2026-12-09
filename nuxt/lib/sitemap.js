@@ -25,15 +25,34 @@ const escapeXml = (value) => String(value)
   .replace(/'/g, '&apos;')
 
 /**
+ * A `<lastmod>` value: the day, in UTC, of an ISO 8601 date and time.
+ *
+ * A date that does not parse gives none, because a search engine that meets
+ * a wrong date stops trusting the rest.
+ *
+ * @param {?string} changed - When the page last changed.
+ * @returns {?string} `YYYY-MM-DD`, or null.
+ */
+const lastmod = (changed) => {
+  if (typeof changed !== 'string' || !changed) return null
+  const date = new Date(changed)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10)
+}
+
+/**
  * One `<url>` entry.
  *
- * @param {object} entry - The URL, changefreq and priority.
+ * Only a page authored in Drupal has a `<lastmod>`, from the date Drupal
+ * saved it. A generated page has none: its file's modification time is the
+ * time of the checkout that built the image.
+ *
+ * @param {object} entry - The URL, changefreq, priority and last change.
  * @returns {string} The XML fragment.
  */
-// No <lastmod>: file modification times are checkout time in CI.
 const urlEntry = (entry) => [
   '  <url>',
   '    <loc>' + escapeXml(entry.loc) + '</loc>',
+  ...(lastmod(entry.changed) ? ['    <lastmod>' + lastmod(entry.changed) + '</lastmod>'] : []),
   '    <changefreq>' + entry.changefreq + '</changefreq>',
   '    <priority>' + entry.priority.toFixed(1) + '</priority>',
   '  </url>',
@@ -69,6 +88,7 @@ const buildSitemap = (docs, options) => {
     const section = SECTIONS[doc.section]
     entries.push({
       loc: origin + doc.route,
+      changed: doc.changed,
       changefreq: section ? section.changefreq : 'monthly',
       priority: section ? section.priority : 0.5,
     })
@@ -83,4 +103,4 @@ const buildSitemap = (docs, options) => {
   ].join('\n')
 }
 
-module.exports = { buildSitemap, escapeXml }
+module.exports = { buildSitemap, escapeXml, lastmod }
