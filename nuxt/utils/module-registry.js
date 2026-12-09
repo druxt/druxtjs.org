@@ -341,8 +341,13 @@ export const buildModuleState = ({ entries, documented, paths = new Set() }) => 
     titles[doc.dir.split('/')[2]] = doc.title
   }
   let groups = groupModules(entries, { paths: all, titles })
-  if (!groups.length && documented.length) {
-    groups = [{ ...GROUPS[0], modules: documented.map((doc) => documentedCard(doc, all)) }]
+  if (!groups.length) {
+    // A module the registry marks archived stays out of the fallback too.
+    const archived = new Set(entries.filter((entry) => entry.archived === true).map((entry) => entry.name))
+    const modules = documented
+      .filter((doc) => !archived.has(doc.dir.split('/')[2]))
+      .map((doc) => documentedCard(doc, all))
+    if (modules.length) groups = [{ ...GROUPS[0], modules }]
   }
   return { modules: documented, groups }
 }

@@ -349,4 +349,19 @@ describe('the store state', () => {
   test('with no registry entries and no docs there are no cards', () => {
     assert.deepEqual(buildModuleState({ entries: [], documented: [] }), { modules: [], groups: [] })
   })
+
+  test('the fallback leaves out a module the registry marks archived', () => {
+    const entries = [{ name: 'entity', type: 'official', archived: true }]
+    const { groups, modules } = buildModuleState({ entries, documented, paths })
+    assert.deepEqual(modules, documented)
+    assert.deepEqual(
+      groups.flatMap((g) => g.modules.map((m) => m.name)),
+      ['druxt']
+    )
+  })
+
+  test('a registry of archived modules only, all documented, shows no cards', () => {
+    const entries = documented.map((doc) => ({ name: doc.dir.split('/')[2], archived: true }))
+    assert.deepEqual(buildModuleState({ entries, documented, paths }).groups, [])
+  })
 })
