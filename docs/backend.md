@@ -23,8 +23,9 @@ with three tabs. All three show the unsaved changes. The screen is the
 The Frontend tab shows the page at `/druxt/node/preview`, which the
 `@druxt-contrib/node-preview` module, a dev release from npm, adds to the
 site. The page reads the JSON:API Node Preview document's path from the URL
-fragment, fetches it through the Druxt client with the editor's session and
-the workspace header, seeds the store and renders the node
+fragment and fetches it through the Druxt client with the editor's session.
+The request includes the workspace header when the editor has chosen a
+workspace. The page then seeds the store and renders the node
 through `DruxtNodePreviewDocPage`, the wrapper in
 `components/druxt/node-preview/` that gives it the page header and prose shell
 a saved page has. While a preview is active the page's paragraphs are the

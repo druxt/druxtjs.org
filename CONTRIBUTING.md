@@ -66,7 +66,9 @@ the launch of Druxt 1.0.0, which the site will celebrate as its own 1.0.0.
 
 A release dates the changelog's Unreleased section, bumps the `version` in
 both `package.json` files, and tags the commit `v` followed by the number, such
-as `v0.9.0`.
+as `v0.9.0`. It also moves the `vale off` comment in the changelog up, to
+above the newly dated entry. The prose lint then still reads the Unreleased
+section alone.
 
 ## What not to put in a file
 
