@@ -27,7 +27,14 @@ export default {
   },
 
   computed: {
-    modules: ({ $store }) => $store.state.modules,
+    /**
+     * The cards of the modules with a page on the site.
+     *
+     * @param {object} vm - The component ViewModel.
+     * @param {object} vm.$store - The Vuex store.
+     * @returns {object[]} Cards from utils/module-registry.
+     */
+    modules: ({ $store }) => ($store.state.moduleGroups || []).flatMap((group) => group.modules).filter((card) => card.dir),
   },
 }
 </script>

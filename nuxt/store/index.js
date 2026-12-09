@@ -1,4 +1,4 @@
-import { createRegistryReader, groupModules } from '~/utils/module-registry'
+import { buildModuleState, createRegistryReader } from '~/utils/module-registry'
 
 // One reader per server process, so its cache outlives a request. The
 // registry is read here, on the server, and nowhere else: the browser gets
@@ -11,26 +11,46 @@ const readRegistry = createRegistryReader({
 export const actions = {
   async nuxtServerInit({ commit }, { $content }) {
     try {
-      // The modules come from the registry. The site's own documentation
-      // decides which of them link to a module page, an API index and a
-      // changelog, so no card links to a page that does not exist.
-      const [entries, moduleDocs, packageDocs] = await Promise.all([
-        readRegistry(),
-        $content('modules', { deep: true }).only(['path', 'title']).fetch().catch(() => []),
-        $content('api/packages', { deep: true }).only(['path']).fetch().catch(() => []),
-      ])
-      const paths = new Set([...moduleDocs, ...packageDocs].map((doc) => doc.path))
-      const titles = {}
-      for (const doc of moduleDocs) {
-        const [, , pkg, file] = doc.path.split('/')
-        if (file === 'README') titles[pkg] = doc.title
-      }
-      const groups = groupModules(entries, { paths, titles })
-      commit('setModuleGroups', groups)
+      // The registry read starts first and runs beside the docs reads. It
+      // never throws, and it feeds the module cards only.
+      const registry = readRegistry().catch(() => [])
 
-      // The modules with a page on the site, for the menu and the breadcrumb.
-      const available = groups.flatMap((group) => group.modules).filter((card) => card.dir)
+      // Add Druxt modules to Vuex store: the site's own module docs, for the
+      // menu, the breadcrumb and the module switcher. These never depend on
+      // the registry, so an outage cannot take the navigation with it.
+      // A checkout with no generated docs has no index: the cards can still
+      // come from the registry.
+      const modulesIndex = await $content("api/README").only("toc").fetch()
+        .catch(() => ({ toc: [] }))
+      const modules = await Promise.all(modulesIndex.toc
+        .map((o) => o.id.split("-").slice(1).join("-") || o.id)
+        .filter((id) => id !== "docgen" && id !== "test-utils")
+        .map((id) =>
+          $content(`modules/${id}/README`)
+            .only(["description", "dir", "title"])
+            .fetch()
+            .catch(() => null)
+        )
+      )
+      // The README documents come from build:docs, so a checkout that has not
+      // run it fetches null for every one.
+      const documented = modules.filter(Boolean);
+
+      // The cards come from the registry. The site's own documentation
+      // decides which of them link to a module page, an API index and a
+      // changelog, so no card links to a page that does not exist. With no
+      // registry entries, the cards fall back to the documented modules.
+      const [entries, packageDocs] = await Promise.all([
+        registry,
+        $content("api/packages", { deep: true }).only(["path"]).fetch().catch(() => []),
+      ])
+      const { modules: available, groups } = buildModuleState({
+        entries,
+        documented,
+        paths: new Set(packageDocs.map((doc) => doc.path)),
+      })
       commit("setModules", available);
+      commit("setModuleGroups", groups);
 
       // Add Modules menu children to the vuex store.
       const moduleChildren = available

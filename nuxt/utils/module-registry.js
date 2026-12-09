@@ -292,3 +292,57 @@ export const groupModules = (entries, context) => {
     modules: cards.filter((card) => card.type === group.type).sort(byName),
   })).filter((group) => group.modules.length)
 }
+
+/**
+ * A card for a module the site documents, built from its docs alone: the
+ * fallback while the registry has nothing to give. It has no range line,
+ * because only the registry records one.
+ *
+ * @param {object} doc - The module's README: `{ title, description, dir }`.
+ * @param {Set<string>} paths - Every content path.
+ * @returns {object} The card.
+ */
+export const documentedCard = (doc, paths) => {
+  const name = doc.dir.split('/')[2]
+  const { api, changelog } = docLinks(name, paths)
+  return {
+    name,
+    type: 'official',
+    title: doc.title,
+    description: doc.description || '',
+    npm: null,
+    website: null,
+    framework: name === 'druxt',
+    range: null,
+    dir: doc.dir,
+    api,
+    changelog,
+  }
+}
+
+/**
+ * The store's module state. `modules`, behind the menu, the breadcrumb and
+ * the module switcher, is the site's own documented modules whatever the
+ * registry gives, so the navigation never depends on a third party. The
+ * groups, behind the cards, come from the registry, or from the documented
+ * modules when the registry gives nothing.
+ *
+ * @param {object} context - What the server read.
+ * @param {object[]} context.entries - Registry entries, empty when the read failed.
+ * @param {object[]} context.documented - Module READMEs: `{ title, description, dir }`, in menu order.
+ * @param {Set<string>} [context.paths] - The API reference's content paths.
+ * @returns {{ modules: object[], groups: object[] }} The state to commit.
+ */
+export const buildModuleState = ({ entries, documented, paths = new Set() }) => {
+  const all = new Set(paths)
+  const titles = {}
+  for (const doc of documented) {
+    all.add(`${doc.dir}/README`)
+    titles[doc.dir.split('/')[2]] = doc.title
+  }
+  let groups = groupModules(entries, { paths: all, titles })
+  if (!groups.length && documented.length) {
+    groups = [{ ...GROUPS[0], modules: documented.map((doc) => documentedCard(doc, all)) }]
+  }
+  return { modules: documented, groups }
+}

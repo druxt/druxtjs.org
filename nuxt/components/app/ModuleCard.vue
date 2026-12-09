@@ -9,7 +9,7 @@
 
     <p class="text-sm text-base-content/70 flex-1" v-text="module.description" />
 
-    <p class="text-xs text-base-content/60" v-text="module.range" />
+    <p v-if="module.range" class="text-xs text-base-content/60" v-text="module.range" />
 
     <!-- Each link only where its page exists: a module without generated
          documentation links to its own website instead. -->
@@ -31,7 +31,8 @@ export default {
   props: {
     /**
      * A card from utils/module-registry: { name, title, description, range,
-     * website, dir, api, changelog }, where each link is null without a page.
+     * website, dir, api, changelog }, where each link is null without a page
+     * and the range is null on a card built from the site's docs alone.
      */
     module: { type: Object, required: true },
   },

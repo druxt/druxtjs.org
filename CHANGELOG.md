@@ -17,9 +17,10 @@ Druxt 1.0.0.
   Druxt versions the module supports, or says the module does not declare
   them. A card links to a module page, an API index and a changelog only
   where the site has that page. Without them, it links to the module's own
-  website. The server reads the registry and keeps it for ten minutes. An
-  unreachable or unrecognised registry leaves the list empty, and the page
-  still renders.
+  website. The server reads the registry and keeps it for ten minutes. When
+  the registry is unreachable or unrecognised, the cards fall back to the
+  modules the site documents. The navigation is built from the site's own
+  module docs and never waits on the registry.
 
 ### Changed
 

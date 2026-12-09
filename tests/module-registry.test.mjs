@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs'
 
 const {
   REGISTRY_URLS,
+  buildModuleState,
   createRegistryReader,
   docLinks,
   fetchRegistry,
@@ -275,5 +276,77 @@ describe('the groups', () => {
 
   test('an empty registry gives no groups', () => {
     assert.deepEqual(groupModules([]), [])
+  })
+})
+
+describe('the store state', () => {
+  // The site's own module docs, as nuxtServerInit reads them, in menu order.
+  const documented = [
+    { title: 'Druxt', description: 'The framework.', dir: '/modules/druxt' },
+    { title: 'Entity', description: 'Entities.', dir: '/modules/entity' },
+  ]
+  const paths = new Set([
+    '/api/packages/druxt/index',
+    '/api/packages/druxt/CHANGELOG',
+    '/api/packages/entity/index',
+  ])
+
+  test('the menu list is the documented modules when the registry has entries', () => {
+    const { modules } = buildModuleState({ entries: fixture.modules, documented, paths })
+    assert.deepEqual(modules, documented)
+  })
+
+  test('an empty or failed registry read leaves the menu list intact', () => {
+    const { modules } = buildModuleState({ entries: [], documented, paths })
+    assert.deepEqual(modules, documented)
+  })
+
+  test('the registry feeds the cards, linked to the documented pages', () => {
+    const { groups } = buildModuleState({ entries: fixture.modules, documented, paths })
+    const cards = groups.flatMap((g) => g.modules)
+    const entity = cards.find((c) => c.name === 'entity')
+    assert.equal(entity.dir, '/modules/entity')
+    assert.equal(entity.api, '/api/packages/entity')
+    assert.equal(entity.changelog, null)
+    assert.equal(entity.title, 'Entity')
+    assert.equal(cards.find((c) => c.name === 'auth').dir, null)
+  })
+
+  test('with no registry entries the index falls back to the documented modules', () => {
+    const { groups } = buildModuleState({ entries: [], documented, paths })
+    assert.equal(groups.length, 1)
+    assert.equal(groups[0].type, 'official')
+    assert.deepEqual(
+      groups[0].modules.map(({ name, title, dir, api, changelog, range }) => ({
+        name,
+        title,
+        dir,
+        api,
+        changelog,
+        range,
+      })),
+      [
+        {
+          name: 'druxt',
+          title: 'Druxt',
+          dir: '/modules/druxt',
+          api: '/api/packages/druxt',
+          changelog: '/api/packages/druxt/CHANGELOG',
+          range: null,
+        },
+        {
+          name: 'entity',
+          title: 'Entity',
+          dir: '/modules/entity',
+          api: '/api/packages/entity',
+          changelog: null,
+          range: null,
+        },
+      ]
+    )
+  })
+
+  test('with no registry entries and no docs there are no cards', () => {
+    assert.deepEqual(buildModuleState({ entries: [], documented: [] }), { modules: [], groups: [] })
   })
 })
