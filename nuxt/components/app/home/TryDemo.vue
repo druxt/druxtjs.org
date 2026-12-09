@@ -153,12 +153,8 @@ export default {
     this.narrowQuery?.addEventListener?.('change', this.pickVariant)
 
     // A Start that reloaded the page to isolate it: bring the section into
-    // view and carry on, over the page, once. The key goes first, so a page
-    // that is still not isolated fails rather than reloading again.
-    if (this.takeStart()) {
-      this.$refs.demoPanel?.scrollIntoView?.({ block: 'center' })
-      this.startDemo(true)
-    }
+    // view and carry on, over the page, once.
+    if (this.resumeStart()) this.$refs.demoPanel?.scrollIntoView?.({ block: 'center' })
   },
 
   beforeDestroy() {
@@ -230,8 +226,11 @@ export default {
       const path = window.location.pathname
       const action = startAction({ isolated: window.crossOriginIsolated === true, reloaded, isolable: isolable(path) })
       // The Start is sent from the reloaded page, so it is counted once and
-      // is not lost with the page it was pressed on.
-      if (action === 'reload' && this.keepStart()) {
+      // is not lost with the page it was pressed on. A browser that keeps no
+      // session storage still gets the isolated page, and its reader presses
+      // Start again there.
+      if (action === 'reload') {
+        this.keepStart()
         window.location.assign(path)
         return
       }
@@ -275,6 +274,20 @@ export default {
       }
     },
 
+    /**
+     * Carries on a Start kept across the reload. The kept Start is taken
+     * first, so a page that is still not isolated fails and does not reload
+     * again. A window that became too narrow for the frame during the reload
+     * keeps its link to StackBlitz, and the Start is dropped.
+     *
+     * @returns {boolean} Whether the demo was started.
+     */
+    resumeStart() {
+      if (!this.takeStart() || this.demoVariant !== 'embed') return false
+      this.startDemo(true)
+      return true
+    },
+
     /** The panel's element: the dialog, while it is over the page. */
     dialog() {
       return this.$refs.panel?.$el
@@ -307,7 +320,8 @@ export default {
     /**
      * Puts the panel back in the section, and focus back on the control that
      * lifted it. When that control is gone, as Start is once the demo runs,
-     * focus goes to Expand, or to the panel's first control after Stop.
+     * or there was none, as after the reload, focus goes to Expand, or to the
+     * panel's first control after Stop.
      */
     lower() {
       document.removeEventListener('keydown', this.onKeydown)
@@ -317,7 +331,7 @@ export default {
       const opener = this.opener
       this.opener = null
       this.$nextTick(() => {
-        const kept = opener && opener.isConnected && opener.getClientRects().length
+        const kept = opener && opener !== document.body && opener.isConnected && opener.getClientRects().length
         const back = kept ? opener : this.$refs.panel?.$refs.expand || this.focusables()[0]
         back?.focus()
       })

@@ -142,12 +142,22 @@ export const VIEWS = ['section', 'overlay']
 export const VARIANTS = ['embed', 'phone', 'tab', 'link', 'link-phone']
 
 /**
+ * A branch as part of an address's path. Each part of its name is encoded,
+ * so a `#` or a `?` in the name stays in the path, and the slashes between
+ * the parts are kept.
+ *
+ * @param {string} [branch] - The branch's name, such as `feature/demo`.
+ * @returns {string} `/tree/` and the branch, or nothing without one.
+ */
+const tree = (branch) => (branch ? `/tree/${branch.split('/').map(encodeURIComponent).join('/')}` : '')
+
+/**
  * A repository's path on StackBlitz, with its branch.
  *
  * @param {{ repo: string, branch?: string }} demo - The repository, as "owner/name", and its branch.
  * @returns {string} The path, such as `/github/druxt/name/tree/0.x`.
  */
-const route = ({ repo, branch }) => `/github/${repo}${branch ? `/tree/${encodeURI(branch)}` : ''}`
+const route = ({ repo, branch }) => `/github/${repo}${tree(branch)}`
 
 /**
  * The address that embeds a GitHub repository's StackBlitz project. `corp`
@@ -182,8 +192,7 @@ export const openUrl = (demo) =>
  * @param {{ repo: string, branch?: string }} demo - The repository and its branch.
  * @returns {string} The address.
  */
-export const sourceUrl = ({ repo, branch }) =>
-  `https://github.com/${repo}${branch ? `/tree/${encodeURI(branch)}` : ''}`
+export const sourceUrl = ({ repo, branch }) => `https://github.com/${repo}${tree(branch)}`
 
 /**
  * What the browser can do, read from it after mount: whether the viewport is

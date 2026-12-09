@@ -110,6 +110,16 @@ describe('the StackBlitz addresses', () => {
     assert.equal(m.sourceUrl(m.DEMO), 'https://github.com/druxt/druxt-drupal-mock-umami/tree/0.x')
   })
 
+  test("a branch's name stays in the path, whatever is in it", () => {
+    const demo = { repo: 'a/b', branch: 'feature/#123 demo?' }
+    assert.equal(
+      m.embedUrl(demo),
+      'https://stackblitz.com/github/a/b/tree/feature/%23123%20demo%3F?embed=1&view=preview'
+    )
+    assert.equal(m.openUrl(demo), 'https://stackblitz.com/github/a/b/tree/feature/%23123%20demo%3F')
+    assert.equal(m.sourceUrl(demo), 'https://github.com/a/b/tree/feature/%23123%20demo%3F')
+  })
+
   test('the embed options are written as StackBlitz names them', () => {
     assert.equal(
       m.embedUrl({ repo: 'a/b', view: 'editor', hideNavigation: true, theme: 'dark' }),
@@ -564,6 +574,18 @@ describe('the panel sends each interaction through $track', () => {
     assert.equal(vm.demo.view, 'section')
   })
 
+  test('a browser that keeps no session storage still reloads, for a Start pressed again there', () => {
+    page(false)
+    globalThis.window.sessionStorage.setItem = () => {
+      throw new Error('denied')
+    }
+    const vm = component()
+    vm.startDemo()
+    assert.deepEqual(assigned, ['/'])
+    assert.deepEqual(tracked, [])
+    assert.equal(vm.demo.status, 'poster')
+  })
+
   test('on a page the server never isolates, Start fails at once in the section, with no reload', () => {
     page(false, '/mcp')
     const vm = component()
@@ -618,7 +640,26 @@ describe('the panel sends each interaction through $track', () => {
       new URL('../nuxt/components/app/home/TryDemo.vue', import.meta.url),
       'utf8'
     )
-    assert.match(source, /if \(this\.takeStart\(\)\) \{[\s\S]*?this\.startDemo\(true\)/)
+    assert.match(source, /mounted\(\) \{[\s\S]*?if \(this\.resumeStart\(\)\)/)
+    page(true)
+    const vm = component()
+    stored[m.START_KEY] = m.startValue(m.DEMO)
+    assert.equal(vm.resumeStart(), true)
+    assert.deepEqual(stored, {})
+    assert.equal(vm.demo.view, 'overlay')
+    assert.deepEqual(names(), ['start_try_demo', 'reload_try_demo'])
+    assert.equal(vm.resumeStart(), false)
+  })
+
+  test('a window too narrow for the frame after the reload drops the kept Start', () => {
+    page(true)
+    const vm = component()
+    stored[m.START_KEY] = m.startValue(m.DEMO)
+    vm.demoVariant = 'phone'
+    assert.equal(vm.resumeStart(), false)
+    assert.deepEqual(stored, {})
+    assert.equal(vm.demo.status, 'poster')
+    assert.deepEqual(tracked, [])
   })
 
   test('a timeout is sent as a failure, once', () => {
@@ -756,6 +797,8 @@ describe('the two views', () => {
     )
     // Focus moves in, and back to the control that lifted it.
     assert.match(source, /this\.opener = document\.activeElement/)
+    // After the reload nothing was focused, and the body is no control to go back to.
+    assert.match(source, /opener && opener !== document\.body && opener\.isConnected/)
     assert.match(source, /\$refs\.close/)
     assert.match(source, /\$refs\.expand/)
     // The page behind does not scroll.
