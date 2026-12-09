@@ -19,6 +19,11 @@ Druxt 1.0.0.
   nothing from StackBlitz. A phone, a browser StackBlitz cannot embed the
   demo in, and a start that fails get a link that opens it on StackBlitz in
   a new tab.
+- The demo is a Canvas input. The quickstart command's `try_demo` input
+  names the repository and branch, runs the Umami demo when left empty,
+  and `off` removes the fold-out. A new Canvas component, Browser demo,
+  places a demo on any Canvas page, open on its poster. Only the front page
+  runs it in the page. Elsewhere Start offers it on StackBlitz in a new tab.
 - The front page is cross-origin isolated, which StackBlitz needs to run
   the demo in a frame. It is sent `Cross-Origin-Opener-Policy: same-origin`
   and `Cross-Origin-Embedder-Policy: credentialless`, and no other page is.

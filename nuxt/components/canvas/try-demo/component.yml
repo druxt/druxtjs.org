@@ -1,0 +1,31 @@
+name: Browser demo
+machineName: try-demo
+status: true
+required: []
+props:
+  properties:
+    repository:
+      type: string
+      title: Repository
+      description: 'The GitHub repository StackBlitz runs, as "owner/name". The demo runs in the page only on the front page: anywhere else, Start offers it in a new tab on StackBlitz.'
+      examples:
+      - druxt/druxt-drupal-mock-umami
+    branch:
+      type: string
+      title: Branch
+      description: 'The branch to run. Left empty, the repository''s default branch, or 0.x for the Umami demo.'
+      examples:
+      - '0.x'
+    heading:
+      type: string
+      title: Heading
+      description: 'The name above the demo.'
+      examples:
+      - Umami demo · a Druxt site on a mock Drupal
+    description:
+      type: string
+      title: Poster text
+      description: 'What runs, as the poster''s headline begins: "A whole Druxt site" reads "A whole Druxt site, running in this tab".'
+      examples:
+      - A whole Druxt site
+slots: {}

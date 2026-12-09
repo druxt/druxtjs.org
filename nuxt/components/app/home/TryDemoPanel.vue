@@ -29,27 +29,27 @@
       />
 
       <div v-if="status !== 'loaded'" class="absolute inset-0 flex items-center justify-center text-center p-2 sm:p-3">
-        <img :src="poster" alt="" width="760" height="560" class="absolute inset-0 w-full h-full object-cover object-top">
+        <img v-if="poster" :src="poster" alt="" width="760" height="560" class="absolute inset-0 w-full h-full object-cover object-top">
         <!-- A dark veil, and a darker card behind the text, so the poster's own
              text does not show through it. -->
         <div class="absolute inset-0 bg-neutral/80" />
 
         <div class="relative min-w-0 px-4 sm:px-6 py-4 sm:py-5 max-w-lg rounded-box bg-neutral/95 shadow-lg text-neutral-content flex flex-col items-center gap-3">
           <template v-if="linkOnly">
-            <p class="text-lg sm:text-xl font-semibold">A whole Druxt site, running in your browser</p>
+            <p class="text-lg sm:text-xl font-semibold">{{ description }}, running in your browser</p>
             <p class="text-sm opacity-90">It opens in StackBlitz in a new tab. The first start takes about two minutes, and nothing is installed on your machine.</p>
             <a :href="openHref" target="_blank" rel="noopener" class="btn btn-primary" @click="$emit('open-stackblitz', 'poster')">Open the demo</a>
             <p v-if="variant === 'link-phone'" class="text-sm opacity-90" data-try-link-note>It works best on a computer.</p>
           </template>
 
           <template v-else-if="linked">
-            <p class="text-lg font-semibold">A whole Druxt site, running in a browser</p>
+            <p class="text-lg font-semibold">{{ description }}, running in a browser</p>
             <a :href="openHref" target="_blank" rel="noopener" class="btn btn-primary btn-sm h-auto py-2 whitespace-normal" @click="$emit('open-stackblitz', 'poster')">Open the demo in StackBlitz</a>
             <p class="text-sm opacity-90" data-try-link-note>{{ linkNote }}</p>
           </template>
 
           <template v-else-if="status === 'poster'">
-            <p class="text-xl font-semibold">A whole Druxt site, running in this tab</p>
+            <p class="text-xl font-semibold">{{ description }}, running in this tab</p>
             <p class="text-sm opacity-90">The first start takes about two minutes. Nothing is installed on your machine.</p>
             <button type="button" class="btn btn-primary" @click="$emit('start')">Start the demo</button>
           </template>
@@ -110,7 +110,7 @@ const LINK_NOTES = {
 }
 
 /**
- * The front page's demo panel, drawn for one state: its poster, starting,
+ * The demo panel, drawn for one state: its poster, starting,
  * loaded in a StackBlitz frame, or failed. A phone, and a browser StackBlitz
  * cannot embed the demo in, get a link to StackBlitz in place of Start. It holds no state of its own:
  * lib/try-demo.js moves it from one to the next, and it emits `start`,
@@ -128,7 +128,12 @@ export default {
     // `link-phone` as a link alone while the frame is off.
     variant: { type: String, default: 'embed', validator: (value) => ['embed', 'phone', 'tab', 'link', 'link-phone'].includes(value) },
     title: { type: String, required: true },
-    poster: { type: String, required: true },
+    // What runs, as the poster's headline begins: "A whole Druxt site,
+    // running in this tab".
+    description: { type: String, default: 'A whole Druxt site' },
+    // The site's own image behind the poster's text, none for a demo that
+    // has no image of its own.
+    poster: { type: String, default: '' },
     embedSrc: { type: String, required: true },
     // The frame's permissions, lib/try-demo.js's FRAME_ALLOW.
     frameAllow: { type: String, default: '' },

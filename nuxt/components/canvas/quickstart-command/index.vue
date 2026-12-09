@@ -9,6 +9,7 @@ export default {
   props: {
     commands: { type: Array, default: undefined },
     starterKits: { type: Array, default: undefined },
+    tryDemo: { type: String, default: undefined },
   },
 }
 </script>

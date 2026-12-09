@@ -1,6 +1,7 @@
-// The front page's "Try it in your browser" demo: the StackBlitz addresses,
-// the state machine, and what the panel draws in each state. Nothing points
-// off the site before Start is pressed.
+// The StackBlitz demo: the front page's "Try it in your browser" fold-out and
+// the Browser demo Canvas component. The StackBlitz addresses, the state
+// machine, the editor's inputs, and what the panel draws in each state.
+// Nothing points off the site before Start is pressed.
 //
 //   node --test "tests/*.test.mjs"
 
@@ -11,6 +12,7 @@ import { existsSync, readFileSync } from 'node:fs'
 
 const m = await import('../nuxt/lib/try-demo.js')
 const analytics = await import('../nuxt/lib/analytics.js')
+const { default: mixin } = await import('../nuxt/mixins/try-demo.js')
 
 const nuxt = createRequire(new URL('../nuxt/package.json', import.meta.url))
 const Vue = nuxt('vue')
@@ -49,6 +51,7 @@ const load = async (path) => {
 
 const Panel = await load('nuxt/components/app/home/TryDemoPanel.vue')
 const Quickstart = await load('nuxt/components/app/home/QuickstartCommand.vue')
+const Placed = await load('nuxt/components/app/TryDemo.vue')
 Vue.component('AppHomeTryDemoPanel', Panel)
 
 const props = {
@@ -214,18 +217,26 @@ describe('what Start does', () => {
     assert.ok(m.REASONS.includes('isolation'))
   })
 
-  test('the component keeps the Start across the reload, and takes it back once', () => {
-    const source = readFileSync(
-      new URL('../nuxt/components/app/home/QuickstartCommand.vue', import.meta.url),
-      'utf8'
-    )
-    assert.match(source, /sessionStorage\.setItem\(START_KEY, '1'\)/)
-    assert.match(source, /window\.location\.assign\('\/'\)/)
+  test('a page the server never isolates fails at once, and does not reload', () => {
+    assert.equal(m.startAction({ isolated: false, reloaded: false, isolable: false }), 'fail')
+    assert.equal(m.startAction({ isolated: true, reloaded: false, isolable: false }), 'start')
+  })
+
+  test('only the front page is isolated by the server', () => {
+    assert.equal(m.isolable('/'), true)
+    for (const path of ['/mcp', '/home', '/playground', '']) assert.equal(m.isolable(path), false)
+  })
+
+  test('the panel keeps the Start across the reload, naming its demo, and takes it back once', () => {
+    const source = readFileSync(new URL('../nuxt/mixins/try-demo.js', import.meta.url), 'utf8')
+    assert.match(source, /sessionStorage\.setItem\(START_KEY, startValue\(this\.demoProject\)\)/)
+    assert.match(source, /window\.location\.assign\(path\)/)
     // The key is removed before the reloaded page decides.
     assert.match(
       source,
-      /getItem\(START_KEY\) === '1'\s*\n\s*window\.sessionStorage\.removeItem\(START_KEY\)/
+      /getItem\(START_KEY\) !== startValue\(this\.demoProject\)\) return false\s*\n\s*window\.sessionStorage\.removeItem\(START_KEY\)/
     )
+    assert.equal(m.startValue(m.DEMO), 'druxt/druxt-drupal-mock-umami#0.x')
   })
 })
 
@@ -281,8 +292,10 @@ describe('how the demo is offered', () => {
   })
 
   test('the page renders one variant until mount, so hydration agrees', () => {
-    assert.equal(Quickstart.data().demoVariant, m.DEMO.embed ? 'embed' : 'link')
-    assert.match(Quickstart.mounted.toString(), /variant\(capabilities\(window\)\)/)
+    assert.equal(mixin.data().demoVariant, m.DEMO.embed ? 'embed' : 'link')
+    assert.match(mixin.mounted.toString(), /variant\(capabilities\(window\)\)/)
+    assert.deepEqual(Quickstart.mixins, [mixin])
+    assert.deepEqual(Placed.mixins, [mixin])
   })
 })
 
@@ -460,12 +473,12 @@ describe('the panel sends each interaction through $track', () => {
   let tracked
   let assigned
   let stored
-  const page = (isolated) => {
+  const page = (isolated, path = '/') => {
     stored = {}
     assigned = []
     globalThis.window = {
       crossOriginIsolated: isolated,
-      location: { assign: (to) => assigned.push(to) },
+      location: { pathname: path, assign: (to) => assigned.push(to) },
       sessionStorage: {
         getItem: (key) => (key in stored ? stored[key] : null),
         setItem: (key, value) => (stored[key] = value),
@@ -473,11 +486,11 @@ describe('the panel sends each interaction through $track', () => {
       },
     }
   }
-  const component = () => {
+  const component = (options = Quickstart, propsData) => {
     tracked = []
-    const Tracked = Vue.extend(Quickstart)
+    const Tracked = Vue.extend(options)
     Tracked.prototype.$track = (name, params) => tracked.push([name, params])
-    return new Tracked()
+    return new Tracked({ propsData })
   }
   const names = () => tracked.map(([name]) => name)
   afterEach(() => {
@@ -517,8 +530,38 @@ describe('the panel sends each interaction through $track', () => {
     const vm = component()
     vm.startDemo()
     assert.deepEqual(assigned, ['/'])
-    assert.equal(stored[m.START_KEY], '1')
+    assert.equal(stored[m.START_KEY], m.startValue(m.DEMO))
     assert.deepEqual(tracked, [])
+  })
+
+  test('on a page the server never isolates, Start fails at once with no reload', () => {
+    page(false, '/mcp')
+    const vm = component(Placed)
+    vm.startDemo()
+    assert.deepEqual(assigned, [])
+    assert.deepEqual(stored, {})
+    assert.equal(vm.demo.status, 'failed')
+    assert.equal(vm.demo.reason, 'isolation')
+    assert.deepEqual(names(), ['start_try_demo', 'fail_try_demo'])
+    assert.equal(tracked[1][1].reason, 'isolation')
+  })
+
+  test("a Start kept for another demo is left for that demo's panel", () => {
+    page(true)
+    stored[m.START_KEY] = 'druxt/other#main'
+    const vm = component(Placed)
+    assert.equal(vm.takeStart(), false)
+    assert.equal(stored[m.START_KEY], 'druxt/other#main')
+    const other = component(Placed, { repository: 'druxt/other', branch: 'main' })
+    assert.equal(other.takeStart(), true)
+    assert.deepEqual(stored, {})
+  })
+
+  test("the events name the editor's repository", () => {
+    page(true)
+    const vm = component(Quickstart, { tryDemo: 'druxt/other | main' })
+    vm.startDemo()
+    assert.deepEqual(tracked, [['start_try_demo', { variant: 'embed', demo: 'druxt/other' }]])
   })
 
   test('the reloaded page sends the Start and the reload, once, and fails if still not isolated', () => {
@@ -573,5 +616,128 @@ describe('the panel sends each interaction through $track', () => {
       .map((x) => (x.match(/'open-stackblitz', '(\w+)'/) || [])[1])
       .filter(Boolean)
     assert.deepEqual([...new Set(placements)].sort(), ['failed', 'footer', 'poster', 'running'])
+  })
+})
+
+describe("the editor's inputs", () => {
+  test('no inputs is the Umami demo', () => {
+    assert.deepEqual(m.demoFor(), m.DEMO)
+    assert.deepEqual(m.demoFor({}), m.DEMO)
+    assert.deepEqual(m.parseDemo(undefined), m.DEMO)
+    assert.deepEqual(m.parseDemo(''), m.DEMO)
+  })
+
+  test("the inputs' examples are the Umami demo", () => {
+    assert.deepEqual(
+      m.demoFor({
+        repo: 'druxt/druxt-drupal-mock-umami',
+        branch: '0.x',
+        title: 'Umami demo · a Druxt site on a mock Drupal',
+        description: 'A whole Druxt site',
+      }),
+      m.DEMO
+    )
+    assert.deepEqual(m.parseDemo('druxt/druxt-drupal-mock-umami | 0.x'), m.DEMO)
+  })
+
+  test('the Umami repository on another branch keeps its poster and file', () => {
+    const demo = m.parseDemo(' druxt/druxt-drupal-mock-umami | develop ')
+    assert.equal(demo.branch, 'develop')
+    assert.equal(demo.poster, m.DEMO.poster)
+    assert.equal(
+      m.embedUrl(demo),
+      'https://stackblitz.com/github/druxt/druxt-drupal-mock-umami/tree/develop?embed=1&file=nuxt.config.js&view=preview&hideNavigation=1&corp=1'
+    )
+  })
+
+  test('another repository has no poster image or file, and is named by its repository', () => {
+    const demo = m.parseDemo('druxt/quickstart')
+    assert.equal(demo.title, 'druxt/quickstart')
+    assert.equal(demo.poster, '')
+    assert.equal(demo.branch, undefined)
+    assert.equal(
+      m.embedUrl(demo),
+      'https://stackblitz.com/github/druxt/quickstart?embed=1&view=preview&hideNavigation=1&corp=1'
+    )
+    assert.equal(m.sourceUrl(demo), 'https://github.com/druxt/quickstart')
+    assert.equal(m.demoFor({ repo: 'druxt/quickstart', title: ' Quickstart ' }).title, 'Quickstart')
+  })
+
+  test('a repository not written as owner/name is the Umami demo on its own branch', () => {
+    for (const repo of ['umami', 'https://github.com/druxt/x', 'a/b/c', 'a b/c'])
+      assert.deepEqual(m.demoFor({ repo, branch: 'main' }), m.DEMO, repo)
+  })
+
+  test('off turns the fold-out off, written in any case', () => {
+    assert.equal(m.parseDemo('off'), null)
+    assert.equal(m.parseDemo(' OFF '), null)
+  })
+})
+
+describe("the quickstart command's demo input", () => {
+  // With each instance's own number taken out of its ids.
+  const render = async (propsData) =>
+    (
+      await createRenderer().renderToString(
+        new Vue({ render: (h) => h(Quickstart, { props: propsData }) })
+      )
+    ).replace(/-\d+"/g, '-N"')
+
+  test('an instance with no input renders as one with the Umami demo', async () => {
+    assert.equal(await render({}), await render({ tryDemo: 'druxt/druxt-drupal-mock-umami | 0.x' }))
+  })
+
+  test('off leaves out the fold-out and its panel, and keeps Advanced', async () => {
+    const html = await render({ tryDemo: 'off' })
+    assert.doesNotMatch(html, /Try it in your browser|quickstart-demo-/)
+    assert.match(html, /Advanced/)
+  })
+})
+
+describe('the Browser demo component', () => {
+  const render = (propsData) =>
+    createRenderer().renderToString(new Vue({ render: (h) => h(Placed, { props: propsData }) }))
+
+  test('with no inputs, the Umami demo, open on its poster, with nothing off the site', async () => {
+    const html = await render({})
+    assert.match(html, /Umami demo · a Druxt site on a mock Drupal/)
+    assert.match(html, /<span role="status"[^>]*>Not started<\/span>/)
+    assert.match(html, /A whole Druxt site, running in this tab/)
+    assert.deepEqual(buttons(html), ['Start the demo'])
+    assert.doesNotMatch(html, /<iframe/)
+    assert.deepEqual(requested(html), [m.DEMO.poster])
+    assert.equal(html, await render({ repository: m.DEMO.repo, branch: '0.x' }))
+  })
+
+  test("another repository, with the editor's heading and poster text", async () => {
+    const html = await render({
+      repository: 'druxt/quickstart',
+      branch: 'develop',
+      heading: 'The quickstart',
+      description: 'Drupal and Nuxt',
+    })
+    assert.match(html, /The quickstart/)
+    assert.match(html, /Drupal and Nuxt, running in this tab/)
+    assert.deepEqual(requested(html), [])
+    assert.deepEqual(links(html), [
+      ['Open in StackBlitz', 'https://stackblitz.com/github/druxt/quickstart/tree/develop'],
+      ['Source', 'https://github.com/druxt/quickstart/tree/develop'],
+    ])
+  })
+
+  test('its Canvas definition offers the Umami demo as every example', () => {
+    const yml = readFileSync(
+      new URL('../nuxt/components/canvas/try-demo/component.yml', import.meta.url),
+      'utf8'
+    )
+    const example = (prop) =>
+      yml
+        .match(new RegExp(`\\n {4}${prop}:\\n[\\s\\S]*?examples:\\n {6}- (.*)`))[1]
+        .replace(/^'|'$/g, '')
+    assert.equal(example('repository'), m.DEMO.repo)
+    assert.equal(example('branch'), m.DEMO.branch)
+    assert.equal(example('heading'), m.DEMO.title)
+    assert.equal(example('description'), m.DEMO.description)
+    assert.match(yml, /only on the front page/)
   })
 })

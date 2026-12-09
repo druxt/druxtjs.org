@@ -124,6 +124,7 @@ if ($frontend && getenv('CANVAS_SITE_URL')) {
         'js.prose',
         'js.quickstart-command',
         'js.showcase',
+        'js.try-demo',
       ],
     ],
   ];

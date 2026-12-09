@@ -4,9 +4,54 @@ status: true
 dependencies:
   config:
     - canvas.js_component.quickstart-command
-active_version: 3567946ffed5b526
+active_version: 836d949bb6345989
 versioned_properties:
   active:
+    settings:
+      prop_field_definitions:
+        commands:
+          required: false
+          field_type: string
+          cardinality: -1
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 'giget | npx giget@1 gh:druxt/{repo}#develop my-druxt-site --install'
+            -
+              value: 'DevPod | devpod up github.com/druxt/{repo}'
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+        starter_kits:
+          required: false
+          field_type: string
+          cardinality: -1
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 'quickstart | Druxt Quickstart | Drupal 11, Nuxt 2 and Druxt in one repository.'
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+        try_demo:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 'druxt/druxt-drupal-mock-umami | 0.x'
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+    fallback_metadata:
+      slot_definitions: {  }
+  3567946ffed5b526:
     settings:
       prop_field_definitions:
         commands:

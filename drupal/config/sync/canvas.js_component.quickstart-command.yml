@@ -26,5 +26,11 @@ props:
     examples:
       -
         - 'quickstart | Druxt Quickstart | Drupal 11, Nuxt 2 and Druxt in one repository.'
+  try_demo:
+    type: string
+    title: 'Try it in your browser'
+    description: 'The demo the fold-out runs on StackBlitz, as "owner/repository | branch". Left empty, the Umami demo. Write "off" to leave the fold-out out.'
+    examples:
+      - 'druxt/druxt-drupal-mock-umami | 0.x'
 slots: {  }
 dataDependencies: {  }

@@ -24,8 +24,10 @@
       </button>
 
       <!-- Its marker shows a demo left open in StackBlitz while the panel is
-           closed. A comment inside the button would break hydration. -->
+           closed. A comment inside the button would break hydration. Left
+           out when the editor turned the demo off. -->
       <button
+        v-if="demoProject"
         type="button"
         class="inline-flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
         :aria-expanded="demo.open ? 'true' : 'false'"
@@ -92,7 +94,7 @@
 
     <!-- Mounted the first time it opens, and kept after, so that closing the
          panel hides an open demo without stopping it. -->
-    <div v-show="demo.open" :id="`quickstart-demo-${_uid}`" class="mt-3">
+    <div v-if="demoProject" v-show="demo.open" :id="`quickstart-demo-${_uid}`" ref="demoPanel" class="mt-3">
       <AppHomeTryDemoPanel
         v-if="demoOpened"
         :status="demo.status"
@@ -100,6 +102,7 @@
         :reason="demo.reason"
         :variant="demoVariant"
         :title="demoProject.title"
+        :description="demoProject.description"
         :poster="demoProject.poster"
         :embed-src="demoLinks.embed"
         :frame-allow="frameAllow"
@@ -116,32 +119,8 @@
 </template>
 
 <script>
-import {
-  DEMO,
-  FRAME_ALLOW,
-  NARROW_WIDTH,
-  START_KEY,
-  capabilities,
-  elapsed,
-  embedUrl,
-  framed,
-  initial,
-  next,
-  openUrl,
-  sourceUrl,
-  startAction,
-  variant,
-} from '~/lib/try-demo'
-import {
-  expandTryDemoEvent,
-  failTryDemoEvent,
-  loadTryDemoEvent,
-  openTryDemoStackblitzEvent,
-  reloadTryDemoEvent,
-  startTryDemoEvent,
-  stopTryDemoEvent,
-  viewTryDemoSourceEvent,
-} from '~/lib/analytics'
+import { parseDemo } from '~/lib/try-demo'
+import demoPanel from '~/mixins/try-demo'
 
 /** The parts of a line an editor writes as "one | two | three". */
 const parts = (line) => String(line).split('|').map((part) => part.trim())
@@ -160,10 +139,14 @@ const labelled = (line) => {
  * command, where `{repo}` stands for the chosen starter kit, and a starter kit
  * is its repository under github.com/druxt, its title and its description.
  *
- * Beside the panel, "Try it in your browser" runs the Umami demo on
- * StackBlitz, by lib/try-demo.js and TryDemoPanel.vue.
+ * Beside the panel, "Try it in your browser" runs a demo on StackBlitz, by
+ * mixins/try-demo.js and TryDemoPanel.vue. The editor names it as
+ * "owner/repository | branch", the Umami demo when they name none, or
+ * writes `off` to leave the fold-out out.
  */
 export default {
+  mixins: [demoPanel],
+
   props: {
     commands: {
       type: Array,
@@ -176,6 +159,7 @@ export default {
       type: Array,
       default: () => ['quickstart | Druxt Quickstart | Drupal 11, Nuxt 2 and Druxt in one repository.'],
     },
+    tryDemo: { type: String, default: undefined },
   },
 
   data: () => ({
@@ -186,11 +170,6 @@ export default {
     // the list; the first of each until the reader picks.
     picked: null,
     runner: 0,
-    // The demo panel's state, from lib/try-demo.js.
-    demo: initial(),
-    demoOpened: false,
-    // The same on the server and until mount, so that hydration agrees.
-    demoVariant: DEMO.embed ? 'embed' : 'link',
   }),
 
   computed: {
@@ -221,25 +200,14 @@ export default {
       return copied ? 'Copied' : 'Copy'
     },
 
-    demoProject: () => DEMO,
-    frameAllow: () => FRAME_ALLOW,
-    // What every demo event names: the panel's variant and the demo.
-    demoContext: ({ demoVariant }) => ({ variant: demoVariant, demo: DEMO.repo }),
-    demoLinks: () => ({ embed: embedUrl(DEMO), open: openUrl(DEMO), source: sourceUrl(DEMO) }),
-    demoFramed: ({ demo }) => framed(demo),
-    demoElapsed: ({ demo }) => elapsed(demo),
+    // The demo the fold-out runs, or null when the editor turned it off.
+    demoProject: ({ tryDemo }) => parseDemo(tryDemo),
 
     /** One command block, rewritten by the repo and runner pickers. */
     command: ({ runners, runner, repo }) => ((runners[runner] || runners[0] || {}).command || '').split('{repo}').join(repo),
   },
 
   watch: {
-    // A second's tick while the demo starts, for its elapsed time and its timeout.
-    'demo.status'(status) {
-      clearInterval(this.demoTimer)
-      if (status === 'starting') this.demoTimer = setInterval(() => this.send({ type: 'tick', now: Date.now() }), 1000)
-    },
-
     command() {
       this.operation++
       this.copied = false
@@ -251,134 +219,9 @@ export default {
     // Counts copies and changes of command, so that a copy which ends after
     // either reports nothing. It is not rendered, so it is not in data.
     this.operation = 0
-    // Whether this page view has sent the fold-out's opening.
-    this.demoExpandSent = false
-  },
-
-  mounted() {
-    // A phone, and a browser StackBlitz cannot embed the demo in, are offered
-    // a link to StackBlitz in place of the frame.
-    this.pickVariant = () => {
-      this.demoVariant = variant(capabilities(window))
-    }
-    this.pickVariant()
-    this.narrowQuery = window.matchMedia && window.matchMedia(`(max-width: ${NARROW_WIDTH - 1}px)`)
-    this.narrowQuery?.addEventListener?.('change', this.pickVariant)
-
-    // A Start that reloaded the page to isolate it: open the panel and carry
-    // on, once. The key goes first, so a page that is still not isolated
-    // fails rather than reloading again.
-    if (this.takeStart()) {
-      this.send({ type: 'toggle' })
-      this.startDemo(true)
-      this.$nextTick(() => this.$el.querySelector?.(`#quickstart-demo-${this._uid}`)?.scrollIntoView?.({ block: 'center' }))
-    }
-  },
-
-  beforeDestroy() {
-    clearInterval(this.demoTimer)
-    this.narrowQuery?.removeEventListener?.('change', this.pickVariant)
   },
 
   methods: {
-    /**
-     * Moves the demo panel to its next state.
-     *
-     * @param {{ type: string, now?: number }} event - What happened, as lib/try-demo.js names it.
-     */
-    send(event) {
-      const before = this.demo
-      this.demo = next(before, event)
-      if (this.demo.open) this.demoOpened = true
-      // A frame that loaded, and a start that failed, by a timeout or before
-      // it began, are each sent once, as the state changes.
-      if (before.status === 'starting' && this.demo.status === 'loaded')
-        this.$track(...loadTryDemoEvent(this.demoContext, Date.now() - before.startedAt))
-      if (before.status !== 'failed' && this.demo.status === 'failed')
-        this.$track(...failTryDemoEvent(this.demoContext, this.demo.reason))
-    },
-
-    /** Opens or closes the demo's fold-out; opening it is sent once a page view. */
-    toggleDemo() {
-      this.send({ type: 'toggle' })
-      if (this.demo.open && !this.demoExpandSent) {
-        this.demoExpandSent = true
-        this.$track(...expandTryDemoEvent(this.demoContext))
-      }
-    },
-
-    /** Stops the demo, with how long its frame had been open. */
-    stopDemo() {
-      if (framed(this.demo)) this.$track(...stopTryDemoEvent(this.demoContext, Date.now() - this.demo.startedAt))
-      this.send({ type: 'stop' })
-    },
-
-    /**
-     * A reader opened the demo on StackBlitz in a new tab.
-     *
-     * @param {string} placement - Where the link was: poster, running, failed or footer.
-     */
-    trackStackblitz(placement) {
-      this.$track(...openTryDemoStackblitzEvent(this.demoContext, placement))
-    },
-
-    /** A reader followed the demo's Source link. */
-    trackSource() {
-      this.$track(...viewTryDemoSourceEvent(this.demoContext))
-    },
-
-    /**
-     * Starts the demo in an isolated page. A page that is not isolated, one
-     * reached by client-side navigation, reloads once to become so.
-     *
-     * @param {boolean} [reloaded] - Whether this page is the reload a Start asked for.
-     */
-    startDemo(reloaded = false) {
-      const action = startAction({ isolated: window.crossOriginIsolated === true, reloaded })
-      // The Start is sent from the reloaded page, so it is counted once and
-      // is not lost with the page it was pressed on.
-      if (action === 'reload' && this.keepStart()) {
-        window.location.assign('/')
-        return
-      }
-      this.$track(...startTryDemoEvent(this.demoContext))
-      if (reloaded) this.$track(...reloadTryDemoEvent(this.demoContext))
-      if (action !== 'start') {
-        this.send({ type: 'fail', reason: 'isolation' })
-        return
-      }
-      this.send({ type: 'start', now: Date.now() })
-    },
-
-    /**
-     * Keeps a reader's Start across the reload that isolates the page.
-     *
-     * @returns {boolean} False when the browser keeps no session storage.
-     */
-    keepStart() {
-      try {
-        window.sessionStorage.setItem(START_KEY, '1')
-        return true
-      } catch (e) {
-        return false
-      }
-    },
-
-    /**
-     * Takes back a Start kept across the reload, and forgets it.
-     *
-     * @returns {boolean} Whether there was one.
-     */
-    takeStart() {
-      try {
-        const kept = window.sessionStorage.getItem(START_KEY) === '1'
-        window.sessionStorage.removeItem(START_KEY)
-        return kept
-      } catch (e) {
-        return false
-      }
-    },
-
     async copy() {
       const operation = ++this.operation
       try {

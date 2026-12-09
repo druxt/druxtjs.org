@@ -1,9 +1,11 @@
 /**
- * The front page's "Try it in your browser" demo: which repository it runs,
- * the StackBlitz addresses for it, and the states the panel moves through.
+ * The StackBlitz demo panel: which repository it runs, the StackBlitz
+ * addresses for it, and the states the panel moves through.
  *
  * Plain JavaScript with no Vue, so the state machine is tested on its own.
- * components/app/home/QuickstartCommand.vue drives it and
+ * mixins/try-demo.js drives it for the front page's "Try it in your browser"
+ * fold-out, components/app/home/QuickstartCommand.vue, and for the browser
+ * demo an editor places on a Canvas page, components/app/TryDemo.vue.
  * components/app/home/TryDemoPanel.vue draws each state.
  *
  * The demo is a plain iframe on StackBlitz's embed address. What the page can
@@ -21,16 +23,19 @@
  * for that, and the frame asks StackBlitz for an isolated embed (`corp=1`).
  * A reader who reached the front page by client-side navigation is in a
  * document without them, so Start reloads the page once first: see
- * startAction().
+ * startAction(). On any other page the panel cannot be isolated, and Start
+ * fails at once with a link that opens the demo in a new tab.
  */
+
+import { ISOLATED_PATHS } from '../server/isolation.js'
 
 /** StackBlitz's origin, which the frame and the links point at. */
 export const STACKBLITZ = 'https://stackblitz.com'
 
 /**
- * The demo the panel runs: a themed Umami site on a mock Drupal. Hard-coded
- * here rather than a Canvas input, since an input would need the component's
- * definition changed in Drupal and in its Canvas configuration.
+ * The demo a panel runs when its Canvas inputs name no other: a themed Umami
+ * site on a mock Drupal. `description` begins the poster's headline, as in
+ * "A whole Druxt site, running in this tab".
  */
 export const DEMO = {
   repo: 'druxt/druxt-drupal-mock-umami',
@@ -38,6 +43,7 @@ export const DEMO = {
   file: 'nuxt.config.js',
   poster: '/images/umami-demo-poster.webp',
   title: 'Umami demo · a Druxt site on a mock Drupal',
+  description: 'A whole Druxt site',
   // The embed's own options: StackBlitz's preview with no address bar,
   // served cross-origin isolated.
   view: 'preview',
@@ -51,6 +57,69 @@ export const DEMO = {
   // front page alone. Turn it off if that page can no longer be isolated.
   embed: true,
 }
+
+/** A GitHub repository as an editor writes it, "owner/name". */
+const REPOSITORY = /^[\w.-]+\/[\w.-]+$/
+
+/**
+ * Trims an editor's text, with nothing written as undefined.
+ *
+ * @param {*} value - The text.
+ * @returns {string|undefined} The trimmed text.
+ */
+const text = (value) => (typeof value === 'string' && value.trim()) || undefined
+
+/**
+ * The demo for the inputs an editor gave. A repository that is missing, or
+ * not written as "owner/name", is the Umami demo on its own branch. The
+ * Umami repository keeps its poster image and the file it opens on any
+ * branch. Another repository has neither, and is named by its repository
+ * until given a heading.
+ *
+ * @param {{ repo?: string, branch?: string, title?: string, description?: string }} [inputs] - The editor's inputs.
+ * @returns {object} The demo, shaped as DEMO.
+ */
+export const demoFor = ({ repo, branch, title, description } = {}) => {
+  const named = REPOSITORY.test(text(repo) || '') ? text(repo) : null
+  let demo = { ...DEMO }
+  if (named === DEMO.repo) demo.branch = text(branch) || DEMO.branch
+  else if (named) demo = { ...DEMO, repo: named, branch: text(branch), file: undefined, poster: '', title: named }
+  return { ...demo, title: text(title) || demo.title, description: text(description) || demo.description }
+}
+
+/** The word that turns the quickstart command's demo off. */
+export const OFF = 'off'
+
+/**
+ * The demo the quickstart command's `try_demo` input names, written
+ * "owner/repository | branch". No value is the Umami demo, and `off` is none.
+ *
+ * @param {string} [line] - The input.
+ * @returns {object|null} The demo, shaped as DEMO, or null for none.
+ */
+export const parseDemo = (line) => {
+  if (text(line)?.toLowerCase() === OFF) return null
+  const [repo, branch] = String(line || '').split('|')
+  return demoFor({ repo, branch })
+}
+
+/**
+ * The value that keeps a reader's Start across the reload, naming the demo
+ * so that the panel which was started is the one that carries on.
+ *
+ * @param {{ repo: string, branch?: string }} demo - The demo.
+ * @returns {string} Such as `druxt/druxt-drupal-mock-umami#0.x`.
+ */
+export const startValue = ({ repo, branch }) => `${repo}#${branch || ''}`
+
+/**
+ * Whether a page at a path can be cross-origin isolated: whether the server
+ * sends it the headers, by server/isolation.js.
+ *
+ * @param {string} pathname - The page's path.
+ * @returns {boolean} True for the front page alone.
+ */
+export const isolable = (pathname) => ISOLATED_PATHS.includes(pathname)
 
 /**
  * What the frame may do: run isolated, and use the clipboard for the
@@ -160,14 +229,14 @@ export const variant = ({ narrow, embeddable } = {}, { embed = DEMO.embed } = {}
  * What pressing Start does. An isolated page starts the frame. A page that is
  * not isolated reloads once, keeping the reader's Start, so the server sends
  * it isolated. A page still not isolated after that reload fails, and never
- * reloads again.
+ * reloads again. A page the server never isolates fails at once.
  *
- * @param {{ isolated: boolean, reloaded: boolean }} page - Whether `window.crossOriginIsolated` is true, and whether this page is the reload a Start asked for.
+ * @param {{ isolated: boolean, reloaded: boolean, isolable?: boolean }} page - Whether `window.crossOriginIsolated` is true, whether this page is the reload a Start asked for, and whether its path is isolated by the server, true unless given.
  * @returns {string} `start`, `reload` or `fail`.
  */
-export const startAction = ({ isolated, reloaded }) => {
+export const startAction = ({ isolated, reloaded, isolable = true }) => {
   if (isolated) return 'start'
-  return reloaded ? 'fail' : 'reload'
+  return reloaded || !isolable ? 'fail' : 'reload'
 }
 
 /** The panel before anything has happened: closed, on its poster. */

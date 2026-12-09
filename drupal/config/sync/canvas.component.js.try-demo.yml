@@ -1,0 +1,66 @@
+uuid: ea60ab9a-afed-4800-8ba4-07cf76156942
+langcode: en
+status: true
+dependencies:
+  config:
+    - canvas.js_component.try-demo
+active_version: a5ecbf995cb23b94
+versioned_properties:
+  active:
+    settings:
+      prop_field_definitions:
+        repository:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: druxt/druxt-drupal-mock-umami
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+        branch:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 0.x
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+        heading:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 'Umami demo · a Druxt site on a mock Drupal'
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+        description:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 'A whole Druxt site'
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+    fallback_metadata:
+      slot_definitions: {  }
+label: 'Browser demo'
+id: js.try-demo
+provider: null
+source: js
+source_local_id: try-demo
