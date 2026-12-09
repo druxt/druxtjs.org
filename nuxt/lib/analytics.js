@@ -288,3 +288,107 @@ export const notFoundEvent = (pagePath, referrer) => ['page_not_found', {
   page_path: pagePath,
   referrer: referrer || '(none)',
 }]
+
+/*
+ * The front page's "Try it in your browser" demo. Each event names the
+ * panel's variant (`embed`, `phone` or `tab`, or `link` and `link-phone`
+ * while the frame is off) and the demo's repository, and nothing about the
+ * reader.
+ */
+
+/** Where a link to the demo on StackBlitz was, as the `placement` parameter reports it. */
+export const TRY_DEMO_PLACEMENTS = ['poster', 'running', 'failed', 'footer']
+
+/** Why a demo did not start, as the `reason` parameter reports it. */
+export const TRY_DEMO_REASONS = ['timeout', 'isolation']
+
+/**
+ * The parameters every demo event has.
+ *
+ * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @returns {{ variant: string, demo: string }} The parameters.
+ */
+const tryDemo = ({ variant, demo }) => ({ variant: String(variant || 'embed'), demo: String(demo || '') })
+
+/**
+ * Whole seconds between two times.
+ *
+ * @param {number} ms - Milliseconds.
+ * @returns {number} The seconds, rounded, never below zero.
+ */
+const seconds = (ms) => Math.max(0, Math.round((Number(ms) || 0) / 1000))
+
+/**
+ * Build the event for the demo's fold-out opening, once a page view.
+ *
+ * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @returns {Array} A two-element `[eventName, params]` pair.
+ */
+export const expandTryDemoEvent = (context) => ['expand_try_demo', tryDemo(context)]
+
+/**
+ * Build the event for Start, sent once a start even when it reloads the page.
+ *
+ * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @returns {Array} A two-element `[eventName, params]` pair.
+ */
+export const startTryDemoEvent = (context) => ['start_try_demo', tryDemo(context)]
+
+/**
+ * Build the event for a start that reloaded the page to isolate it: a reader
+ * who reached the front page by client-side navigation.
+ *
+ * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @returns {Array} A two-element `[eventName, params]` pair.
+ */
+export const reloadTryDemoEvent = (context) => ['reload_try_demo', tryDemo(context)]
+
+/**
+ * Build the event for the frame loading.
+ *
+ * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @param {number} ms - Milliseconds from Start to the frame's load.
+ * @returns {Array} A two-element `[eventName, params]` pair.
+ */
+export const loadTryDemoEvent = (context, ms) => ['load_try_demo', { ...tryDemo(context), seconds: seconds(ms) }]
+
+/**
+ * Build the event for a start that failed.
+ *
+ * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @param {string} reason - One of TRY_DEMO_REASONS.
+ * @returns {Array} A two-element `[eventName, params]` pair.
+ */
+export const failTryDemoEvent = (context, reason) => [
+  'fail_try_demo',
+  { ...tryDemo(context), reason: TRY_DEMO_REASONS.includes(reason) ? reason : 'other' },
+]
+
+/**
+ * Build the event for Stop.
+ *
+ * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @param {number} ms - Milliseconds the frame had been open.
+ * @returns {Array} A two-element `[eventName, params]` pair.
+ */
+export const stopTryDemoEvent = (context, ms) => ['stop_try_demo', { ...tryDemo(context), seconds: seconds(ms) }]
+
+/**
+ * Build the event for opening the demo on StackBlitz in a new tab.
+ *
+ * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @param {string} placement - One of TRY_DEMO_PLACEMENTS.
+ * @returns {Array} A two-element `[eventName, params]` pair.
+ */
+export const openTryDemoStackblitzEvent = (context, placement) => [
+  'open_try_demo_stackblitz',
+  { ...tryDemo(context), placement: TRY_DEMO_PLACEMENTS.includes(placement) ? placement : 'other' },
+]
+
+/**
+ * Build the event for following the demo's Source link.
+ *
+ * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @returns {Array} A two-element `[eventName, params]` pair.
+ */
+export const viewTryDemoSourceEvent = (context) => ['view_try_demo_source', tryDemo(context)]

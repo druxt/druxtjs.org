@@ -167,7 +167,16 @@ Every response sends `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy`
 that turns off the camera, microphone and location, plus HSTS when the request
 came over HTTPS. The site sends no `X-Frame-Options`, because Drupal's preview
-frames the site. Every environment except production also sends
+frames the site.
+
+The front page alone is also sent `Cross-Origin-Opener-Policy: same-origin`
+and `Cross-Origin-Embedder-Policy: credentialless`, stored copy or live
+render. Its demo runs in a StackBlitz frame, and StackBlitz runs one only in
+a page that is cross-origin isolated. `credentialless` lets a cross-origin
+image or script with no `Cross-Origin-Resource-Policy` header still load,
+without cookies. `nuxt/server/isolation.js` holds the rule.
+
+Every environment except production also sends
 `X-Robots-Tag: noindex, nofollow`. The header is also sent on any
 `*.amazee.io` host, which production no longer has, so that rule now only
 covers an environment that acquires one.

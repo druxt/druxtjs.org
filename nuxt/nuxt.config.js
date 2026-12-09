@@ -1,6 +1,7 @@
 // GA4, as a plain gtag.js snippet: the Nuxt analytics modules need either
 // Universal Analytics or Nuxt 3.
 const { resolveOrigin, serviceRoute } = require('./server/backend')
+const { isolationMiddleware } = require('./server/isolation')
 
 // The id is interpolated into an inline script, so check its shape first.
 if (!/^G-[A-Z0-9]+$/.test(GA_MEASUREMENT_ID)) {
@@ -231,6 +232,10 @@ export default {
       description: SITE_DESCRIPTION,
     },
   },
+
+  // The front page's cross-origin isolation, for the development server and
+  // for the live render; the page cache's handler sends it on a stored copy.
+  serverMiddleware: [isolationMiddleware],
 
   modules: [
     // Canvas's editor previews through this site. On when CANVAS_SITE_URL is set.
