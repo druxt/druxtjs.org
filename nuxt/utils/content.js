@@ -78,7 +78,7 @@ export const extractHero = (document) => {
  * @param {?object} node - The AST node.
  * @returns {string} The concatenated text content.
  */
-const textOf = (node) => {
+export const textOf = (node) => {
   if (!node) return ''
   if (node.type === 'text') return node.value || ''
   return (node.children || []).map(textOf).join('')
