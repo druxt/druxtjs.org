@@ -12,6 +12,14 @@ Druxt 1.0.0.
 ### Added
 
 - `/sitemap.xml` gives a `<lastmod>` for each page authored in Drupal, from the date Drupal last saved it. The generated reference pages have no date to give and stay without one.
+- `/modules` lists every module in the Druxt module registry, including the
+  contributed modules, grouped by who maintains them. Each card shows the
+  Druxt versions the module supports, or says the module does not declare
+  them. A card links to a module page, an API index and a changelog only
+  where the site has that page. Without them, it links to the module's own
+  website. The server reads the registry and keeps it for ten minutes. An
+  unreachable or unrecognised registry leaves the list empty, and the page
+  still renders.
 
 ### Changed
 

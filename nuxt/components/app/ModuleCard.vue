@@ -9,10 +9,15 @@
 
     <p class="text-sm text-base-content/70 flex-1" v-text="module.description" />
 
+    <p class="text-xs text-base-content/60" v-text="module.range" />
+
+    <!-- Each link only where its page exists: a module without generated
+         documentation links to its own website instead. -->
     <div class="flex flex-wrap gap-2 pt-1">
-      <NuxtLink class="btn btn-sm btn-secondary" :to="module.dir">Module docs</NuxtLink>
-      <NuxtLink class="btn btn-sm btn-ghost" :to="'/api/packages/' + pkg">API</NuxtLink>
-      <NuxtLink class="btn btn-sm btn-ghost" :to="'/api/packages/' + pkg + '/CHANGELOG'">Changelog</NuxtLink>
+      <NuxtLink v-if="module.dir" class="btn btn-sm btn-secondary" :to="module.dir">Module docs</NuxtLink>
+      <AppLink v-else-if="module.website" class="btn btn-sm btn-secondary" :to="module.website">Website</AppLink>
+      <NuxtLink v-if="module.api" class="btn btn-sm btn-ghost" :to="module.api">API</NuxtLink>
+      <NuxtLink v-if="module.changelog" class="btn btn-sm btn-ghost" :to="module.changelog">Changelog</NuxtLink>
     </div>
   </div>
 </template>
@@ -24,18 +29,21 @@ import { moduleIcon } from './icon/module'
 
 export default {
   props: {
-    /** A store.state.modules entry: { title, description, dir } */
+    /**
+     * A card from utils/module-registry: { name, title, description, range,
+     * website, dir, api, changelog }, where each link is null without a page.
+     */
     module: { type: Object, required: true },
   },
 
   computed: {
-    pkg: ({ module }) => module.dir.split('/')[2],
+    pkg: ({ module }) => module.name,
 
     /**
      * The module's icon component; the core mark covers unknown packages.
      *
      * @param {object} vm - The component ViewModel.
-     * @param {string} vm.pkg - The package directory name.
+     * @param {string} vm.pkg - The registry key, which is the package directory name.
      * @returns {object} The icon component.
      */
     icon: ({ pkg }) => moduleIcon(pkg),

@@ -1,21 +1,35 @@
+import { createRegistryReader, groupModules } from '~/utils/module-registry'
+
+// One reader per server process, so its cache outlives a request. The
+// registry is read here, on the server, and nowhere else: the browser gets
+// the result in the store and never asks the CDN itself.
+const readRegistry = createRegistryReader({
+  fetch: (...args) => globalThis.fetch(...args),
+  log: (message) => console.warn(message),
+})
+
 export const actions = {
   async nuxtServerInit({ commit }, { $content }) {
     try {
-      // Add Druxt modules to Vuex store.
-      const modulesIndex = await $content("api/README").only("toc").fetch()
-      const modules = await Promise.all(modulesIndex.toc
-        .map((o) => o.id.split("-").slice(1).join("-") || o.id)
-        .filter((id) => id !== "docgen" && id !== "test-utils")
-        .map((id) =>
-          $content(`modules/${id}/README`)
-            .only(["description", "dir", "title"])
-            .fetch()
-            .catch(() => null)
-        )
-      )
-      // The README documents come from build:docs, so a checkout that has not
-      // run it fetches null for every one.
-      const available = modules.filter(Boolean);
+      // The modules come from the registry. The site's own documentation
+      // decides which of them link to a module page, an API index and a
+      // changelog, so no card links to a page that does not exist.
+      const [entries, moduleDocs, packageDocs] = await Promise.all([
+        readRegistry(),
+        $content('modules', { deep: true }).only(['path', 'title']).fetch().catch(() => []),
+        $content('api/packages', { deep: true }).only(['path']).fetch().catch(() => []),
+      ])
+      const paths = new Set([...moduleDocs, ...packageDocs].map((doc) => doc.path))
+      const titles = {}
+      for (const doc of moduleDocs) {
+        const [, , pkg, file] = doc.path.split('/')
+        if (file === 'README') titles[pkg] = doc.title
+      }
+      const groups = groupModules(entries, { paths, titles })
+      commit('setModuleGroups', groups)
+
+      // The modules with a page on the site, for the menu and the breadcrumb.
+      const available = groups.flatMap((group) => group.modules).filter((card) => card.dir)
       commit("setModules", available);
 
       // Add Modules menu children to the vuex store.

@@ -80,8 +80,13 @@ export default () => ({
     children: [],
   }],
 
-  // Druxt modules, populated by nuxtServerInit.
+  // Druxt modules with a page of their own on the site, populated by
+  // nuxtServerInit from the module registry. The menu and the breadcrumb
+  // read these.
   modules: [],
+
+  // Every listed module, grouped by who maintains it, for the /modules index.
+  moduleGroups: [],
 
   // Recently opened documents.
   recent: [],

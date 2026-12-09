@@ -10,7 +10,7 @@
       </div>
 
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <AppModuleCard v-for="module of modules" :key="module.title" :module="module" />
+        <AppModuleCard v-for="module of modules" :key="module.name" :module="module" />
       </div>
     </div>
   </section>
