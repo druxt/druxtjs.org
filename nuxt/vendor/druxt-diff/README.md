@@ -153,8 +153,13 @@ the rest:
 - provides itself as `druxtDiff` for the `diffable` mixin below.
 
 ```vue
-<DruxtDiffHost :document="diff" :active="comparing" :labels="{ removed: 'Not in this revision' }" />
+<DiffHost :document="diff" :active="comparing" :labels="{ removed: 'Not in this revision' }">
+  <DruxtEntity :type="type" :uuid="uuid" />
+</DiffHost>
 ```
+
+The page goes in the host's default slot. A field wrapper reads `druxtDiff`
+from a host above it, and a page placed beside the host isn't compared.
 
 | Prop        | Default                        | What it is                                                                 |
 | ----------- | ------------------------------ | -------------------------------------------------------------------------- |

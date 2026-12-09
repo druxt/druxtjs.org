@@ -241,6 +241,7 @@ const normaliseDiff = (document) => {
     rebuilt,
     rootFields: changedFields(document.data),
     meta: {
+      staged: Boolean(document.meta && document.meta.staged),
       left: (((document.data.relationships || {}).left || {}).data || {}).meta || {},
       right: (((document.data.relationships || {}).right || {}).data || {}).meta || {}
     }
