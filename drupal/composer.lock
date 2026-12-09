@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "affb7f936b235960d1f824f049171b0d",
+    "content-hash": "7768cb71975cbebeab1ee0b9ae01b1ca",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -4681,17 +4681,17 @@
         },
         {
             "name": "drupal/vale",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/vale.git",
-                "reference": "1.0.0"
+                "reference": "1.1.0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/vale-1.0.0.zip",
-                "reference": "1.0.0",
-                "shasum": "8f3a659023c98f3c8fcb541d47033d859c90e99f"
+                "url": "https://ftp.drupal.org/files/projects/vale-1.1.0.zip",
+                "reference": "1.1.0",
+                "shasum": "0ac36be75339637c2884b6d5e85639a509f3bc86"
             },
             "require": {
                 "drupal/core": "^10.3 || ^11 || ^12",
@@ -4700,14 +4700,17 @@
             "require-dev": {
                 "drupal/paragraphs": "^1.19"
             },
+            "suggest": {
+                "ext-zip": "Needed to check text in the browser, which gets the styles as a zip."
+            },
             "type": "drupal-module",
             "extra": {
                 "drupal": {
-                    "version": "1.0.0",
-                    "datestamp": "1793165846",
+                    "version": "1.1.0",
+                    "datestamp": "1796101758",
                     "security-coverage": {
-                        "status": "not-covered",
-                        "message": "Project has not opted into security advisory coverage!"
+                        "status": "covered",
+                        "message": "Covered by Drupal's security advisory policy"
                     }
                 }
             },
@@ -4724,6 +4727,10 @@
             ],
             "description": "Lints the prose in text fields with the Vale style linter.",
             "homepage": "https://www.drupal.org/project/vale",
+            "keywords": [
+                "Actively maintained",
+                "Content editing experience"
+            ],
             "support": {
                 "source": "https://git.drupalcode.org/project/vale",
                 "issues": "https://www.drupal.org/project/issues/vale"

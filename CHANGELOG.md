@@ -14,6 +14,17 @@ Druxt 1.0.0.
 - The front page's title and description name Drupal and Nuxt, and its share title matches.
 - A module's guide and its API index have titles of their own, such as `Breadcrumb module` and `druxt-breadcrumb API reference`. The API index is titled `API reference` and describes what it lists.
 - A troubleshooting issue's title has no site suffix, which pushed the longer ones past what a search result shows.
+- The prose lint has ten more rules, copied into the site's own style from
+  the Std, write-good and A11y packages for Vale. They flag a Latin
+  abbreviation and a sentence that opens with "There is" or "So". They also
+  check an image's alt text, a link's text and the order of heading levels.
+- The prose lint checks the docs' terms, such as JSON:API, Vue DevTools and
+  wrapper component, against the list in `docs/terminology.md`.
+
+<!-- A released entry keeps the words it was reviewed with, so a newer rule
+in the prose lint does not rewrite the record. Vale reads the Unreleased
+section only. -->
+<!-- vale off -->
 
 ## [0.22.0] - 2026-12-08
 

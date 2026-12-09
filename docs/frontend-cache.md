@@ -8,8 +8,8 @@ per render. Drupal decides how long: the page `max_age` in
 answer, and Druxt keeps each answer for exactly that long. At 0 Drupal says
 `no-cache, private` and nothing is kept.
 
-Purge tells the Nuxt server to empty that cache when something changes here,
-so a publish shows on the next render instead of after the `max_age`.
+Purge tells the Nuxt server to empty that cache when something changes here.
+A publish then shows on the next render instead of after the `max_age`.
 
 ## How it is wired
 
@@ -17,11 +17,11 @@ so a publish shows on the next render instead of after the `max_age`.
 | --------- | ---------------------------------- | ------------------------------------------------------------------------------- |
 | queuer    | `purge_queuer_coretags`            | queues every cache tag Drupal invalidates: a save of one menu link queues seven |
 | purger    | `purge_purger_http`, `httpbundled` | sends one `POST /_druxt/cache/clear` per batch, the secret in `X-Druxt-Secret`  |
-| processor | `purge_processor_lateruntime`      | works the queue after the response, so an editor never waits on it              |
+| processor | `purge_processor_lateruntime`      | works the queue after the response is sent, not while the editor waits          |
 
-The Nuxt server clears its whole cache on that POST and ignores the body, so
-the tags never leave Drupal. Clearing by tag is druxt.js 0.26.0 work; when it
-lands, the same purger gains a body.
+The Nuxt server clears its whole cache on that POST and ignores the body. The
+tags never leave Drupal. Clearing by tag is druxt.js 0.26.0 work, and once it
+is released the same purger sends a body.
 
 ## Configuration
 
@@ -42,8 +42,8 @@ $config[$purger]['headers'][0]['value'] = getenv('DRUXT_CACHE_SECRET');
 
 The Nuxt server reads that secret as `druxt.cache.secret`. On Lagoon
 `DRUXT_CACHE_SECRET` is one project variable, so both services read it. Each
-Nuxt process keeps its own cache; a site with several needs a purger per
-process.
+Nuxt process has a cache of its own, and a site with several needs a purger
+per process.
 
 ## Reading what happened
 
@@ -55,12 +55,12 @@ succeeds sends it too.
 | Nuxt answered | Meaning                                                      |
 | ------------- | ------------------------------------------------------------ |
 | 204           | cleared                                                      |
-| 401           | Drupal's secret is not the one the Nuxt server holds         |
+| 401           | Drupal's secret does not match the Nuxt server's             |
 | 404           | `druxt.cache.secret` is not set in `nuxt.config.js`          |
 | unreachable   | the hostname or port is wrong, or the Nuxt process is not up |
 
 A clear that fails leaves the old content served until the `max_age` runs
-out. Nothing breaks, it is slow to update.
+out. The site still works, it is only slow to update.
 
 ## Displays follow a clear
 
@@ -69,7 +69,7 @@ on a Manage display screen used to wait for a redeploy. With
 `druxt.schema.refresh` on, the Nuxt server regenerates a schema the first
 time a page needs it after a cache clear, and holds it until the next one. The
 Purge batch that clears the content clears the displays with it. The browser
-asks the server for a schema at `/_druxt/schema/<id>`, which the page cache
+requests a schema from the server at `/_druxt/schema/<id>`, which the page cache
 leaves to Nuxt rather than storing as a page. When regeneration fails, the
 schema from the build is used.
 
@@ -78,7 +78,7 @@ schema from the build is used.
 JSON:API keeps each resource object's normalization in the
 `jsonapi_normalizations` cache and, in Drupal 11.4, reads them back one query
 per object. A documentation page with its paragraphs, media and files
-included is 18 to 46 objects; the collection behind `sitemap.xml` and
+included is 18 to 46 objects. The collection behind `sitemap.xml` and
 `llms.txt` is nearly 800. Drupal core issue
 [3626255](https://www.drupal.org/project/drupal/issues/3626255) reads them
 in one query per response level instead. Measured on this site with page
@@ -93,8 +93,8 @@ The site applies it as two patches in `drupal/patches/`:
 | `drupal-core-3626255-prefetch-normalizations-mr17265-a9227f7b.patch` | The merge request's diff, verbatim, at the commit in the name. Vendored rather than fetched from the merge request URL because the branch moves and a core change is reviewed here before it changes.                                                                           |
 | `jsonapi-3626255-data-normalizer-argument.patch`                     | One line in `jsonapi.services.yml`. The merge request targets Drupal's `main` branch, where the JSON:API services get their arguments by type. On 11.x they do not, so without this line every JSON:API request fails with a circular service reference. Reported on the issue. |
 
-To take a newer revision of the merge request: download its `.diff`, save it
-under a name with the new commit, point `drupal/composer.json` at it, run
+To take a newer revision of the merge request, download its `.diff` and save
+it under a name with the new commit. Then point `drupal/composer.json` at it, run
 `composer patches-relock` and `composer patches-repatch`, and confirm
 `ResourceObjectNormalizationCacher.php` has `prefetch()` before committing.
 `composer install` alone applies nothing to a package it already has. Drop
@@ -103,9 +103,9 @@ into 11.x, and both when the site's core includes the fix.
 
 ## A cache between Drupal and Nuxt
 
-A CDN or a Varnish between the two keeps its own copy for the same
-`max_age`, and this purger does not reach it. A second purger would. Drupal
-marks authenticated answers `no-cache, private`, so such a cache never holds
-an editor's data, but it will hold the old menu until the lifetime passes.
+A CDN or a Varnish between the two stores a copy of its own for the same
+`max_age`, and this purger does not clear it. A second purger would. Drupal
+marks authenticated answers `no-cache, private`, so such a cache never stores
+an editor's data, but it will serve the old menu until the lifetime passes.
 
 `drush p:queue-browse` is an interactive pager: do not call it from a script.
