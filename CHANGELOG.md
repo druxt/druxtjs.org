@@ -30,6 +30,14 @@ section only. -->
 
 - The sign-in callback page at `/callback` is kept out of search indexes and has a title of its own.
 
+### Fixed
+
+- A troubleshooting issue has a diff in a workspace's review, and on its own
+  page. The page asked Drupal for a documentation page's diff whatever it
+  was showing, which Drupal answered with "not found" for an issue, and the
+  review left the Diff link off an issue's row. The review also lists issues
+  under Troubleshooting, where it had them among the how-to guides.
+
 ## [0.22.0] - 2026-12-08
 
 ### Added

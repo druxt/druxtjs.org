@@ -31,8 +31,22 @@ const STATUSES = { new: 'New', changed: 'Changed' }
 /** A troubleshooting issue's JSON:API type. */
 const ISSUE_TYPE = 'node--docs_issue'
 
+/** The review's own section for troubleshooting issues, whose paths sit under the how-to guides. */
+const ISSUES_SECTION = 'troubleshooting'
+
 /** The sections in reading order, then pages outside them. */
-const SECTION_ORDER = ['tutorials', 'how-to', 'explanation', 'modules', 'api', 'other']
+const SECTION_ORDER = ['tutorials', 'how-to', ISSUES_SECTION, 'explanation', 'modules', 'api', 'other']
+
+/**
+ * What a section is called in the review.
+ *
+ * @param {string} section - One of SECTION_ORDER.
+ * @returns {string} Its label.
+ */
+const sectionLabelOf = (section) => {
+  if (section === 'other') return 'Other'
+  return section === ISSUES_SECTION ? 'Troubleshooting' : SECTIONS[section].label
+}
 
 /** No filter at all, and the default order. */
 const NO_FILTERS = Object.freeze({ text: '', status: '', section: '', author: '', sort: 'newest' })
@@ -89,7 +103,7 @@ const changesFrom = (document, created = []) => {
     const path = (attributes.path || {}).alias || null
     const nid = attributes.drupal_internal__nid
     const author = ((relationships.revision_uid || {}).data || {}).id
-    const found = path && sectionFor(path)
+    const found = type === ISSUE_TYPE ? ISSUES_SECTION : path && sectionFor(path)
     const section = SECTION_ORDER.includes(found) ? found : 'other'
     const name = (author && users.get(author)) || null
     const ai = isAiRevision(attributes.revision_log)
@@ -100,11 +114,8 @@ const changesFrom = (document, created = []) => {
       path,
       // The site routes pages by alias; a page without one has nowhere to open.
       href: path,
-      // The diff drawn on a page compares that page. An issue opens inside
-      // the troubleshooting page, whose diff is not the issue's.
-      canDiff: type !== ISSUE_TYPE,
       section,
-      sectionLabel: section === 'other' ? 'Other' : SECTIONS[section].label,
+      sectionLabel: sectionLabelOf(section),
       status: isNew.has(id) ? 'new' : 'changed',
       changed: attributes.changed,
       author: name,
@@ -154,7 +165,7 @@ const facetsOf = (pages, filters = NO_FILTERS) => {
       { value: '', label: 'All sections', short: 'All', count: count('section', () => true) },
       ...SECTION_ORDER.map((value) => ({
         value,
-        label: value === 'other' ? 'Other' : SECTIONS[value].label,
+        label: sectionLabelOf(value),
         count: count('section', (p) => p.section === value),
       })),
     ],
