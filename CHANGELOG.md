@@ -15,6 +15,10 @@ Druxt 1.0.0.
 - A module's guide and its API index have titles of their own, such as `Breadcrumb module` and `druxt-breadcrumb API reference`. The API index is titled `API reference` and describes what it lists.
 - A troubleshooting issue's title has no site suffix, which pushed the longer ones past what a search result shows.
 
+### Fixed
+
+- The sign-in callback page at `/callback` is kept out of search indexes and has a title of its own.
+
 ## [0.22.0] - 2026-12-08
 
 ### Added
