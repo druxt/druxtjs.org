@@ -1,30 +1,65 @@
 <template>
   <!-- Nothing here points off the site until the demo starts: the poster is
-       the site's own file, and the frame is mounted only once Start is pressed. -->
-  <div class="rounded-box border border-base-300 bg-base-100 text-left overflow-hidden">
-    <div class="flex items-center gap-2 px-4 py-2 border-b border-base-300 text-sm">
-      <span v-if="!linkOnly" aria-hidden="true" class="inline-block w-2 h-2 rounded-full flex-shrink-0" :class="dot" />
-      <span class="min-w-0 truncate">{{ title }}</span>
+       the site's own file, and the frame is mounted only once Start is pressed.
+       Lifted over the page, the same element turns into a dialog, with no
+       element around the frame added or taken away, so the frame never reloads. -->
+  <div
+    class="rounded-box border border-base-300 bg-base-100 text-left overflow-hidden"
+    :class="overlay ? 'fixed z-[75] flex flex-col shadow-2xl' : 'relative'"
+    :style="overlay ? { top: '2vh', left: '2vw', width: '96vw', height: '96vh' } : null"
+    :role="overlay ? 'dialog' : null"
+    :aria-modal="overlay ? 'true' : null"
+    :aria-label="overlay ? title : null"
+    :tabindex="overlay ? '-1' : null"
+    data-try-panel
+  >
+    <!-- A browser window's title bar: its three dots, the demo's name and its
+         state, with the controls that move the demo or end it. -->
+    <div class="flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 border-b border-base-300 bg-base-200 text-sm">
+      <span aria-hidden="true" class="flex flex-shrink-0 gap-1.5">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-base-300" />
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-base-300" />
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-base-300" />
+      </span>
+      <span class="min-w-0 flex-1 truncate">{{ title }}</span>
       <!-- The state's name, announced as it changes. The elapsed time is kept
            out of it, so it is not read out every second. A link alone starts
            nothing in the page, so it has no state to name. -->
-      <span v-if="!linkOnly" role="status" class="ml-auto flex-shrink-0 text-base-content/70" data-try-state>{{ stateName }}</span>
+      <span v-if="!linkOnly" class="flex flex-shrink-0 items-center gap-2 text-base-content/70">
+        <span aria-hidden="true" class="inline-block w-2 h-2 rounded-full" :class="dot" />
+        <span role="status" data-try-state>{{ stateName }}</span>
+      </span>
+      <span v-if="overlay || framed" class="flex flex-shrink-0 flex-wrap items-center gap-x-4 gap-y-1" data-try-toolbar>
+        <template v-if="overlay">
+          <a v-if="framed" :href="openHref" target="_blank" rel="noopener" @click="$emit('open-stackblitz', 'toolbar')">Open in a new tab</a>
+          <button v-if="framed" type="button" class="link link-hover" @click="$emit('stop')">Stop</button>
+          <button ref="close" type="button" class="btn btn-xs" @click="$emit('close')">Close</button>
+        </template>
+        <button v-else ref="expand" type="button" class="btn btn-xs" @click="$emit('expand')">Expand</button>
+      </span>
     </div>
 
     <!-- The page cannot tell when StackBlitz has the site ready, so this
          stays for as long as the frame does. -->
-    <p v-if="status === 'loaded'" class="px-4 py-2 border-b border-base-300 bg-base-200 text-sm text-base-content/80" data-try-note>
+    <p v-if="status === 'loaded'" class="flex-shrink-0 px-4 py-2 border-b border-base-300 bg-base-200 text-sm text-base-content/80" data-try-note>
       The demo runs below in StackBlitz. Its first start takes about two minutes.
     </p>
 
-    <!-- While the demo starts, the frame loads under the poster. -->
-    <div class="relative" :style="linked ? { width: '100%', aspectRatio: '760 / 560', minHeight: '320px' } : { height: '560px' }">
+    <!-- While the demo starts, the frame loads under the poster. In the
+         section the frame has the poster's shape, and over the page it fills
+         the space under the title bar. -->
+    <div
+      class="relative"
+      :class="overlay ? 'flex-1 min-h-0' : null"
+      :style="overlay ? null : { width: '100%', aspectRatio: '760 / 560', minHeight: '320px' }"
+      data-try-frame
+    >
       <iframe
         v-if="framed"
         :src="embedSrc"
         :allow="frameAllow"
         :title="`${title}, on StackBlitz`"
-        class="block w-full h-full border-0"
+        class="absolute inset-0 block w-full h-full border-0"
         @load="$emit('loaded')"
       />
 
@@ -73,7 +108,8 @@
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-4 px-4 py-2 border-t border-base-300 text-sm">
+    <!-- Over the page, the title bar has these links. -->
+    <div v-if="!overlay" class="flex flex-wrap items-center gap-4 px-4 py-2 border-t border-base-300 text-sm">
       <template v-if="status === 'loaded'">
         <a :href="openHref" target="_blank" rel="noopener" @click="$emit('open-stackblitz', 'running')">Open in a tab</a>
         <button type="button" class="link link-hover" @click="$emit('stop')">Stop</button>
@@ -110,16 +146,23 @@ const LINK_NOTES = {
 }
 
 /**
- * The demo panel, drawn for one state: its poster, starting,
- * loaded in a StackBlitz frame, or failed. A phone, and a browser StackBlitz
- * cannot embed the demo in, get a link to StackBlitz in place of Start. It holds no state of its own:
- * lib/try-demo.js moves it from one to the next, and it emits `start`,
- * `stop` and `loaded` for that. It emits `open-stackblitz`, with where the
- * link was, and `source` when a reader follows those links.
+ * The demo panel, drawn for one state: its poster, starting, loaded in a
+ * StackBlitz frame, or failed. A phone, and a browser StackBlitz cannot embed
+ * the demo in, get a link to StackBlitz in place of Start.
+ *
+ * It is drawn in one of two views: in its place in the section, or over the
+ * page as a dialog, with Close. A started demo in the section has Expand.
+ *
+ * It holds no state of its own: lib/try-demo.js moves it from one state to
+ * the next, and it emits `start`, `stop`, `loaded`, `expand` and `close` for
+ * that. It emits `open-stackblitz`, with where the link was, and `source`
+ * when a reader follows those links.
  */
 export default {
   props: {
     status: { type: String, default: 'poster', validator: (value) => value in STATE_NAMES },
+    // Where the panel is: `section`, or `overlay` over the page.
+    view: { type: String, default: 'section', validator: (value) => ['section', 'overlay'].includes(value) },
     // The time since the start, already formatted.
     elapsed: { type: String, default: '0:00' },
     reason: { type: String, default: null },
@@ -146,6 +189,7 @@ export default {
     stateName: ({ status }) => STATE_NAMES[status],
     reasonText: ({ reason }) => REASONS[reason] || REASONS.timeout,
     framed: ({ status }) => status === 'starting' || status === 'loaded',
+    overlay: ({ view }) => view === 'overlay',
     // A link in place of Start, offered only before anything has started.
     linked: ({ status, variant }) => status === 'poster' && variant !== 'embed',
     // The frame is off: the panel only links to the demo on StackBlitz.

@@ -176,13 +176,12 @@ a page that is cross-origin isolated. `credentialless` lets a cross-origin
 image or script with no `Cross-Origin-Resource-Policy` header still load,
 without cookies. `nuxt/server/isolation.js` holds the rule.
 
-The demo is a Canvas input. The quickstart command's `try_demo` input names
-the repository and branch, as `owner/repository | branch`. Left empty, it
-runs the Umami demo, and `off` removes the fold-out. The Browser demo
-component, `try-demo`, places a demo on any Canvas page. Only the front page
-is isolated. On any other page, Start shows the failed state at once, with a
-link that opens the demo on StackBlitz in a new tab. To run a demo in the
-page somewhere else, add its path to `ISOLATED_PATHS`.
+The demo is the Browser demo Canvas component, `try-demo`. Its repository
+and branch are inputs, the Umami demo when left empty. Start lifts the
+running demo over the page. Only the front page is isolated. On any other
+page, Start shows the failed state at once, with a link that opens the demo
+on StackBlitz in a new tab. To run a demo in the page somewhere else, add
+its path to `ISOLATED_PATHS`.
 
 Every environment except production also sends
 `X-Robots-Tag: noindex, nofollow`. The header is also sent on any

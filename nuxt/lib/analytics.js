@@ -290,25 +290,33 @@ export const notFoundEvent = (pagePath, referrer) => ['page_not_found', {
 }]
 
 /*
- * The front page's "Try it in your browser" demo. Each event names the
- * panel's variant (`embed`, `phone` or `tab`, or `link` and `link-phone`
- * while the frame is off) and the demo's repository, and nothing about the
- * reader.
+ * The Browser demo, a StackBlitz frame in a section of a Canvas page. Each
+ * event names the panel's variant (`embed`, `phone` or `tab`, or `link` and
+ * `link-phone` while the frame is off), the demo's repository, and its
+ * `view` when the event happened: `section`, in its place on the page, or
+ * `overlay`, lifted over the page. Nothing about the reader is sent.
  */
 
 /** Where a link to the demo on StackBlitz was, as the `placement` parameter reports it. */
-export const TRY_DEMO_PLACEMENTS = ['poster', 'running', 'failed', 'footer']
+export const TRY_DEMO_PLACEMENTS = ['poster', 'running', 'failed', 'footer', 'toolbar']
 
 /** Why a demo did not start, as the `reason` parameter reports it. */
 export const TRY_DEMO_REASONS = ['timeout', 'isolation']
 
+/** Where the demo was, as the `view` parameter reports it. */
+export const TRY_DEMO_VIEWS = ['section', 'overlay']
+
 /**
  * The parameters every demo event has.
  *
- * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
- * @returns {{ variant: string, demo: string }} The parameters.
+ * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
+ * @returns {{ variant: string, demo: string, view: string }} The parameters.
  */
-const tryDemo = ({ variant, demo }) => ({ variant: String(variant || 'embed'), demo: String(demo || '') })
+const tryDemo = ({ variant, demo, view }) => ({
+  variant: String(variant || 'embed'),
+  demo: String(demo || ''),
+  view: TRY_DEMO_VIEWS.includes(view) ? view : 'section',
+})
 
 /**
  * Whole seconds between two times.
@@ -319,17 +327,27 @@ const tryDemo = ({ variant, demo }) => ({ variant: String(variant || 'embed'), d
 const seconds = (ms) => Math.max(0, Math.round((Number(ms) || 0) / 1000))
 
 /**
- * Build the event for the demo's fold-out opening, once a page view.
+ * Build the event for Expand, which lifts a started demo back over the page.
+ * The lift that Start makes is reported by start_try_demo.
  *
- * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
  * @returns {Array} A two-element `[eventName, params]` pair.
  */
 export const expandTryDemoEvent = (context) => ['expand_try_demo', tryDemo(context)]
 
 /**
+ * Build the event for closing the overlay, by its Close button, Escape or a
+ * click on the dimmed page, which puts the demo back in the section.
+ *
+ * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
+ * @returns {Array} A two-element `[eventName, params]` pair.
+ */
+export const closeTryDemoEvent = (context) => ['close_try_demo', tryDemo(context)]
+
+/**
  * Build the event for Start, sent once a start even when it reloads the page.
  *
- * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
  * @returns {Array} A two-element `[eventName, params]` pair.
  */
 export const startTryDemoEvent = (context) => ['start_try_demo', tryDemo(context)]
@@ -338,7 +356,7 @@ export const startTryDemoEvent = (context) => ['start_try_demo', tryDemo(context
  * Build the event for a start that reloaded the page to isolate it: a reader
  * who reached the front page by client-side navigation.
  *
- * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
  * @returns {Array} A two-element `[eventName, params]` pair.
  */
 export const reloadTryDemoEvent = (context) => ['reload_try_demo', tryDemo(context)]
@@ -346,7 +364,7 @@ export const reloadTryDemoEvent = (context) => ['reload_try_demo', tryDemo(conte
 /**
  * Build the event for the frame loading.
  *
- * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
  * @param {number} ms - Milliseconds from Start to the frame's load.
  * @returns {Array} A two-element `[eventName, params]` pair.
  */
@@ -355,7 +373,7 @@ export const loadTryDemoEvent = (context, ms) => ['load_try_demo', { ...tryDemo(
 /**
  * Build the event for a start that failed.
  *
- * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
  * @param {string} reason - One of TRY_DEMO_REASONS.
  * @returns {Array} A two-element `[eventName, params]` pair.
  */
@@ -367,7 +385,7 @@ export const failTryDemoEvent = (context, reason) => [
 /**
  * Build the event for Stop.
  *
- * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
  * @param {number} ms - Milliseconds the frame had been open.
  * @returns {Array} A two-element `[eventName, params]` pair.
  */
@@ -376,7 +394,7 @@ export const stopTryDemoEvent = (context, ms) => ['stop_try_demo', { ...tryDemo(
 /**
  * Build the event for opening the demo on StackBlitz in a new tab.
  *
- * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
  * @param {string} placement - One of TRY_DEMO_PLACEMENTS.
  * @returns {Array} A two-element `[eventName, params]` pair.
  */
@@ -388,7 +406,7 @@ export const openTryDemoStackblitzEvent = (context, placement) => [
 /**
  * Build the event for following the demo's Source link.
  *
- * @param {{ variant: string, demo: string }} context - The panel's variant and the demo's repository.
+ * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
  * @returns {Array} A two-element `[eventName, params]` pair.
  */
 export const viewTryDemoSourceEvent = (context) => ['view_try_demo_source', tryDemo(context)]

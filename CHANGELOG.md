@@ -12,28 +12,30 @@ Druxt 1.0.0.
 ### Added
 
 - `/sitemap.xml` gives a `<lastmod>` for each page authored in Drupal, from the date Drupal last saved it. The generated reference pages have no date to give and stay without one.
-- The front page's quickstart command has a second fold-out beside
-  Advanced, "Try it in your browser". It runs the themed Umami demo, a Druxt
-  site on a mock Drupal, in a StackBlitz frame once a reader presses Start.
-  Until then the panel shows a poster from the site's own files and requests
-  nothing from StackBlitz. A phone, a browser StackBlitz cannot embed the
-  demo in, and a start that fails get a link that opens it on StackBlitz in
-  a new tab.
-- The demo is a Canvas input. The quickstart command's `try_demo` input
-  names the repository and branch, runs the Umami demo when left empty,
-  and `off` removes the fold-out. A new Canvas component, Browser demo,
-  places a demo on any Canvas page, open on its poster. Only the front page
-  runs it in the page. Elsewhere Start offers it on StackBlitz in a new tab.
+- A Canvas component, Browser demo, runs the themed Umami demo, a Druxt
+  site on a mock Drupal, in a StackBlitz frame in the page. It is laid out
+  as the Showcase section is, with the demo's poster in a browser window
+  beside a heading, text, a detail line and a button to a page of more
+  examples. Start lifts the running demo over the page, at nearly the
+  window's size, as a dialog with the demo's state, a link to it in a new
+  tab, Stop and Close. Close or Escape puts it back in the section, still
+  running, with Expand to lift it again. Until Start is pressed the section
+  shows a poster from the site's own files and requests nothing from
+  StackBlitz. A phone, a browser StackBlitz cannot embed the demo in, and a
+  start that fails get a link that opens it on StackBlitz in a new tab. An
+  editor can name another GitHub repository and branch.
 - The front page is cross-origin isolated, which StackBlitz needs to run
   the demo in a frame. It is sent `Cross-Origin-Opener-Policy: same-origin`
   and `Cross-Origin-Embedder-Policy: credentialless`, and no other page is.
   A reader who reached the front page from another page gets one reload
-  when they press Start, since their page was not sent those headers.
-- GA4 events for the demo, each with the panel's `variant` and the `demo`
-  repository: `expand_try_demo` once a page view, `start_try_demo`,
+  when they press Start, since their page was not sent those headers. On
+  any other page, Start offers the demo on StackBlitz in a new tab.
+- GA4 events for the demo, each with the panel's `variant`, the `demo`
+  repository and its `view`, `section` or `overlay`: `start_try_demo`,
   `reload_try_demo` for a start that reloaded the page, `load_try_demo` and
   `stop_try_demo` with `seconds`, `fail_try_demo` with a `reason`,
-  `open_try_demo_stackblitz` with the link's `placement`, and
+  `expand_try_demo` and `close_try_demo` as the demo moves over the page
+  and back, `open_try_demo_stackblitz` with the link's `placement`, and
   `view_try_demo_source`. They are sent only after a reader allows
   analytics.
 

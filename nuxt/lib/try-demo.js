@@ -3,10 +3,9 @@
  * addresses for it, and the states the panel moves through.
  *
  * Plain JavaScript with no Vue, so the state machine is tested on its own.
- * mixins/try-demo.js drives it for the front page's "Try it in your browser"
- * fold-out, components/app/home/QuickstartCommand.vue, and for the browser
- * demo an editor places on a Canvas page, components/app/TryDemo.vue.
- * components/app/home/TryDemoPanel.vue draws each state.
+ * components/app/home/TryDemo.vue drives it for the Browser demo section an
+ * editor places on a Canvas page, and components/app/home/TryDemoPanel.vue
+ * draws each state.
  *
  * The demo is a plain iframe on StackBlitz's embed address. What the page can
  * observe is the frame's own `load` event: StackBlitz's editor has loaded.
@@ -14,6 +13,10 @@
  * screen, and the page cannot tell them apart, or tell when the site is
  * ready. So it shows one "Starting" state until the frame loads, fails if
  * it never does, and once it has loaded says only that StackBlitz has it.
+ *
+ * Start lifts the panel over the page, nearly the window's size. Close puts
+ * it back in the section, still running, and Expand lifts it again. The
+ * state's `view` is where the panel is: `section` or `overlay`.
  *
  * A phone, and a browser StackBlitz cannot embed the demo in, get a link
  * that opens it on StackBlitz in a tab of its own.
@@ -34,8 +37,8 @@ export const STACKBLITZ = 'https://stackblitz.com'
 
 /**
  * The demo a panel runs when its Canvas inputs name no other: a themed Umami
- * site on a mock Drupal. `description` begins the poster's headline, as in
- * "A whole Druxt site, running in this tab".
+ * site on a mock Drupal. `title` heads the panel, and `description` begins
+ * the poster's headline, as in "A whole Druxt site, running in this tab".
  */
 export const DEMO = {
   repo: 'druxt/druxt-drupal-mock-umami',
@@ -73,34 +76,17 @@ const text = (value) => (typeof value === 'string' && value.trim()) || undefined
  * The demo for the inputs an editor gave. A repository that is missing, or
  * not written as "owner/name", is the Umami demo on its own branch. The
  * Umami repository keeps its poster image and the file it opens on any
- * branch. Another repository has neither, and is named by its repository
- * until given a heading.
+ * branch. Another repository has neither, and its panel is headed by the
+ * repository's name.
  *
- * @param {{ repo?: string, branch?: string, title?: string, description?: string }} [inputs] - The editor's inputs.
+ * @param {{ repo?: string, branch?: string }} [inputs] - The editor's inputs.
  * @returns {object} The demo, shaped as DEMO.
  */
-export const demoFor = ({ repo, branch, title, description } = {}) => {
+export const demoFor = ({ repo, branch } = {}) => {
   const named = REPOSITORY.test(text(repo) || '') ? text(repo) : null
-  let demo = { ...DEMO }
-  if (named === DEMO.repo) demo.branch = text(branch) || DEMO.branch
-  else if (named) demo = { ...DEMO, repo: named, branch: text(branch), file: undefined, poster: '', title: named }
-  return { ...demo, title: text(title) || demo.title, description: text(description) || demo.description }
-}
-
-/** The word that turns the quickstart command's demo off. */
-export const OFF = 'off'
-
-/**
- * The demo the quickstart command's `try_demo` input names, written
- * "owner/repository | branch". No value is the Umami demo, and `off` is none.
- *
- * @param {string} [line] - The input.
- * @returns {object|null} The demo, shaped as DEMO, or null for none.
- */
-export const parseDemo = (line) => {
-  if (text(line)?.toLowerCase() === OFF) return null
-  const [repo, branch] = String(line || '').split('|')
-  return demoFor({ repo, branch })
+  if (named === DEMO.repo) return { ...DEMO, branch: text(branch) || DEMO.branch }
+  if (named) return { ...DEMO, repo: named, branch: text(branch), file: undefined, poster: '', title: named }
+  return { ...DEMO }
 }
 
 /**
@@ -142,6 +128,11 @@ export const NARROW_WIDTH = 640
  * reload meant to isolate it. TryDemoPanel.vue words each.
  */
 export const REASONS = ['timeout', 'isolation']
+
+/**
+ * Where the panel is: in its place in the section, or lifted over the page.
+ */
+export const VIEWS = ['section', 'overlay']
 
 /**
  * How the panel offers the demo. With the frame on, `embed` runs it in a
@@ -239,18 +230,20 @@ export const startAction = ({ isolated, reloaded, isolable = true }) => {
   return reloaded || !isolable ? 'fail' : 'reload'
 }
 
-/** The panel before anything has happened: closed, on its poster. */
-export const initial = () => ({ open: false, status: 'poster', startedAt: null, now: null, reason: null })
+/** The panel before anything has happened: in the section, on its poster. */
+export const initial = () => ({ view: 'section', status: 'poster', startedAt: null, now: null, reason: null })
 
 /**
  * The next state of the panel.
  *
- * Events: `toggle` opens or closes the panel, and closing it leaves a
- * starting or loaded demo as it is. `start` (with `now`) starts the demo,
- * and `fail` (with `reason`) fails it before it starts. `tick` (with `now`) counts the time since the start, and fails a start
- * that has taken longer than START_TIMEOUT. `loaded` marks the frame as
- * loaded, which means StackBlitz has the demo and not that the site is
- * ready. `stop` goes back to the poster.
+ * Events: `start` (with `now`) starts the demo and lifts the panel over the
+ * page, and `fail` (with `reason`) fails it before it starts. `tick` (with
+ * `now`) counts the time since the start, and fails a start that has taken
+ * longer than START_TIMEOUT. `loaded` marks the frame as loaded, which means
+ * StackBlitz has the demo and not that the site is ready. `close` puts the
+ * panel back in the section and leaves the demo as it is. `expand` lifts a
+ * starting or loaded demo again. `stop` goes back to the poster, in the
+ * section.
  *
  * @param {object} state - The current state, from initial() or this function.
  * @param {{ type: string, now?: number, reason?: string }} event - What happened.
@@ -258,11 +251,9 @@ export const initial = () => ({ open: false, status: 'poster', startedAt: null, 
  */
 export const next = (state, event) => {
   switch (event.type) {
-    case 'toggle':
-      return { ...state, open: !state.open }
     case 'start':
       if (state.status === 'starting' || state.status === 'loaded') return state
-      return { ...state, status: 'starting', reason: null, startedAt: event.now, now: event.now }
+      return { ...state, view: 'overlay', status: 'starting', reason: null, startedAt: event.now, now: event.now }
     case 'fail':
       return { ...state, status: 'failed', reason: event.reason, startedAt: null, now: null }
     case 'tick':
@@ -272,8 +263,12 @@ export const next = (state, event) => {
       return { ...state, now: event.now }
     case 'loaded':
       return state.status === 'starting' ? { ...state, status: 'loaded' } : state
+    case 'expand':
+      return framed(state) && state.view !== 'overlay' ? { ...state, view: 'overlay' } : state
+    case 'close':
+      return state.view === 'overlay' ? { ...state, view: 'section' } : state
     case 'stop':
-      return { ...state, status: 'poster', reason: null, startedAt: null, now: null }
+      return { ...state, view: 'section', status: 'poster', reason: null, startedAt: null, now: null }
     default:
       return state
   }
@@ -281,7 +276,8 @@ export const next = (state, event) => {
 
 /**
  * Whether the frame is in the page: while the demo starts or once it has
- * loaded, open or closed, so that reopening the panel does not start it again.
+ * loaded, in the section or over the page, so that moving the panel between
+ * the two does not start it again.
  *
  * @param {{ status: string }} state - The panel's state.
  * @returns {boolean} Whether to mount the frame.

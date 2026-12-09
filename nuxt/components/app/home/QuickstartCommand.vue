@@ -11,34 +11,16 @@
       >{{ copyLabel }}</button>
     </div>
 
-    <div class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
-      <button
-        type="button"
-        class="inline-flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
-        :aria-expanded="advanced ? 'true' : 'false'"
-        :aria-controls="`quickstart-advanced-${_uid}`"
-        @click="advanced = !advanced"
-      >
-        <span aria-hidden="true" class="inline-block w-3 text-center">{{ advanced ? '−' : '+' }}</span>
-        Advanced
-      </button>
-
-      <!-- Its marker shows a demo left open in StackBlitz while the panel is
-           closed. A comment inside the button would break hydration. Left
-           out when the editor turned the demo off. -->
-      <button
-        v-if="demoProject"
-        type="button"
-        class="inline-flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
-        :aria-expanded="demo.open ? 'true' : 'false'"
-        :aria-controls="`quickstart-demo-${_uid}`"
-        @click="toggleDemo"
-      >
-        <span aria-hidden="true" class="inline-block w-3 text-center">{{ demo.open ? '−' : '+' }}</span>
-        Try it in your browser
-        <span v-if="!demo.open && demoFramed" class="badge badge-success badge-sm" data-try-open>open</span>
-      </button>
-    </div>
+    <button
+      type="button"
+      class="mt-2 inline-flex items-center gap-1.5 text-sm text-base-content/70 hover:text-base-content"
+      :aria-expanded="advanced ? 'true' : 'false'"
+      :aria-controls="`quickstart-advanced-${_uid}`"
+      @click="advanced = !advanced"
+    >
+      <span aria-hidden="true" class="inline-block w-3 text-center">{{ advanced ? '−' : '+' }}</span>
+      Advanced
+    </button>
 
     <div
       v-show="advanced"
@@ -91,37 +73,10 @@
         <a :href="'https://github.com/druxt/' + repo" target="_blank" rel="noopener">View {{ repo }} on GitHub</a>.
       </p>
     </div>
-
-    <!-- Mounted the first time it opens, and kept after, so that closing the
-         panel hides an open demo without stopping it. -->
-    <div v-if="demoProject" v-show="demo.open" :id="`quickstart-demo-${_uid}`" ref="demoPanel" class="mt-3">
-      <AppHomeTryDemoPanel
-        v-if="demoOpened"
-        :status="demo.status"
-        :elapsed="demoElapsed"
-        :reason="demo.reason"
-        :variant="demoVariant"
-        :title="demoProject.title"
-        :description="demoProject.description"
-        :poster="demoProject.poster"
-        :embed-src="demoLinks.embed"
-        :frame-allow="frameAllow"
-        :open-href="demoLinks.open"
-        :source-href="demoLinks.source"
-        @start="startDemo()"
-        @stop="stopDemo"
-        @loaded="send({ type: 'loaded' })"
-        @open-stackblitz="trackStackblitz"
-        @source="trackSource"
-      />
-    </div>
   </div>
 </template>
 
 <script>
-import { parseDemo } from '~/lib/try-demo'
-import demoPanel from '~/mixins/try-demo'
-
 /** The parts of a line an editor writes as "one | two | three". */
 const parts = (line) => String(line).split('|').map((part) => part.trim())
 
@@ -138,15 +93,8 @@ const labelled = (line) => {
  * An editor sets both lists, a line each: a command is its label and the
  * command, where `{repo}` stands for the chosen starter kit, and a starter kit
  * is its repository under github.com/druxt, its title and its description.
- *
- * Beside the panel, "Try it in your browser" runs a demo on StackBlitz, by
- * mixins/try-demo.js and TryDemoPanel.vue. The editor names it as
- * "owner/repository | branch", the Umami demo when they name none, or
- * writes `off` to leave the fold-out out.
  */
 export default {
-  mixins: [demoPanel],
-
   props: {
     commands: {
       type: Array,
@@ -159,7 +107,6 @@ export default {
       type: Array,
       default: () => ['quickstart | Druxt Quickstart | Drupal 11, Nuxt 2 and Druxt in one repository.'],
     },
-    tryDemo: { type: String, default: undefined },
   },
 
   data: () => ({
@@ -199,9 +146,6 @@ export default {
       if (copyFailed) return 'Copy failed'
       return copied ? 'Copied' : 'Copy'
     },
-
-    // The demo the fold-out runs, or null when the editor turned it off.
-    demoProject: ({ tryDemo }) => parseDemo(tryDemo),
 
     /** One command block, rewritten by the repo and runner pickers. */
     command: ({ runners, runner, repo }) => ((runners[runner] || runners[0] || {}).command || '').split('{repo}').join(repo),

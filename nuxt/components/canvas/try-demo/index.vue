@@ -1,5 +1,5 @@
 <template>
-  <AppTryDemo v-bind="$props" />
+  <AppHomeTryDemo v-bind="$props" />
 </template>
 
 <script>
@@ -7,10 +7,13 @@
 // out, so the wrapped component's own default applies.
 export default {
   props: {
+    heading: { type: String, default: undefined },
+    text: { type: String, default: undefined },
+    detail: { type: String, default: undefined },
+    linkText: { type: String, default: undefined },
+    linkUrl: { type: String, default: undefined },
     repository: { type: String, default: undefined },
     branch: { type: String, default: undefined },
-    heading: { type: String, default: undefined },
-    description: { type: String, default: undefined },
   },
 }
 </script>

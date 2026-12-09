@@ -1,7 +1,8 @@
-// The StackBlitz demo: the front page's "Try it in your browser" fold-out and
-// the Browser demo Canvas component. The StackBlitz addresses, the state
-// machine, the editor's inputs, and what the panel draws in each state.
-// Nothing points off the site before Start is pressed.
+// The StackBlitz demo: the Browser demo Canvas component, a section with the
+// demo beside a heading and a link, which lifts the demo over the page. The
+// StackBlitz addresses, the state machine, the editor's inputs, and what the
+// panel draws in each state and view. Nothing points off the site before
+// Start is pressed.
 //
 //   node --test "tests/*.test.mjs"
 
@@ -12,7 +13,6 @@ import { existsSync, readFileSync } from 'node:fs'
 
 const m = await import('../nuxt/lib/try-demo.js')
 const analytics = await import('../nuxt/lib/analytics.js')
-const { default: mixin } = await import('../nuxt/mixins/try-demo.js')
 
 const nuxt = createRequire(new URL('../nuxt/package.json', import.meta.url))
 const Vue = nuxt('vue')
@@ -50,8 +50,7 @@ const load = async (path) => {
 }
 
 const Panel = await load('nuxt/components/app/home/TryDemoPanel.vue')
-const Quickstart = await load('nuxt/components/app/home/QuickstartCommand.vue')
-const Placed = await load('nuxt/components/app/TryDemo.vue')
+const Placed = await load('nuxt/components/app/home/TryDemo.vue')
 Vue.component('AppHomeTryDemoPanel', Panel)
 
 const props = {
@@ -127,19 +126,22 @@ describe('the StackBlitz addresses', () => {
 describe('the state machine', () => {
   const start = (state, now = 1000) => m.next(state, { type: 'start', now })
 
-  test('it starts closed, on its poster, with no frame', () => {
+  test('it starts in the section, on its poster, with no frame', () => {
     const state = m.initial()
-    assert.equal(state.open, false)
+    assert.equal(state.view, 'section')
     assert.equal(state.status, 'poster')
     assert.equal(m.framed(state), false)
+    assert.deepEqual(m.VIEWS, ['section', 'overlay'])
   })
 
-  test('start mounts the frame, and the frame loading means StackBlitz has it', () => {
-    const starting = start(m.next(m.initial(), { type: 'toggle' }))
+  test('start mounts the frame over the page, and the frame loading means StackBlitz has it', () => {
+    const starting = start(m.initial())
     assert.equal(starting.status, 'starting')
+    assert.equal(starting.view, 'overlay')
     assert.equal(m.framed(starting), true)
     const loaded = m.next(starting, { type: 'loaded' })
     assert.equal(loaded.status, 'loaded')
+    assert.equal(loaded.view, 'overlay')
     assert.equal(m.framed(loaded), true)
   })
 
@@ -149,13 +151,14 @@ describe('the state machine', () => {
     assert.equal(m.elapsed(m.initial()), '0:00')
   })
 
-  test('a frame that has not loaded by the timeout fails, and the frame goes', () => {
+  test('a frame that has not loaded by the timeout fails where it is, and the frame goes', () => {
     let state = start(m.initial())
     state = m.next(state, { type: 'tick', now: 1000 + m.START_TIMEOUT - 1 })
     assert.equal(state.status, 'starting')
     state = m.next(state, { type: 'tick', now: 1000 + m.START_TIMEOUT })
     assert.equal(state.status, 'failed')
     assert.equal(state.reason, 'timeout')
+    assert.equal(state.view, 'overlay')
     assert.ok(m.REASONS.includes('timeout'))
     assert.equal(m.framed(state), false)
     // A frame that loads after giving up does not bring it back.
@@ -175,26 +178,36 @@ describe('the state machine', () => {
     assert.equal(m.elapsed(again), '0:00')
   })
 
-  test('stop goes back to the poster and removes the frame', () => {
+  test('stop goes back to the poster in the section and removes the frame', () => {
     for (const state of [start(m.initial()), m.next(start(m.initial()), { type: 'loaded' })]) {
       const stopped = m.next(state, { type: 'stop' })
       assert.equal(stopped.status, 'poster')
+      assert.equal(stopped.view, 'section')
       assert.equal(m.framed(stopped), false)
     }
   })
 
-  test('closing and reopening the panel leaves a loaded demo as it is', () => {
-    const open = m.next(m.initial(), { type: 'toggle' })
-    const loaded = m.next(start(open), { type: 'loaded' })
-    const closed = m.next(loaded, { type: 'toggle' })
-    assert.equal(closed.open, false)
+  test('close puts a running demo back in the section, and expand lifts it again', () => {
+    const loaded = m.next(start(m.initial()), { type: 'loaded' })
+    const closed = m.next(loaded, { type: 'close' })
+    assert.equal(closed.view, 'section')
     assert.equal(closed.status, 'loaded')
+    assert.equal(closed.startedAt, loaded.startedAt)
     assert.equal(m.framed(closed), true)
-    const reopened = m.next(closed, { type: 'toggle' })
-    assert.equal(reopened.open, true)
-    assert.equal(reopened.status, 'loaded')
-    // Start again while it is loaded changes nothing.
-    assert.equal(start(reopened, 99999), reopened)
+    const expanded = m.next(closed, { type: 'expand' })
+    assert.equal(expanded.view, 'overlay')
+    assert.equal(expanded.status, 'loaded')
+    // Start again while it is loaded changes nothing, and neither does a
+    // second expand or close.
+    assert.equal(start(expanded, 99999), expanded)
+    assert.equal(m.next(expanded, { type: 'expand' }), expanded)
+    assert.equal(m.next(closed, { type: 'close' }), closed)
+  })
+
+  test('only a started demo can be lifted with expand', () => {
+    assert.equal(m.next(m.initial(), { type: 'expand' }).view, 'section')
+    const failed = m.next(m.initial(), { type: 'fail', reason: 'isolation' })
+    assert.equal(m.next(failed, { type: 'expand' }).view, 'section')
   })
 })
 
@@ -228,7 +241,10 @@ describe('what Start does', () => {
   })
 
   test('the panel keeps the Start across the reload, naming its demo, and takes it back once', () => {
-    const source = readFileSync(new URL('../nuxt/mixins/try-demo.js', import.meta.url), 'utf8')
+    const source = readFileSync(
+      new URL('../nuxt/components/app/home/TryDemo.vue', import.meta.url),
+      'utf8'
+    )
     assert.match(source, /sessionStorage\.setItem\(START_KEY, startValue\(this\.demoProject\)\)/)
     assert.match(source, /window\.location\.assign\(path\)/)
     // The key is removed before the reloaded page decides.
@@ -292,22 +308,15 @@ describe('how the demo is offered', () => {
   })
 
   test('the page renders one variant until mount, so hydration agrees', () => {
-    assert.equal(mixin.data().demoVariant, m.DEMO.embed ? 'embed' : 'link')
-    assert.match(mixin.mounted.toString(), /variant\(capabilities\(window\)\)/)
-    assert.deepEqual(Quickstart.mixins, [mixin])
-    assert.deepEqual(Placed.mixins, [mixin])
+    assert.equal(Placed.data().demoVariant, m.DEMO.embed ? 'embed' : 'link')
+    assert.match(Placed.mounted.toString(), /variant\(capabilities\(window\)\)/)
   })
 })
 
-describe('the front page before Start is pressed', () => {
-  test('closed, the toggle is collapsed and the page requests nothing for the demo', async () => {
-    const html = await createRenderer().renderToString(new Vue({ render: (h) => h(Quickstart) }))
-    const toggle = html.match(/<button[^>]*aria-controls="(quickstart-demo-\d+)"[^>]*>/)
-    assert.ok(toggle, 'the demo toggle names the panel it controls')
-    assert.match(toggle[0], /aria-expanded="false"/)
-    assert.match(html, new RegExp(`id="${toggle[1]}"`))
-    assert.match(html, /Try it in your browser/)
-    assert.doesNotMatch(html, /<iframe|stackblitz|umami-demo-poster|data-try-open/)
+describe('the page before Start is pressed', () => {
+  test('the section requests nothing off the site', async () => {
+    const html = await createRenderer().renderToString(new Vue({ render: (h) => h(Placed) }))
+    assert.doesNotMatch(html, /<iframe/)
     assert.deepEqual(requested(html).filter(offSite), [])
   })
 
@@ -387,7 +396,7 @@ describe("each state's text and links", () => {
     const html = await draw({ status: 'starting', elapsed: '0:12' })
     assert.match(html, /<span role="status"[^>]*>Starting<\/span>/)
     assert.match(html, /Starting the demo <span[^>]*>0:12<\/span>/)
-    assert.deepEqual(buttons(html), ['Stop'])
+    assert.deepEqual(buttons(html), ['Expand', 'Stop'])
     assert.match(
       html,
       /<iframe src="https:\/\/stackblitz\.com\/github\/druxt\/druxt-drupal-mock-umami\/tree\/0\.x\?embed=1[^"]*&amp;corp=1" allow="cross-origin-isolated; clipboard-read; clipboard-write"/
@@ -395,21 +404,20 @@ describe("each state's text and links", () => {
   })
 
   test('loaded, the frame fills the panel and says StackBlitz is starting it, not that it runs', async () => {
-    const html = await draw({ status: 'loaded' })
+    const html = await draw({ status: 'loaded', view: 'overlay' })
     assert.match(html, /<span role="status"[^>]*>Open in StackBlitz<\/span>/)
     assert.match(
       html,
       /The demo runs below in StackBlitz\. Its first start takes about two minutes\./
     )
     assert.doesNotMatch(html, /Running/)
-    assert.match(html, /height:560px/)
     assert.match(
       html,
       /<iframe[^>]* title="Umami demo · a Druxt site on a mock Drupal, on StackBlitz"/
     )
     assert.doesNotMatch(html, /umami-demo-poster/)
-    assert.deepEqual(links(html), [['Open in a tab', m.openUrl(m.DEMO)]])
-    assert.deepEqual(buttons(html), ['Stop'])
+    assert.deepEqual(links(html), [['Open in a new tab', m.openUrl(m.DEMO)]])
+    assert.deepEqual(buttons(html), ['Stop', 'Close'])
   })
 
   for (const [reason, why] of [
@@ -433,11 +441,15 @@ describe("each state's text and links", () => {
 
 describe('the analytics events', () => {
   const a = analytics
-  const context = { variant: 'embed', demo: m.DEMO.repo }
+  const context = { variant: 'embed', demo: m.DEMO.repo, view: 'section' }
 
-  test('each builder names its event and reports the variant and the demo', () => {
-    const base = { variant: 'embed', demo: 'druxt/druxt-drupal-mock-umami' }
+  test('each builder names its event and reports the variant, the demo and the view', () => {
+    const base = { variant: 'embed', demo: 'druxt/druxt-drupal-mock-umami', view: 'section' }
     assert.deepEqual(a.expandTryDemoEvent(context), ['expand_try_demo', base])
+    assert.deepEqual(a.closeTryDemoEvent({ ...context, view: 'overlay' }), [
+      'close_try_demo',
+      { ...base, view: 'overlay' },
+    ])
     assert.deepEqual(a.startTryDemoEvent(context), ['start_try_demo', base])
     assert.deepEqual(a.reloadTryDemoEvent(context), ['reload_try_demo', base])
     assert.deepEqual(a.loadTryDemoEvent(context, 41600), [
@@ -453,7 +465,7 @@ describe('the analytics events', () => {
       'stop_try_demo',
       { ...base, seconds: 125 },
     ])
-    for (const placement of ['poster', 'running', 'failed', 'footer'])
+    for (const placement of ['poster', 'running', 'failed', 'footer', 'toolbar'])
       assert.deepEqual(a.openTryDemoStackblitzEvent(context, placement), [
         'open_try_demo_stackblitz',
         { ...base, placement },
@@ -466,6 +478,7 @@ describe('the analytics events', () => {
     assert.equal(a.openTryDemoStackblitzEvent(context, 'https://x')[1].placement, 'other')
     assert.equal(a.stopTryDemoEvent(context, -5)[1].seconds, 0)
     assert.equal(a.loadTryDemoEvent(context, undefined)[1].seconds, 0)
+    assert.equal(a.startTryDemoEvent({ ...context, view: 'fullscreen' })[1].view, 'section')
   })
 })
 
@@ -486,43 +499,59 @@ describe('the panel sends each interaction through $track', () => {
       },
     }
   }
-  const component = (options = Quickstart, propsData) => {
+  const component = (propsData) => {
     tracked = []
-    const Tracked = Vue.extend(options)
+    const Tracked = Vue.extend(Placed)
     Tracked.prototype.$track = (name, params) => tracked.push([name, params])
     return new Tracked({ propsData })
   }
   const names = () => tracked.map(([name]) => name)
+  const views = () => tracked.map(([, params]) => params.view)
+  const base = { variant: 'embed', demo: m.DEMO.repo }
   afterEach(() => {
     delete globalThis.window
   })
 
-  test('opening the fold-out is sent once a page view, however often it is toggled', () => {
+  test('an isolated page: Start lifts the demo, then the frame loading, Close, Expand and Stop', () => {
     page(true)
     const vm = component()
-    for (let i = 0; i < 5; i++) vm.toggleDemo()
-    assert.deepEqual(tracked, [['expand_try_demo', { variant: 'embed', demo: m.DEMO.repo }]])
-  })
-
-  test('an isolated page: Start, the frame loading and Stop', () => {
-    page(true)
-    const vm = component()
-    vm.toggleDemo()
     vm.startDemo()
     assert.equal(vm.demo.status, 'starting')
+    assert.equal(vm.demo.view, 'overlay')
     vm.demo = { ...vm.demo, startedAt: vm.demo.startedAt - 12000 }
     vm.send({ type: 'loaded' })
+    vm.closeOverlay()
+    assert.equal(vm.demo.view, 'section')
+    assert.equal(vm.demo.status, 'loaded')
+    vm.expandDemo()
+    assert.equal(vm.demo.view, 'overlay')
     vm.demo = { ...vm.demo, startedAt: vm.demo.startedAt - 60000 }
     vm.stopDemo()
+    assert.equal(vm.demo.view, 'section')
     assert.deepEqual(names(), [
-      'expand_try_demo',
       'start_try_demo',
       'load_try_demo',
+      'close_try_demo',
+      'expand_try_demo',
       'stop_try_demo',
     ])
-    assert.equal(tracked[2][1].seconds, 12)
-    assert.equal(tracked[3][1].seconds, 72)
+    assert.deepEqual(views(), ['section', 'overlay', 'overlay', 'section', 'overlay'])
+    assert.equal(tracked[1][1].seconds, 12)
+    assert.equal(tracked[4][1].seconds, 72)
     assert.deepEqual(assigned, [])
+  })
+
+  test('Close and Expand are sent only when they move the demo', () => {
+    page(true)
+    const vm = component()
+    vm.closeOverlay()
+    vm.expandDemo()
+    assert.deepEqual(tracked, [])
+    vm.startDemo()
+    vm.expandDemo()
+    vm.closeOverlay()
+    vm.closeOverlay()
+    assert.deepEqual(names(), ['start_try_demo', 'close_try_demo'])
   })
 
   test('a page that is not isolated reloads and sends nothing yet, so the Start is not counted twice', () => {
@@ -532,16 +561,18 @@ describe('the panel sends each interaction through $track', () => {
     assert.deepEqual(assigned, ['/'])
     assert.equal(stored[m.START_KEY], m.startValue(m.DEMO))
     assert.deepEqual(tracked, [])
+    assert.equal(vm.demo.view, 'section')
   })
 
-  test('on a page the server never isolates, Start fails at once with no reload', () => {
+  test('on a page the server never isolates, Start fails at once in the section, with no reload', () => {
     page(false, '/mcp')
-    const vm = component(Placed)
+    const vm = component()
     vm.startDemo()
     assert.deepEqual(assigned, [])
     assert.deepEqual(stored, {})
     assert.equal(vm.demo.status, 'failed')
     assert.equal(vm.demo.reason, 'isolation')
+    assert.equal(vm.demo.view, 'section')
     assert.deepEqual(names(), ['start_try_demo', 'fail_try_demo'])
     assert.equal(tracked[1][1].reason, 'isolation')
   })
@@ -549,27 +580,30 @@ describe('the panel sends each interaction through $track', () => {
   test("a Start kept for another demo is left for that demo's panel", () => {
     page(true)
     stored[m.START_KEY] = 'druxt/other#main'
-    const vm = component(Placed)
+    const vm = component()
     assert.equal(vm.takeStart(), false)
     assert.equal(stored[m.START_KEY], 'druxt/other#main')
-    const other = component(Placed, { repository: 'druxt/other', branch: 'main' })
+    const other = component({ repository: 'druxt/other', branch: 'main' })
     assert.equal(other.takeStart(), true)
     assert.deepEqual(stored, {})
   })
 
   test("the events name the editor's repository", () => {
     page(true)
-    const vm = component(Quickstart, { tryDemo: 'druxt/other | main' })
+    const vm = component({ repository: 'druxt/other', branch: 'main' })
     vm.startDemo()
-    assert.deepEqual(tracked, [['start_try_demo', { variant: 'embed', demo: 'druxt/other' }]])
+    assert.deepEqual(tracked, [
+      ['start_try_demo', { variant: 'embed', demo: 'druxt/other', view: 'section' }],
+    ])
   })
 
-  test('the reloaded page sends the Start and the reload, once, and fails if still not isolated', () => {
+  test('the reloaded page sends the Start and the reload, once, over the page, and fails if still not isolated', () => {
     page(true)
     let vm = component()
     vm.startDemo(true)
     assert.deepEqual(names(), ['start_try_demo', 'reload_try_demo'])
     assert.equal(vm.demo.status, 'starting')
+    assert.equal(vm.demo.view, 'overlay')
 
     page(false)
     vm = component()
@@ -577,6 +611,14 @@ describe('the panel sends each interaction through $track', () => {
     assert.deepEqual(names(), ['start_try_demo', 'reload_try_demo', 'fail_try_demo'])
     assert.equal(tracked[2][1].reason, 'isolation')
     assert.deepEqual(assigned, [])
+  })
+
+  test('the reloaded page takes the kept Start on mount and carries it on', () => {
+    const source = readFileSync(
+      new URL('../nuxt/components/app/home/TryDemo.vue', import.meta.url),
+      'utf8'
+    )
+    assert.match(source, /if \(this\.takeStart\(\)\) \{[\s\S]*?this\.startDemo\(true\)/)
   })
 
   test('a timeout is sent as a failure, once', () => {
@@ -587,6 +629,7 @@ describe('the panel sends each interaction through $track', () => {
     vm.send({ type: 'tick', now: vm.demo.startedAt + 2 * m.START_TIMEOUT })
     assert.deepEqual(names(), ['start_try_demo', 'fail_try_demo'])
     assert.equal(tracked[1][1].reason, 'timeout')
+    assert.equal(tracked[1][1].view, 'overlay')
   })
 
   test('the links to StackBlitz and to the source', () => {
@@ -595,8 +638,8 @@ describe('the panel sends each interaction through $track', () => {
     vm.trackStackblitz('failed')
     vm.trackSource()
     assert.deepEqual(tracked, [
-      ['open_try_demo_stackblitz', { variant: 'embed', demo: m.DEMO.repo, placement: 'failed' }],
-      ['view_try_demo_source', { variant: 'embed', demo: m.DEMO.repo }],
+      ['open_try_demo_stackblitz', { ...base, view: 'section', placement: 'failed' }],
+      ['view_try_demo_source', { ...base, view: 'section' }],
     ])
   })
 
@@ -609,13 +652,121 @@ describe('the panel sends each interaction through $track', () => {
     for (const anchor of anchors)
       assert.match(
         anchor,
-        /@click="\$emit\('(open-stackblitz', '(poster|running|failed|footer)'|source)'?\)"/,
+        /@click="\$emit\('(open-stackblitz', '(poster|running|failed|footer|toolbar)'|source)'?\)"/,
         anchor
       )
     const placements = anchors
       .map((x) => (x.match(/'open-stackblitz', '(\w+)'/) || [])[1])
       .filter(Boolean)
-    assert.deepEqual([...new Set(placements)].sort(), ['failed', 'footer', 'poster', 'running'])
+    assert.deepEqual([...new Set(placements)].sort(), [
+      'failed',
+      'footer',
+      'poster',
+      'running',
+      'toolbar',
+    ])
+  })
+})
+
+describe('the two views', () => {
+  /** The panel's virtual tree in a state, as Vue patches it. */
+  const tree = (state) => new (Vue.extend(Panel))({ propsData: { ...props, ...state } })._render()
+
+  /** The positions, from the panel's root, of the first element with a tag. */
+  const pathTo = (node, tag, path = []) => {
+    if (node.tag === tag) return path
+    for (const [index, child] of (node.children || []).entries()) {
+      const found = pathTo(child, tag, [...path, index])
+      if (found) return found
+    }
+    return null
+  }
+
+  for (const status of ['starting', 'loaded']) {
+    test(`${status}: the frame keeps its place in the tree, so moving the panel does not reload it`, () => {
+      const section = tree({ status, view: 'section' })
+      const overlay = tree({ status, view: 'overlay' })
+      const path = pathTo(section, 'iframe')
+      assert.ok(path, 'the frame is drawn')
+      assert.deepEqual(pathTo(overlay, 'iframe'), path)
+      // Vue keeps an element when the old node and the new one at the same
+      // place have the same tag, key and kind, which each of the frame's
+      // ancestors has to keep.
+      let a = section
+      let b = overlay
+      for (const index of [null, ...path]) {
+        if (index !== null) {
+          a = a.children[index]
+          b = b.children[index]
+        }
+        assert.equal(a.tag, b.tag)
+        assert.equal(a.key, b.key)
+        assert.equal(Boolean(a.isComment), Boolean(b.isComment))
+        assert.equal(a.data === undefined, b.data === undefined)
+        assert.equal((a.children || []).length, (b.children || []).length)
+      }
+    })
+  }
+
+  test('the panel has a single frame', () => {
+    const source = readFileSync(
+      new URL('../nuxt/components/app/home/TryDemoPanel.vue', import.meta.url),
+      'utf8'
+    )
+    assert.equal(source.match(/<iframe\b/g).length, 1)
+  })
+
+  test('over the page, the panel is a modal dialog named for the demo, with a toolbar', async () => {
+    const html = await draw({ status: 'loaded', view: 'overlay' })
+    const root = html.match(/<div [^>]*data-try-panel[^>]*>/)[0]
+    assert.match(root, /role="dialog"/)
+    assert.match(root, /aria-modal="true"/)
+    assert.match(root, /aria-label="Umami demo · a Druxt site on a mock Drupal"/)
+    assert.match(root, /class="[^"]*\bfixed\b/)
+    assert.match(root, /width:96vw;height:96vh/)
+    assert.match(html, /<span role="status"[^>]*>Open in StackBlitz<\/span>/)
+    assert.doesNotMatch(html, />Expand</)
+    // The footer's links are in the toolbar.
+    assert.doesNotMatch(html, /Open in a tab<|>Source</)
+  })
+
+  test('in the section, the panel is no dialog, and a started demo has Expand', async () => {
+    const html = await draw({ status: 'loaded', view: 'section' })
+    const root = html.match(/<div [^>]*data-try-panel[^>]*>/)[0]
+    assert.doesNotMatch(root, /role=|aria-modal|\bfixed\b/)
+    assert.deepEqual(buttons(html), ['Expand', 'Stop'])
+    assert.deepEqual(links(html), [['Open in a tab', m.openUrl(m.DEMO)]])
+    const poster = await draw({ status: 'poster', view: 'section' })
+    assert.doesNotMatch(poster, />Expand<|>Close</)
+  })
+
+  test('a failed start over the page keeps its own links and has Close', async () => {
+    const html = await draw({ status: 'failed', reason: 'timeout', view: 'overlay' })
+    assert.deepEqual(buttons(html), ['Close', 'Try again'])
+    assert.deepEqual(links(html).slice(0, 2), [
+      ['Open in a new tab', m.openUrl(m.DEMO)],
+      ['Run it locally', '/tutorials/getting-started'],
+    ])
+  })
+
+  test('the section holds the dialog to its rules while it is over the page', () => {
+    const source = readFileSync(
+      new URL('../nuxt/components/app/home/TryDemo.vue', import.meta.url),
+      'utf8'
+    )
+    // Focus moves in, and back to the control that lifted it.
+    assert.match(source, /this\.opener = document\.activeElement/)
+    assert.match(source, /\$refs\.close/)
+    assert.match(source, /\$refs\.expand/)
+    // The page behind does not scroll.
+    assert.match(source, /document\.documentElement\.style\.overflow = 'hidden'/)
+    // Escape closes it, and Tab goes round inside it.
+    assert.match(source, /event\.key === 'Escape'[\s\S]*?this\.closeOverlay\(\)/)
+    assert.match(source, /event\.key !== 'Tab'/)
+    assert.match(source, /addEventListener\('focusin', this\.onFocusin\)/)
+    assert.match(source, /removeEventListener\('keydown', this\.onKeydown\)/)
+    // The dimmed page closes it.
+    assert.match(source, /v-show="overlay"[^>]*@click="closeOverlay"/)
   })
 })
 
@@ -623,25 +774,14 @@ describe("the editor's inputs", () => {
   test('no inputs is the Umami demo', () => {
     assert.deepEqual(m.demoFor(), m.DEMO)
     assert.deepEqual(m.demoFor({}), m.DEMO)
-    assert.deepEqual(m.parseDemo(undefined), m.DEMO)
-    assert.deepEqual(m.parseDemo(''), m.DEMO)
   })
 
   test("the inputs' examples are the Umami demo", () => {
-    assert.deepEqual(
-      m.demoFor({
-        repo: 'druxt/druxt-drupal-mock-umami',
-        branch: '0.x',
-        title: 'Umami demo · a Druxt site on a mock Drupal',
-        description: 'A whole Druxt site',
-      }),
-      m.DEMO
-    )
-    assert.deepEqual(m.parseDemo('druxt/druxt-drupal-mock-umami | 0.x'), m.DEMO)
+    assert.deepEqual(m.demoFor({ repo: 'druxt/druxt-drupal-mock-umami', branch: '0.x' }), m.DEMO)
   })
 
   test('the Umami repository on another branch keeps its poster and file', () => {
-    const demo = m.parseDemo(' druxt/druxt-drupal-mock-umami | develop ')
+    const demo = m.demoFor({ repo: ' druxt/druxt-drupal-mock-umami ', branch: ' develop ' })
     assert.equal(demo.branch, 'develop')
     assert.equal(demo.poster, m.DEMO.poster)
     assert.equal(
@@ -651,7 +791,7 @@ describe("the editor's inputs", () => {
   })
 
   test('another repository has no poster image or file, and is named by its repository', () => {
-    const demo = m.parseDemo('druxt/quickstart')
+    const demo = m.demoFor({ repo: 'druxt/quickstart' })
     assert.equal(demo.title, 'druxt/quickstart')
     assert.equal(demo.poster, '')
     assert.equal(demo.branch, undefined)
@@ -660,37 +800,32 @@ describe("the editor's inputs", () => {
       'https://stackblitz.com/github/druxt/quickstart?embed=1&view=preview&hideNavigation=1&corp=1'
     )
     assert.equal(m.sourceUrl(demo), 'https://github.com/druxt/quickstart')
-    assert.equal(m.demoFor({ repo: 'druxt/quickstart', title: ' Quickstart ' }).title, 'Quickstart')
   })
 
   test('a repository not written as owner/name is the Umami demo on its own branch', () => {
     for (const repo of ['umami', 'https://github.com/druxt/x', 'a/b/c', 'a b/c'])
       assert.deepEqual(m.demoFor({ repo, branch: 'main' }), m.DEMO, repo)
   })
-
-  test('off turns the fold-out off, written in any case', () => {
-    assert.equal(m.parseDemo('off'), null)
-    assert.equal(m.parseDemo(' OFF '), null)
-  })
 })
 
-describe("the quickstart command's demo input", () => {
-  // With each instance's own number taken out of its ids.
-  const render = async (propsData) =>
-    (
-      await createRenderer().renderToString(
-        new Vue({ render: (h) => h(Quickstart, { props: propsData }) })
+describe('the quickstart command', () => {
+  test('has no demo of its own', () => {
+    const vue = readFileSync(
+      new URL('../nuxt/components/app/home/QuickstartCommand.vue', import.meta.url),
+      'utf8'
+    )
+    assert.doesNotMatch(vue, /try-demo|TryDemo|Try it in your browser/)
+    for (const file of [
+      '../nuxt/components/canvas/quickstart-command/component.yml',
+      '../nuxt/components/canvas/quickstart-command/index.vue',
+      '../drupal/config/sync/canvas.js_component.quickstart-command.yml',
+      '../drupal/config/sync/canvas.component.js.quickstart-command.yml',
+    ])
+      assert.doesNotMatch(
+        readFileSync(new URL(file, import.meta.url), 'utf8'),
+        /try_demo|tryDemo/,
+        file
       )
-    ).replace(/-\d+"/g, '-N"')
-
-  test('an instance with no input renders as one with the Umami demo', async () => {
-    assert.equal(await render({}), await render({ tryDemo: 'druxt/druxt-drupal-mock-umami | 0.x' }))
-  })
-
-  test('off leaves out the fold-out and its panel, and keeps Advanced', async () => {
-    const html = await render({ tryDemo: 'off' })
-    assert.doesNotMatch(html, /Try it in your browser|quickstart-demo-/)
-    assert.match(html, /Advanced/)
   })
 })
 
@@ -698,46 +833,82 @@ describe('the Browser demo component', () => {
   const render = (propsData) =>
     createRenderer().renderToString(new Vue({ render: (h) => h(Placed, { props: propsData }) }))
 
-  test('with no inputs, the Umami demo, open on its poster, with nothing off the site', async () => {
-    const html = await render({})
+  const yml = readFileSync(
+    new URL('../nuxt/components/canvas/try-demo/component.yml', import.meta.url),
+    'utf8'
+  )
+  /** An input's example, as component.yml writes it. */
+  const example = (prop) =>
+    yml
+      .match(new RegExp(`\\n {4}${prop}:\\n[\\s\\S]*?examples:\\n {6}- (.*)`))[1]
+      .replace(/^'|'$/g, '')
+  const examples = () => ({
+    heading: example('heading'),
+    text: example('text'),
+    detail: example('detail'),
+    linkText: example('link_text'),
+    linkUrl: example('link_url'),
+    repository: example('repository'),
+    branch: example('branch'),
+  })
+
+  test("has the Showcase's inputs, then the repository and the branch", () => {
+    const showcase = readFileSync(
+      new URL('../nuxt/components/canvas/showcase/component.yml', import.meta.url),
+      'utf8'
+    )
+    const keys = (source) => [...source.matchAll(/^ {4}([a-z_]+):$/gm)].map(([, key]) => key)
+    const shared = ['heading', 'text', 'detail', 'link_text', 'link_url']
+    assert.deepEqual(keys(yml), [...shared, 'repository', 'branch'])
+    for (const key of shared) {
+      const block = (source) => source.match(new RegExp(`\\n {4}${key}:\\n((?: {6}.*\\n)+)`))[1]
+      // The same type, title and format as Showcase's.
+      const kept = (source) =>
+        block(source)
+          .split('\n')
+          .filter((line) => /^ {6}(type|title|format):/.test(line))
+      assert.deepEqual(kept(yml), kept(showcase), key)
+    }
+  })
+
+  test('its examples are the Umami demo, linked to the example apps', () => {
+    assert.equal(example('heading'), 'Built with Druxt')
+    assert.equal(example('link_url'), '/how-to/example-apps')
+    assert.equal(example('repository'), m.DEMO.repo)
+    assert.equal(example('branch'), m.DEMO.branch)
+    assert.match(yml, /only on the front page/)
+  })
+
+  test('with its examples, the demo on its poster beside the heading, text and button', async () => {
+    const html = await render(examples())
+    assert.match(html, /<section/)
+    assert.match(html, /<h2[^>]*>Built with Druxt<\/h2>/)
+    assert.match(html, new RegExp(examples().text.replace(/\./g, '\\.')))
+    assert.match(html, new RegExp(examples().detail.replace(/\./g, '\\.')))
     assert.match(html, /Umami demo · a Druxt site on a mock Drupal/)
     assert.match(html, /<span role="status"[^>]*>Not started<\/span>/)
     assert.match(html, /A whole Druxt site, running in this tab/)
     assert.deepEqual(buttons(html), ['Start the demo'])
-    assert.doesNotMatch(html, /<iframe/)
+    assert.deepEqual(links(html).at(-1), ['Explore the example apps', '/how-to/example-apps'])
+    assert.doesNotMatch(html, /<iframe|role="dialog"/)
     assert.deepEqual(requested(html), [m.DEMO.poster])
+  })
+
+  test('with no inputs, the Umami demo and no button', async () => {
+    const html = await render({})
+    assert.match(html, /Umami demo · a Druxt site on a mock Drupal/)
+    assert.doesNotMatch(html, /Explore the example apps/)
     assert.equal(html, await render({ repository: m.DEMO.repo, branch: '0.x' }))
   })
 
-  test("another repository, with the editor's heading and poster text", async () => {
-    const html = await render({
-      repository: 'druxt/quickstart',
-      branch: 'develop',
-      heading: 'The quickstart',
-      description: 'Drupal and Nuxt',
-    })
-    assert.match(html, /The quickstart/)
-    assert.match(html, /Drupal and Nuxt, running in this tab/)
+  test('another repository is named by its repository', async () => {
+    const html = await render({ repository: 'druxt/quickstart', branch: 'develop' })
+    assert.match(html, /druxt\/quickstart/)
+    assert.match(html, /A whole Druxt site, running in this tab/)
     assert.deepEqual(requested(html), [])
     assert.deepEqual(links(html), [
       ['Open in StackBlitz', 'https://stackblitz.com/github/druxt/quickstart/tree/develop'],
       ['Source', 'https://github.com/druxt/quickstart/tree/develop'],
     ])
-  })
-
-  test('its Canvas definition offers the Umami demo as every example', () => {
-    const yml = readFileSync(
-      new URL('../nuxt/components/canvas/try-demo/component.yml', import.meta.url),
-      'utf8'
-    )
-    const example = (prop) =>
-      yml
-        .match(new RegExp(`\\n {4}${prop}:\\n[\\s\\S]*?examples:\\n {6}- (.*)`))[1]
-        .replace(/^'|'$/g, '')
-    assert.equal(example('repository'), m.DEMO.repo)
-    assert.equal(example('branch'), m.DEMO.branch)
-    assert.equal(example('heading'), m.DEMO.title)
-    assert.equal(example('description'), m.DEMO.description)
-    assert.match(yml, /only on the front page/)
   })
 })

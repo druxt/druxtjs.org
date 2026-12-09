@@ -4,11 +4,77 @@ status: true
 dependencies:
   config:
     - canvas.js_component.try-demo
-active_version: a5ecbf995cb23b94
+  module:
+    - link
+active_version: 255b001586c34771
 versioned_properties:
   active:
     settings:
       prop_field_definitions:
+        heading:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 'Built with Druxt'
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+        text:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 'The Umami demo is a whole Druxt site on a mock Drupal. Start it and it runs in this tab.'
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+        detail:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 'The example apps page has more reference apps, each on the same Umami demo content.'
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+        link_text:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 'Explore the example apps'
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+        link_url:
+          required: false
+          field_type: link
+          field_storage_settings: {  }
+          field_instance_settings:
+            title: 0
+            link_type: 17
+          field_widget: link_default
+          default_value:
+            -
+              uri: /how-to/example-apps
+              options: {  }
+          expression: ℹ︎link␟url
+          derived_schema_metadata:
+            string_shape:
+              format: uri-reference
         repository:
           required: false
           field_type: string
@@ -30,30 +96,6 @@ versioned_properties:
           default_value:
             -
               value: 0.x
-          expression: ℹ︎string␟value
-          derived_schema_metadata:
-            string_shape: {  }
-        heading:
-          required: false
-          field_type: string
-          field_storage_settings: {  }
-          field_instance_settings: {  }
-          field_widget: string_textfield
-          default_value:
-            -
-              value: 'Umami demo · a Druxt site on a mock Drupal'
-          expression: ℹ︎string␟value
-          derived_schema_metadata:
-            string_shape: {  }
-        description:
-          required: false
-          field_type: string
-          field_storage_settings: {  }
-          field_instance_settings: {  }
-          field_widget: string_textfield
-          default_value:
-            -
-              value: 'A whole Druxt site'
           expression: ℹ︎string␟value
           derived_schema_metadata:
             string_shape: {  }
