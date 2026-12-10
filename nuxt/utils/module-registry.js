@@ -222,7 +222,10 @@ export const isFramework = (entry) => entry.framework === true || entry.category
  */
 export const rangeText = (entry) => {
   if (isFramework(entry)) return 'The Druxt framework itself'
-  const range = ((entry.compatibility || {}).druxt || '').trim()
+  // The registry is written elsewhere, so a range that is not text counts as
+  // not declared.
+  const declared = (entry.compatibility || {}).druxt
+  const range = typeof declared === 'string' ? declared.trim() : ''
   if (!range || range === 'unknown') return 'Supported Druxt versions not declared'
   return `Supports Druxt ${range}`
 }

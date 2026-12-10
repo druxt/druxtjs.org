@@ -44,11 +44,17 @@ export const actions = {
         registry,
         $content("api/packages", { deep: true }).only(["path"]).fetch().catch(() => []),
       ])
-      const { modules: available, groups } = buildModuleState({
-        entries,
-        documented,
-        paths: new Set(packageDocs.map((doc) => doc.path)),
-      })
+      // An entry the cards cannot be built from must not take the menus
+      // below down with it, so the documented modules stand in for it.
+      const paths = new Set(packageDocs.map((doc) => doc.path))
+      let state
+      try {
+        state = buildModuleState({ entries, documented, paths })
+      } catch (error) {
+        console.error(error)
+        state = buildModuleState({ entries: [], documented, paths })
+      }
+      const { modules: available, groups } = state
       commit("setModules", available);
       commit("setModuleGroups", groups);
 

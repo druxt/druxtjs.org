@@ -200,6 +200,12 @@ describe('the range line', () => {
 
   test('an absent range on a module says it is not declared', () => {
     assert.equal(rangeText({ name: 'x' }), 'Supported Druxt versions not declared')
+    for (const druxt of [1, {}, ['^0.25.1'], null]) {
+      assert.equal(
+        rangeText({ name: 'x', compatibility: { druxt } }),
+        'Supported Druxt versions not declared'
+      )
+    }
   })
 
   test('the framework, flagged or in the core category, has no range of its own', () => {
