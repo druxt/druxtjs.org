@@ -63,28 +63,38 @@
         @load="$emit('loaded')"
       />
 
-      <div v-if="status !== 'loaded'" class="absolute inset-0 flex items-center justify-center text-center p-2 sm:p-3">
+      <!-- Before the demo starts, a narrow screen has the card along the
+           foot of the poster under a light veil, so the poster shows what
+           the demo is. A wide one has room for the card in the middle. -->
+      <div
+        v-if="status !== 'loaded'"
+        class="absolute inset-0 flex justify-center text-center p-2 sm:p-3"
+        :class="status === 'poster' ? 'items-end sm:items-center' : 'items-center'"
+      >
         <img v-if="poster" :src="poster" alt="" width="760" height="560" class="absolute inset-0 w-full h-full object-cover object-top">
         <!-- A dark veil, and a darker card behind the text, so the poster's own
              text does not show through it. -->
-        <div class="absolute inset-0 bg-neutral/80" />
+        <div class="absolute inset-0" :class="status === 'poster' ? 'bg-neutral/20 sm:bg-neutral/80' : 'bg-neutral/80'" data-try-veil />
 
-        <div class="relative min-w-0 px-4 sm:px-6 py-4 sm:py-5 max-w-lg rounded-box bg-neutral/95 shadow-lg text-neutral-content flex flex-col items-center gap-3">
+        <div
+          class="relative min-w-0 px-4 sm:px-6 sm:py-5 max-w-lg rounded-box bg-neutral/95 shadow-lg text-neutral-content flex flex-col items-center"
+          :class="status === 'poster' ? 'w-full sm:w-auto py-3 gap-2 sm:gap-3' : 'py-4 gap-3'"
+        >
           <template v-if="linkOnly">
-            <p class="text-lg sm:text-xl font-semibold">{{ description }}, running in your browser</p>
-            <p class="text-sm opacity-90">It opens in StackBlitz in a new tab. The first start takes about two minutes, and nothing is installed on your machine.</p>
+            <p class="text-base sm:text-xl font-semibold">{{ description }}, running in your browser</p>
+            <p class="text-xs sm:text-sm opacity-90">It opens in StackBlitz in a new tab. The first start takes about two minutes, and nothing is installed on your machine.</p>
             <a :href="openHref" target="_blank" rel="noopener" class="btn btn-primary" @click="$emit('open-stackblitz', 'poster')">Open the demo</a>
             <p v-if="variant === 'link-phone'" class="text-sm opacity-90" data-try-link-note>It works best on a computer.</p>
           </template>
 
           <template v-else-if="linked">
-            <p class="text-lg font-semibold">{{ description }}, running in a browser</p>
+            <p class="text-base sm:text-lg font-semibold">{{ description }}, running in a browser</p>
             <a :href="openHref" target="_blank" rel="noopener" class="btn btn-primary btn-sm h-auto py-2 whitespace-normal" @click="$emit('open-stackblitz', 'poster')">Open the demo in StackBlitz</a>
-            <p class="text-sm opacity-90" data-try-link-note>{{ linkNote }}</p>
+            <p class="text-xs sm:text-sm opacity-90" data-try-link-note>{{ linkNote }}</p>
           </template>
 
           <template v-else-if="status === 'poster'">
-            <p class="text-xl font-semibold">{{ description }}, running in this tab</p>
+            <p class="text-base sm:text-xl font-semibold">{{ description }}, running in this tab</p>
             <p class="text-sm opacity-90">The first start takes about two minutes. Nothing is installed on your machine.</p>
             <button type="button" class="btn btn-primary" @click="$emit('start')">Start the demo</button>
           </template>
