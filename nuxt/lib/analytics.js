@@ -304,7 +304,7 @@ export const TRY_DEMO_PLACEMENTS = ['poster', 'running', 'failed', 'footer', 'to
 export const TRY_DEMO_REASONS = ['timeout', 'isolation']
 
 /** Where the demo was, as the `view` parameter reports it. */
-export const TRY_DEMO_VIEWS = ['section', 'overlay']
+export const TRY_DEMO_VIEWS = ['section', 'wide', 'overlay']
 
 /**
  * The parameters every demo event has.
@@ -327,8 +327,8 @@ const tryDemo = ({ variant, demo, view }) => ({
 const seconds = (ms) => Math.max(0, Math.round((Number(ms) || 0) / 1000))
 
 /**
- * Build the event for Expand, which lifts a started demo back over the page.
- * The lift that Start makes is reported by start_try_demo.
+ * Build the event for Expand, which widens a started demo in the page again.
+ * The widening that Start makes is reported by start_try_demo.
  *
  * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
  * @returns {Array} A two-element `[eventName, params]` pair.
@@ -337,12 +337,28 @@ export const expandTryDemoEvent = (context) => ['expand_try_demo', tryDemo(conte
 
 /**
  * Build the event for closing the overlay, by its Close button, Escape or a
- * click on the dimmed page, which puts the demo back in the section.
+ * click on the dimmed page, which puts the demo back in the page, wide.
  *
  * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
  * @returns {Array} A two-element `[eventName, params]` pair.
  */
 export const closeTryDemoEvent = (context) => ['close_try_demo', tryDemo(context)]
+
+/**
+ * Build the event for Shrink, which puts a wide demo back in its column.
+ *
+ * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
+ * @returns {Array} A two-element `[eventName, params]` pair.
+ */
+export const shrinkTryDemoEvent = (context) => ['shrink_try_demo', tryDemo(context)]
+
+/**
+ * Build the event for Full window, which lifts a wide demo over the page.
+ *
+ * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
+ * @returns {Array} A two-element `[eventName, params]` pair.
+ */
+export const liftTryDemoEvent = (context) => ['lift_try_demo', tryDemo(context)]
 
 /**
  * Build the event for Start, sent once a start even when it reloads the page.

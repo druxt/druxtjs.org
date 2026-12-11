@@ -14,9 +14,11 @@
  * ready. So it shows one "Starting" state until the frame loads, fails if
  * it never does, and once it has loaded says only that StackBlitz has it.
  *
- * Start lifts the panel over the page, nearly the window's size. Close puts
- * it back in the section, still running, and Expand lifts it again. The
- * state's `view` is where the panel is: `section` or `overlay`.
+ * Start widens the panel in the page, past the section's column, to nearly
+ * the window's width. Shrink puts it back in its column, still running, and
+ * Expand widens it again. Full window lifts the wide panel over the page as
+ * a dialog, and Close puts it back in the page, wide. The state's `view` is
+ * where the panel is: `section`, `wide` or `overlay`.
  *
  * A phone, and a browser StackBlitz cannot embed the demo in, get a link
  * that opens it on StackBlitz in a tab of its own.
@@ -130,9 +132,10 @@ export const NARROW_WIDTH = 640
 export const REASONS = ['timeout', 'isolation']
 
 /**
- * Where the panel is: in its place in the section, or lifted over the page.
+ * Where the panel is: in its column in the section, wide in the page, or
+ * lifted over the page.
  */
-export const VIEWS = ['section', 'overlay']
+export const VIEWS = ['section', 'wide', 'overlay']
 
 /**
  * How the panel offers the demo. With the frame on, `embed` runs it in a
@@ -245,14 +248,15 @@ export const initial = () => ({ view: 'section', status: 'poster', startedAt: nu
 /**
  * The next state of the panel.
  *
- * Events: `start` (with `now`) starts the demo and lifts the panel over the
+ * Events: `start` (with `now`) starts the demo and widens the panel in the
  * page, and `fail` (with `reason`) fails it before it starts. `tick` (with
  * `now`) counts the time since the start, and fails a start that has taken
  * longer than START_TIMEOUT. `loaded` marks the frame as loaded, which means
- * StackBlitz has the demo and not that the site is ready. `close` puts the
- * panel back in the section and leaves the demo as it is. `expand` lifts a
- * starting or loaded demo again. `stop` goes back to the poster, in the
- * section.
+ * StackBlitz has the demo and not that the site is ready. `shrink` puts a
+ * wide panel back in its column and `expand` widens it again, and neither
+ * touches the demo. `lift` puts a starting or loaded demo over the page,
+ * and `close` puts it back in the page, wide. `stop` goes back to the
+ * poster, in the section.
  *
  * @param {object} state - The current state, from initial() or this function.
  * @param {{ type: string, now?: number, reason?: string }} event - What happened.
@@ -262,7 +266,7 @@ export const next = (state, event) => {
   switch (event.type) {
     case 'start':
       if (state.status === 'starting' || state.status === 'loaded') return state
-      return { ...state, view: 'overlay', status: 'starting', reason: null, startedAt: event.now, now: event.now }
+      return { ...state, view: 'wide', status: 'starting', reason: null, startedAt: event.now, now: event.now }
     case 'fail':
       return { ...state, status: 'failed', reason: event.reason, startedAt: null, now: null }
     case 'tick':
@@ -273,9 +277,13 @@ export const next = (state, event) => {
     case 'loaded':
       return state.status === 'starting' ? { ...state, status: 'loaded' } : state
     case 'expand':
+      return framed(state) && state.view === 'section' ? { ...state, view: 'wide' } : state
+    case 'shrink':
+      return state.view === 'wide' ? { ...state, view: 'section' } : state
+    case 'lift':
       return framed(state) && state.view !== 'overlay' ? { ...state, view: 'overlay' } : state
     case 'close':
-      return state.view === 'overlay' ? { ...state, view: 'section' } : state
+      return state.view === 'overlay' ? { ...state, view: 'wide' } : state
     case 'stop':
       return { ...state, view: 'section', status: 'poster', reason: null, startedAt: null, now: null }
     default:
@@ -285,8 +293,8 @@ export const next = (state, event) => {
 
 /**
  * Whether the frame is in the page: while the demo starts or once it has
- * loaded, in the section or over the page, so that moving the panel between
- * the two does not start it again.
+ * loaded, in any view, so that moving the panel between them does not start
+ * it again.
  *
  * @param {{ status: string }} state - The panel's state.
  * @returns {boolean} Whether to mount the frame.
