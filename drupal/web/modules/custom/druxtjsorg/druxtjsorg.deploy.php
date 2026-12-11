@@ -700,7 +700,8 @@ function druxtjsorg_deploy_home_browser_demo(): string {
   // Stuart's account on this site, and the first account anywhere else.
   $owner = $users->load(2) ?? $users->load(1);
   $result = 'The front page has the browser demo already, or has no showcase to replace.';
-  $place = function ($page) use ($versions, $uuid, $owner, &$result): void {
+  $saved = FALSE;
+  $place = function ($page) use ($versions, $uuid, $owner, &$result, &$saved): void {
     $items = HomeDemo::place($page->get('components')->getValue(), $versions, fn (): string => $uuid->generate());
     if ($items === NULL) {
       return;
@@ -728,19 +729,29 @@ function druxtjsorg_deploy_home_browser_demo(): string {
       $page->setRevisionUserId($owner->id());
     }
     $page->save();
+    $saved = TRUE;
     $result = 'The browser demo replaced the showcase on the front page.';
   };
   $tracker = \Drupal::hasService('workspaces.tracker') ? \Drupal::service('workspaces.tracker')
     : (\Drupal::hasService('workspaces.association') ? \Drupal::service('workspaces.association') : NULL);
   $workspace_manager = \Drupal::hasService('workspaces.manager') ? \Drupal::service('workspaces.manager') : NULL;
-  $tracking = $tracker && $workspace_manager ? $tracker->getEntityTrackingWorkspaceIds($storage->load($id)) : [];
+  // The workspace that has the page's latest revision is the one that can
+  // take another: a parent still on an older revision would refuse it.
+  $tracking = [];
+  if ($tracker && $workspace_manager) {
+    $tracking = $tracker->getEntityTrackingWorkspaceIds($storage->load($id), TRUE)
+      ?: $tracker->getEntityTrackingWorkspaceIds($storage->load($id));
+  }
   if ($tracking) {
     $workspace_id = reset($tracking);
     $workspace_manager->executeInWorkspace($workspace_id, function () use ($storage, $id, $place): void {
       $place($storage->load($id));
     });
     $workspace = $entity_type_manager->getStorage('workspace')->load($workspace_id);
-    return $result . sprintf(' Changed inside the workspace editing the page, where the live page follows its publish: %s.', $workspace ? $workspace->label() : $workspace_id);
+    $label = $workspace ? $workspace->label() : $workspace_id;
+    return $result . ($saved
+      ? sprintf(' Changed inside the workspace editing the page, where the live page follows its publish: %s.', $label)
+      : sprintf(' The page is being edited in a workspace: %s.', $label));
   }
   $place($storage->load($id));
   return $result;

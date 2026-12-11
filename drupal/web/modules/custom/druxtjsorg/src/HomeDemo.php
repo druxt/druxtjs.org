@@ -83,8 +83,13 @@ final class HomeDemo {
       $was = is_string($item['inputs'] ?? NULL) ? json_decode($item['inputs'], TRUE) : ($item['inputs'] ?? []);
       $inputs = self::inputs();
       foreach (self::KEPT as $prop) {
-        if (is_array($was) && is_string($was[$prop] ?? NULL) && $was[$prop] !== '') {
-          $inputs[$prop] = $was[$prop];
+        $value = is_array($was) ? ($was[$prop] ?? NULL) : NULL;
+        // Canvas stores a link as its address or as the link field's own
+        // value, an address under `uri` with its options. Either is kept as
+        // it was stored.
+        $link = $prop === 'link_url' && is_array($value) && is_string($value['uri'] ?? NULL) && $value['uri'] !== '';
+        if ((is_string($value) && $value !== '') || $link) {
+          $inputs[$prop] = $value;
         }
       }
       // The showcase drew no button without a label, so the demo has none

@@ -1,9 +1,9 @@
 <template>
   <section class="border-t border-base-300 bg-base-200">
-    <!-- The demo has the section's whole width, wider than the page's text,
-         under its heading. -->
-    <div class="mx-auto max-w-7xl px-6 py-20 grid gap-8" data-try-layout>
-      <div class="flex flex-wrap items-end justify-between gap-x-12 gap-y-4" data-try-text>
+    <!-- The text keeps the page's column. The demo under it is wider: nine
+         tenths of a window that is wider than the column. -->
+    <div class="px-6 py-20 grid gap-8" data-try-layout>
+      <div class="w-full max-w-5xl mx-auto flex flex-wrap items-end justify-between gap-x-12 gap-y-4" data-try-text>
         <div class="max-w-2xl">
           <h2 class="text-2xl font-semibold" v-text="heading" />
           <p v-if="text" class="mt-4 text-base-content/70" v-text="text" />
@@ -14,7 +14,11 @@
 
       <!-- While the panel is over the page, this keeps its height, so the
            section does not close up under it. -->
-      <div ref="demoPanel" class="min-w-0" :style="{ scrollMarginTop: '5rem', minHeight: held ? `${held}px` : null }">
+      <div
+        ref="demoPanel"
+        class="min-w-0 w-full mx-auto"
+        :style="{ maxWidth: 'max(64rem, 90vw)', scrollMarginTop: '5rem', minHeight: held ? `${held}px` : null }"
+      >
         <!-- The page behind the panel, dimmed. A click on it closes the panel. -->
         <div v-show="overlay" class="fixed inset-0 z-[70] bg-neutral/70" aria-hidden="true" data-try-backdrop @click="closeOverlay" />
         <AppHomeTryDemoPanel
@@ -81,7 +85,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), iframe, [tabindex]:not([tabi
 
 /**
  * The Browser demo: one featured demo under a heading, two paragraphs and a
- * button to a page that lists more, at the section's whole width.
+ * button to a page that lists more. The demo is wider than the text.
  * The demo is a StackBlitz frame of a GitHub repository, the Umami demo when
  * no repository is named. lib/try-demo.js holds its states, and
  * TryDemoPanel.vue draws them.
@@ -137,6 +141,18 @@ export default {
     'demo.status'(status) {
       clearInterval(this.demoTimer)
       if (status === 'starting') this.demoTimer = setInterval(() => this.send({ type: 'tick', now: Date.now() }), 1000)
+      // A control that had focus can go with the state it belonged to, as
+      // the card's Stop does once the frame loads. Read before the panel is
+      // drawn again, and only that focus is moved.
+      if (typeof document !== 'undefined' && this.dialog()?.contains(document.activeElement))
+        this.$nextTick(() => this.refocus())
+    },
+
+    // An editor named another repository or branch: the frame would load it
+    // under the first demo's clock and state, so the panel goes back to its
+    // poster.
+    'demoLinks.embed'() {
+      this.resetDemo()
     },
 
     // Runs before the panel is drawn in its new view, so the section's
@@ -183,12 +199,18 @@ export default {
     send(event) {
       const before = this.demo
       this.demo = next(before, event)
-      // A frame that loaded, and a start that failed, by a timeout or before
-      // it began, are each sent once, as the state changes.
+      // A frame that loaded and a start that timed out are each sent once,
+      // as the state changes. A start refused before it began is sent each
+      // time, since each is a Start a reader pressed.
       if (before.status === 'starting' && this.demo.status === 'loaded')
         this.$track(...loadTryDemoEvent(this.demoContext, Date.now() - before.startedAt))
-      if (before.status !== 'failed' && this.demo.status === 'failed')
+      if (this.demo.status === 'failed' && (event.type === 'fail' || before.status !== 'failed'))
         this.$track(...failTryDemoEvent(this.demoContext, this.demo.reason))
+    },
+
+    /** Puts a started or failed demo back on its poster, when its project changes under it. */
+    resetDemo() {
+      if (this.demo.status !== 'poster') this.send({ type: 'stop' })
     },
 
     /** Lifts a started demo over the page. */
@@ -331,11 +353,19 @@ export default {
         // Running, its top goes under the site's header. On its poster, it
         // is brought to the middle.
         this.$refs.demoPanel?.scrollIntoView?.({ block: this.framed ? 'start' : 'center', behavior: 'smooth' })
-        const active = document.activeElement
-        const lost = !active || active === document.body || !active.isConnected || !active.getClientRects().length
-        const refs = this.$refs.panel?.$refs || {}
-        if (lost) (refs.lift || this.focusables()[0])?.focus({ preventScroll: true })
+        this.refocus()
       })
+    },
+
+    /**
+     * Gives focus to the panel's main control when the control that had it
+     * is gone: Close over the page, Full window in it, or the first there is.
+     */
+    refocus() {
+      const active = document.activeElement
+      const lost = !active || active === document.body || !active.isConnected || !active.getClientRects().length
+      const refs = this.$refs.panel?.$refs || {}
+      if (lost) (refs.close || refs.lift || this.focusables()[0])?.focus({ preventScroll: true })
     },
 
     /**

@@ -69,6 +69,21 @@ final class HomeDemoTest extends UnitTestCase {
   }
 
   /**
+   * A button stored as a link field's value is kept as it was stored.
+   */
+  public function testALinkFieldValueIsKept(): void {
+    $link = ['uri' => 'internal:/examples', 'options' => []];
+    $page = self::page();
+    $page[1]['inputs'] = json_encode(['link_url' => $link] + json_decode($page[1]['inputs'], TRUE));
+    $inputs = json_decode(HomeDemo::place($page, self::VERSIONS, fn (): string => 'new')[1]['inputs'], TRUE);
+    self::assertSame($link, $inputs['link_url']);
+    // A value with no address is no link, and the demo's own is used.
+    $page[1]['inputs'] = json_encode(['link_url' => ['options' => []]] + json_decode($page[1]['inputs'], TRUE));
+    $inputs = json_decode(HomeDemo::place($page, self::VERSIONS, fn (): string => 'new')[1]['inputs'], TRUE);
+    self::assertSame('/how-to/example-apps', $inputs['link_url']);
+  }
+
+  /**
    * A showcase whose button an editor removed gets a demo with no button.
    */
   public function testAnEmptiedButtonStaysEmpty(): void {

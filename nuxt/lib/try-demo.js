@@ -14,7 +14,7 @@
  * ready. So it shows one "Starting" state until the frame loads, fails if
  * it never does, and once it has loaded says only that StackBlitz has it.
  *
- * The panel has the section's whole width, and grows taller once the demo
+ * The panel is wider than the page's text, and grows taller once the demo
  * starts. Full window lifts a started demo over the page as a dialog, and
  * Close puts it back in the section. The state's `view` is where the panel
  * is: `section` or `overlay`.

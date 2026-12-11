@@ -687,6 +687,40 @@ describe('the panel sends each interaction through $track', () => {
     assert.deepEqual(tracked, [])
   })
 
+  test('each Start a page refuses is sent as a failure', () => {
+    page(true, '/mcp')
+    globalThis.window.crossOriginIsolated = false
+    const vm = component()
+    vm.startDemo()
+    vm.startDemo()
+    assert.deepEqual(names(), [
+      'start_try_demo',
+      'fail_try_demo',
+      'start_try_demo',
+      'fail_try_demo',
+    ])
+  })
+
+  test('another repository or branch under a started demo puts it back on its poster', () => {
+    const source = readFileSync(
+      new URL('../nuxt/components/app/home/TryDemo.vue', import.meta.url),
+      'utf8'
+    )
+    assert.match(source, /'demoLinks\.embed'\(\) \{\s*this\.resetDemo\(\)/)
+    page(true)
+    const vm = component()
+    vm.resetDemo()
+    assert.deepEqual(tracked, [])
+    vm.startDemo()
+    vm.send({ type: 'loaded' })
+    vm.resetDemo()
+    assert.equal(vm.demo.status, 'poster')
+    assert.equal(vm.demo.startedAt, null)
+    vm.send({ type: 'fail', reason: 'isolation' })
+    vm.resetDemo()
+    assert.equal(vm.demo.status, 'poster')
+  })
+
   test('a timeout is sent as a failure, once', () => {
     page(true)
     const vm = component()
@@ -816,12 +850,14 @@ describe('the two views', () => {
     }
   })
 
-  test('the section gives the demo its whole width, under the heading and text', async () => {
+  test('the demo is wider than the column of the text, under the heading and text', async () => {
     const source = readFileSync(
       new URL('../nuxt/components/app/home/TryDemo.vue', import.meta.url),
       'utf8'
     )
-    assert.match(source, /class="mx-auto max-w-7xl [^"]*" data-try-layout/)
+    // The text keeps the page's column, and the demo is wider than it.
+    assert.match(source, /class="w-full max-w-5xl mx-auto [^"]*" data-try-text/)
+    assert.match(source, /maxWidth: 'max\(64rem, 90vw\)'/)
     assert.ok(source.indexOf('data-try-text') < source.indexOf('<AppHomeTryDemoPanel'))
   })
 

@@ -15,8 +15,10 @@ Druxt 1.0.0.
 - A Canvas component, Browser demo, runs the themed Umami demo, a Druxt
   site on a mock Drupal, in a StackBlitz frame in the page. It is laid out
   with a heading, text, a detail line and a button to a page of more
-  examples, over the demo's poster in a browser window at the section's
-  whole width. Start runs the demo there, most of the window high. Full
+  examples, in the page's column. Under them the demo's poster is in a
+  browser window wider than that column, nine tenths of a wide window.
+  Start runs the demo there, most of the window high, with StackBlitz's
+  editor beside the running site, open on one of its Druxt components. Full
   window lifts it over the page as a dialog, and Close or Escape puts it
   back in the page, still running. Until Start is pressed the section
   shows a poster from the site's own files and requests nothing from
