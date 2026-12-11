@@ -1,5 +1,5 @@
 {
-    "_hash": "23c811e547199fb5224053da255d4b9eac21781f85fdfff879d779d42b117fa5",
+    "_hash": "ad63d073e50ecf44e50a9c88c2393ffbb3566e4dcf6c3f7d00420e4a901a1fcd",
     "patches": {
         "drupal/core": [
             {
@@ -41,18 +41,6 @@
                 "description": "Expose the theme's regions, and let a consumer select its theme",
                 "url": "https://github.com/Decipher/decoupled_settings/pull/15.diff",
                 "sha256": "9419ccde6f13da3660e0dcc083d45135c37903bae55036d0188b881243305f6a",
-                "depth": 1,
-                "extra": {
-                    "provenance": "root"
-                }
-            }
-        ],
-        "drupal/jsonapi_node_preview": [
-            {
-                "package": "drupal/jsonapi_node_preview",
-                "description": "Issue #3367724: resolve includes from the previewed entity",
-                "url": "https://git.drupalcode.org/project/jsonapi_node_preview/-/merge_requests/4.diff",
-                "sha256": "cb4051a1c809d67a58024e35805b9b5bd7dcc9c8d5e23ec9686f729dbc1fa665",
                 "depth": 1,
                 "extra": {
                     "provenance": "root"
