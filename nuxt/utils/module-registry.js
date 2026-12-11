@@ -262,7 +262,9 @@ export const toCard = (entry, { paths = new Set(), titles = {} } = {}) => {
   return {
     name: entry.name,
     type: entry.type || '3rd-party',
-    title: titles[entry.name] || titleOf(entry.name),
+    // Only a title of its own: a module named `constructor` must not get
+    // the one every object inherits.
+    title: (Object.prototype.hasOwnProperty.call(titles, entry.name) && titles[entry.name]) || titleOf(entry.name),
     description: entry.description || '',
     npm: entry.npm || null,
     website: entry.website || (entry.repo ? `https://github.com/${entry.repo}` : null),
@@ -334,23 +336,40 @@ export const documentedCard = (doc, paths) => {
  * @param {object[]} context.entries - Registry entries, empty when the read failed.
  * @param {object[]} context.documented - Module READMEs: `{ title, description, dir }`, in menu order.
  * @param {Set<string>} [context.paths] - The API reference's content paths.
+ * @param {Function} [context.log] - Told of an error the cards could not be built past.
  * @returns {{ modules: object[], groups: object[] }} The state to commit.
  */
-export const buildModuleState = ({ entries, documented, paths = new Set() }) => {
+export const buildModuleState = ({ entries, documented, paths = new Set(), log = () => {} }) => {
+  // A README with no directory cannot be linked to, so it is no module here.
+  const modules = documented.filter((doc) => doc && typeof doc.dir === 'string' && doc.dir.split('/')[2])
   const all = new Set(paths)
-  const titles = {}
-  for (const doc of documented) {
+  const titles = Object.create(null)
+  for (const doc of modules) {
     all.add(`${doc.dir}/README`)
     titles[doc.dir.split('/')[2]] = doc.title
   }
-  let groups = groupModules(entries, { paths: all, titles })
-  if (!groups.length) {
-    // A module the registry marks archived stays out of the fallback too.
-    const archived = new Set(entries.filter((entry) => entry.archived === true).map((entry) => entry.name))
-    const modules = documented
-      .filter((doc) => !archived.has(doc.dir.split('/')[2]))
-      .map((doc) => documentedCard(doc, all))
-    if (modules.length) groups = [{ ...GROUPS[0], modules }]
+  // The cards never take the navigation with them: an entry they cannot be
+  // built from leaves the documented modules as the cards, and a failure
+  // there leaves no cards.
+  let groups = []
+  try {
+    groups = groupModules(entries, { paths: all, titles })
+  } catch (error) {
+    log(error)
   }
-  return { modules: documented, groups }
+  if (!groups.length) {
+    try {
+      // A module the registry marks archived stays out of the fallback too.
+      const archived = new Set(
+        (Array.isArray(entries) ? entries : []).filter((entry) => entry && entry.archived === true).map((entry) => entry.name)
+      )
+      const cards = modules
+        .filter((doc) => !archived.has(doc.dir.split('/')[2]))
+        .map((doc) => documentedCard(doc, all))
+      if (cards.length) groups = [{ ...GROUPS[0], modules: cards }]
+    } catch (error) {
+      log(error)
+    }
+  }
+  return { modules, groups }
 }

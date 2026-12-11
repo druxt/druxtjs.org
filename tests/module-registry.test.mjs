@@ -370,4 +370,44 @@ describe('the store state', () => {
     const entries = documented.map((doc) => ({ name: doc.dir.split('/')[2], archived: true }))
     assert.deepEqual(buildModuleState({ entries, documented, paths }).groups, [])
   })
+
+  test('a module named after an inherited property gets a title of its own', () => {
+    const { groups } = buildModuleState({
+      entries: [{ name: 'constructor', type: 'official' }],
+      documented,
+      paths,
+    })
+    const card = groups.flatMap((g) => g.modules).find((m) => m.name === 'constructor')
+    assert.equal(typeof card.title, 'string')
+    assert.notEqual(card.title, '')
+  })
+
+  test('an entry no card can be built from leaves the menu and the documented cards', () => {
+    const logged = []
+    const { groups, modules } = buildModuleState({
+      entries: [null, { name: 'entity', type: 'official' }],
+      documented,
+      paths,
+      log: (error) => logged.push(error),
+    })
+    assert.deepEqual(modules, documented)
+    assert.deepEqual(
+      groups.flatMap((g) => g.modules.map((m) => m.name)).sort(),
+      documented.map((doc) => doc.dir.split('/')[2]).sort()
+    )
+    assert.equal(logged.length, 1)
+  })
+
+  test('a README with no directory is left out, and nothing throws', () => {
+    const broken = [
+      ...documented,
+      { title: 'No directory' },
+      null,
+      { title: 'Short', dir: '/modules' },
+    ]
+    for (const entries of [[], fixture.modules, [null]]) {
+      const { modules } = buildModuleState({ entries, documented: broken, paths })
+      assert.deepEqual(modules, documented)
+    }
+  })
 })
