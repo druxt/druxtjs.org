@@ -44,9 +44,10 @@ export const STACKBLITZ = 'https://stackblitz.com'
 export const DEMO = {
   repo: 'druxt/druxt-drupal-mock-umami',
   branch: '0.x',
-  // A Druxt component of the front page: change the card, and the site in
-  // the preview changes.
-  file: 'components/druxt/entity/node/Card.vue',
+  // A Druxt component of the front page: change the teaser, and the recipes
+  // in the preview change as it is saved. A component that others extend,
+  // as the node's card is, does not hot reload in them.
+  file: 'components/druxt/entity/Teaser.vue',
   poster: '/images/umami-demo-poster.webp',
   title: 'Umami demo · a Druxt site on a mock Drupal',
   description: 'A whole Druxt site',

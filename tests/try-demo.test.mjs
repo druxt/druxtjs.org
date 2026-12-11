@@ -94,7 +94,7 @@ describe('the StackBlitz addresses', () => {
   test('the demo embeds its branch, its file, the editor and the preview, isolated, with no address bar', () => {
     assert.equal(
       m.embedUrl(m.DEMO),
-      'https://stackblitz.com/github/druxt/druxt-drupal-mock-umami/tree/0.x?embed=1&file=components%2Fdruxt%2Fentity%2Fnode%2FCard.vue&view=both&hideNavigation=1&corp=1'
+      'https://stackblitz.com/github/druxt/druxt-drupal-mock-umami/tree/0.x?embed=1&file=components%2Fdruxt%2Fentity%2FTeaser.vue&view=both&hideNavigation=1&corp=1'
     )
   })
 
@@ -105,7 +105,7 @@ describe('the StackBlitz addresses', () => {
   test('a tab opens the same project, and the source is its branch on GitHub', () => {
     assert.equal(
       m.openUrl(m.DEMO),
-      'https://stackblitz.com/github/druxt/druxt-drupal-mock-umami/tree/0.x?file=components%2Fdruxt%2Fentity%2Fnode%2FCard.vue'
+      'https://stackblitz.com/github/druxt/druxt-drupal-mock-umami/tree/0.x?file=components%2Fdruxt%2Fentity%2FTeaser.vue'
     )
     assert.equal(m.sourceUrl(m.DEMO), 'https://github.com/druxt/druxt-drupal-mock-umami/tree/0.x')
   })
@@ -909,7 +909,7 @@ describe("the editor's inputs", () => {
     assert.equal(demo.poster, m.DEMO.poster)
     assert.equal(
       m.embedUrl(demo),
-      'https://stackblitz.com/github/druxt/druxt-drupal-mock-umami/tree/develop?embed=1&file=components%2Fdruxt%2Fentity%2Fnode%2FCard.vue&view=both&hideNavigation=1&corp=1'
+      'https://stackblitz.com/github/druxt/druxt-drupal-mock-umami/tree/develop?embed=1&file=components%2Fdruxt%2Fentity%2FTeaser.vue&view=both&hideNavigation=1&corp=1'
     )
   })
 
