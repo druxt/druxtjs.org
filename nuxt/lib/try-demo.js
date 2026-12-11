@@ -44,13 +44,15 @@ export const STACKBLITZ = 'https://stackblitz.com'
 export const DEMO = {
   repo: 'druxt/druxt-drupal-mock-umami',
   branch: '0.x',
-  file: 'nuxt.config.js',
+  // A Druxt component of the front page: change the card, and the site in
+  // the preview changes.
+  file: 'components/druxt/entity/node/Card.vue',
   poster: '/images/umami-demo-poster.webp',
   title: 'Umami demo · a Druxt site on a mock Drupal',
   description: 'A whole Druxt site',
-  // The embed's own options: StackBlitz's preview with no address bar,
-  // served cross-origin isolated.
-  view: 'preview',
+  // The embed's own options: StackBlitz's editor beside its preview, with
+  // no address bar, served cross-origin isolated.
+  view: 'both',
   hideNavigation: true,
   corp: true,
   // Whether the panel may run the demo in a frame. Off, every browser gets a

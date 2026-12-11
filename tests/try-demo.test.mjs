@@ -91,10 +91,10 @@ const buttons = (html) =>
   [...html.matchAll(/<button [^>]*>([^<]*)<\/button>/g)].map(([, text]) => text.trim())
 
 describe('the StackBlitz addresses', () => {
-  test('the demo embeds its branch, its file and the preview, isolated, with no address bar', () => {
+  test('the demo embeds its branch, its file, the editor and the preview, isolated, with no address bar', () => {
     assert.equal(
       m.embedUrl(m.DEMO),
-      'https://stackblitz.com/github/druxt/druxt-drupal-mock-umami/tree/0.x?embed=1&file=nuxt.config.js&view=preview&hideNavigation=1&corp=1'
+      'https://stackblitz.com/github/druxt/druxt-drupal-mock-umami/tree/0.x?embed=1&file=components%2Fdruxt%2Fentity%2Fnode%2FCard.vue&view=both&hideNavigation=1&corp=1'
     )
   })
 
@@ -105,7 +105,7 @@ describe('the StackBlitz addresses', () => {
   test('a tab opens the same project, and the source is its branch on GitHub', () => {
     assert.equal(
       m.openUrl(m.DEMO),
-      'https://stackblitz.com/github/druxt/druxt-drupal-mock-umami/tree/0.x?file=nuxt.config.js'
+      'https://stackblitz.com/github/druxt/druxt-drupal-mock-umami/tree/0.x?file=components%2Fdruxt%2Fentity%2Fnode%2FCard.vue'
     )
     assert.equal(m.sourceUrl(m.DEMO), 'https://github.com/druxt/druxt-drupal-mock-umami/tree/0.x')
   })
@@ -873,7 +873,7 @@ describe("the editor's inputs", () => {
     assert.equal(demo.poster, m.DEMO.poster)
     assert.equal(
       m.embedUrl(demo),
-      'https://stackblitz.com/github/druxt/druxt-drupal-mock-umami/tree/develop?embed=1&file=nuxt.config.js&view=preview&hideNavigation=1&corp=1'
+      'https://stackblitz.com/github/druxt/druxt-drupal-mock-umami/tree/develop?embed=1&file=components%2Fdruxt%2Fentity%2Fnode%2FCard.vue&view=both&hideNavigation=1&corp=1'
     )
   })
 
@@ -884,7 +884,7 @@ describe("the editor's inputs", () => {
     assert.equal(demo.branch, undefined)
     assert.equal(
       m.embedUrl(demo),
-      'https://stackblitz.com/github/druxt/quickstart?embed=1&view=preview&hideNavigation=1&corp=1'
+      'https://stackblitz.com/github/druxt/quickstart?embed=1&view=both&hideNavigation=1&corp=1'
     )
     assert.equal(m.sourceUrl(demo), 'https://github.com/druxt/quickstart')
   })
