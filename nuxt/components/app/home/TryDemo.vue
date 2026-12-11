@@ -223,6 +223,12 @@ export default {
      * @param {boolean} [reloaded] - Whether this page is the reload a Start asked for.
      */
     startDemo(reloaded = false) {
+      // A window that became too narrow for the frame since the first Start,
+      // as before a Try again, goes back to its poster and its link.
+      if (this.demoVariant !== 'embed') {
+        this.send({ type: 'stop' })
+        return
+      }
       const path = window.location.pathname
       const action = startAction({ isolated: window.crossOriginIsolated === true, reloaded, isolable: isolable(path) })
       // The Start is sent from the reloaded page, so it is counted once and
@@ -231,7 +237,8 @@ export default {
       // Start again there.
       if (action === 'reload') {
         this.keepStart()
-        window.location.assign(path)
+        // With its query, so a reader on a live render gets one again.
+        window.location.assign(path + (window.location.search || ''))
         return
       }
       this.$track(...startTryDemoEvent(this.demoContext))

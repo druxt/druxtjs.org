@@ -256,7 +256,8 @@ describe('what Start does', () => {
       'utf8'
     )
     assert.match(source, /sessionStorage\.setItem\(START_KEY, startValue\(this\.demoProject\)\)/)
-    assert.match(source, /window\.location\.assign\(path\)/)
+    // The reload keeps the query, so a live render stays a live render.
+    assert.match(source, /window\.location\.assign\(path \+ \(window\.location\.search \|\| ''\)\)/)
     // The key is removed before the reloaded page decides.
     assert.match(
       source,
@@ -496,12 +497,12 @@ describe('the panel sends each interaction through $track', () => {
   let tracked
   let assigned
   let stored
-  const page = (isolated, path = '/') => {
+  const page = (isolated, path = '/', search = '') => {
     stored = {}
     assigned = []
     globalThis.window = {
       crossOriginIsolated: isolated,
-      location: { pathname: path, assign: (to) => assigned.push(to) },
+      location: { pathname: path, search, assign: (to) => assigned.push(to) },
       sessionStorage: {
         getItem: (key) => (key in stored ? stored[key] : null),
         setItem: (key, value) => (stored[key] = value),
@@ -518,24 +519,29 @@ describe('the panel sends each interaction through $track', () => {
   const names = () => tracked.map(([name]) => name)
   const views = () => tracked.map(([, params]) => params.view)
   const base = { variant: 'embed', demo: m.DEMO.repo }
+  const now = Date.now
   afterEach(() => {
     delete globalThis.window
+    Date.now = now
   })
 
   test('an isolated page: Start lifts the demo, then the frame loading, Close, Expand and Stop', () => {
     page(true)
+    // A clock the test moves, so a slow run measures the same seconds.
+    let clock = 1000000
+    Date.now = () => clock
     const vm = component()
     vm.startDemo()
     assert.equal(vm.demo.status, 'starting')
     assert.equal(vm.demo.view, 'overlay')
-    vm.demo = { ...vm.demo, startedAt: vm.demo.startedAt - 12000 }
+    clock += 12000
     vm.send({ type: 'loaded' })
     vm.closeOverlay()
     assert.equal(vm.demo.view, 'section')
     assert.equal(vm.demo.status, 'loaded')
     vm.expandDemo()
     assert.equal(vm.demo.view, 'overlay')
-    vm.demo = { ...vm.demo, startedAt: vm.demo.startedAt - 60000 }
+    clock += 60000
     vm.stopDemo()
     assert.equal(vm.demo.view, 'section')
     assert.deepEqual(names(), [
@@ -572,6 +578,12 @@ describe('the panel sends each interaction through $track', () => {
     assert.equal(stored[m.START_KEY], m.startValue(m.DEMO))
     assert.deepEqual(tracked, [])
     assert.equal(vm.demo.view, 'section')
+  })
+
+  test('the reload keeps the query of the page Start was pressed on', () => {
+    page(false, '/', '?live=1')
+    component().startDemo()
+    assert.deepEqual(assigned, ['/?live=1'])
   })
 
   test('a browser that keeps no session storage still reloads, for a Start pressed again there', () => {
@@ -659,6 +671,19 @@ describe('the panel sends each interaction through $track', () => {
     assert.equal(vm.resumeStart(), false)
     assert.deepEqual(stored, {})
     assert.equal(vm.demo.status, 'poster')
+    assert.deepEqual(tracked, [])
+  })
+
+  test('Try again in a window that became too narrow goes back to the poster, with no new frame', () => {
+    page(true)
+    const vm = component()
+    vm.startDemo()
+    vm.send({ type: 'fail', reason: 'timeout' })
+    tracked.length = 0
+    vm.demoVariant = 'phone'
+    vm.startDemo()
+    assert.equal(vm.demo.status, 'poster')
+    assert.equal(m.framed(vm.demo), false)
     assert.deepEqual(tracked, [])
   })
 
@@ -881,10 +906,15 @@ describe('the Browser demo component', () => {
     'utf8'
   )
   /** An input's example, as component.yml writes it. */
-  const example = (prop) =>
-    yml
-      .match(new RegExp(`\\n {4}${prop}:\\n[\\s\\S]*?examples:\\n {6}- (.*)`))[1]
-      .replace(/^'|'$/g, '')
+  const example = (prop) => {
+    const [, written] = yml.match(new RegExp(`\\n {4}${prop}:\\n[\\s\\S]*?examples:\\n {6}- (.*)`))
+    // The value, whichever way YAML quotes it.
+    if (/^".*"$/.test(written)) return JSON.parse(written)
+    if (/^'.*'$/.test(written)) return written.slice(1, -1).replace(/''/g, "'")
+    return written
+  }
+  /** A pattern that matches a text as it is written. */
+  const literal = (text) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   const examples = () => ({
     heading: example('heading'),
     text: example('text'),
@@ -926,8 +956,8 @@ describe('the Browser demo component', () => {
     const html = await render(examples())
     assert.match(html, /<section/)
     assert.match(html, /<h2[^>]*>Built with Druxt<\/h2>/)
-    assert.match(html, new RegExp(examples().text.replace(/\./g, '\\.')))
-    assert.match(html, new RegExp(examples().detail.replace(/\./g, '\\.')))
+    assert.match(html, literal(examples().text))
+    assert.match(html, literal(examples().detail))
     assert.match(html, /Umami demo · a Druxt site on a mock Drupal/)
     assert.match(html, /<span role="status"[^>]*>Not started<\/span>/)
     assert.match(html, /A whole Druxt site, running in this tab/)

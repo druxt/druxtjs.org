@@ -26,7 +26,9 @@ Druxt 1.0.0.
   editor can name another GitHub repository and branch.
 - A rollout puts the Browser demo on the front page, in the Showcase
   section's place, with that section's heading and button. It does this
-  once, and only on a front page that still has the Showcase section.
+  once, and only on a front page that still has the Showcase section. A
+  front page with changes in Canvas that are not published is left as it
+  is, for an editor to swap the section.
 - The front page is cross-origin isolated, which StackBlitz needs to run
   the demo in a frame. It is sent `Cross-Origin-Opener-Policy: same-origin`
   and `Cross-Origin-Embedder-Policy: credentialless`, and no other page is.

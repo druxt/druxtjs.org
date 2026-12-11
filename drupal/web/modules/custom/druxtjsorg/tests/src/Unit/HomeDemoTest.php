@@ -69,6 +69,25 @@ final class HomeDemoTest extends UnitTestCase {
   }
 
   /**
+   * A showcase whose button an editor removed gets a demo with no button.
+   */
+  public function testAnEmptiedButtonStaysEmpty(): void {
+    foreach (['', NULL] as $label) {
+      $page = self::page();
+      $inputs = json_decode($page[1]['inputs'], TRUE);
+      if ($label === NULL) {
+        unset($inputs['link_text']);
+      }
+      else {
+        $inputs['link_text'] = $label;
+      }
+      $page[1]['inputs'] = json_encode($inputs);
+      $items = HomeDemo::place($page, self::VERSIONS, fn (): string => 'new');
+      self::assertSame('', json_decode($items[1]['inputs'], TRUE)['link_text']);
+    }
+  }
+
+  /**
    * A page still on this module's components is handled the same way.
    */
   public function testTheModulesOwnShowcaseIsReplacedToo(): void {

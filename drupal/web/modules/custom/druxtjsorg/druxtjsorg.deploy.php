@@ -665,8 +665,10 @@ function _druxtjsorg_canvas_page_menu_links(array $node_ids, int $page_id): int 
  * The front page is a Canvas page, and its sections are content, so a
  * release that adds the demo's component leaves the page as it was. The
  * showcase there gives way to the demo, which keeps its heading and its
- * button. The page gets a new revision as Stuart's, and its unsaved draft
- * is dropped, since that draft still holds the showcase. A page a workspace
+ * button. The page gets a new revision as Stuart's. A page with a draft
+ * in Canvas that is not published is left as it is and logged: the draft
+ * still holds the showcase, and dropping it would lose an editor's other
+ * changes. A page a workspace
  * is editing can only be saved in that workspace, so it is changed there,
  * and the live page follows when the workspace publishes. A page that does
  * not validate is left as it is and logged. Runs again without effect: a
@@ -703,6 +705,15 @@ function druxtjsorg_deploy_home_browser_demo(): string {
     if ($items === NULL) {
       return;
     }
+    // Canvas keeps one draft for the whole page, and it would put the
+    // showcase back on its next publish. Dropping it would lose whatever
+    // else the editor changed, so the page waits for the editor.
+    $drafts = \Drupal::hasService('Drupal\\canvas\\AutoSave\\AutoSaveManager') ? \Drupal::service('Drupal\\canvas\\AutoSave\\AutoSaveManager') : NULL;
+    if ($drafts && !$drafts->getAutoSaveEntity($page)->isEmpty()) {
+      $result = 'The front page has changes in Canvas that are not published, so it was left as it is. Publish or discard them, then swap the Showcase for the Browser demo in Canvas.';
+      \Drupal::logger('druxtjsorg')->warning($result);
+      return;
+    }
     $page->set('components', $items);
     $violations = $page->validate();
     if (count($violations)) {
@@ -717,9 +728,6 @@ function druxtjsorg_deploy_home_browser_demo(): string {
       $page->setRevisionUserId($owner->id());
     }
     $page->save();
-    if (\Drupal::hasService('Drupal\\canvas\\AutoSave\\AutoSaveManager')) {
-      \Drupal::service('Drupal\\canvas\\AutoSave\\AutoSaveManager')->delete($page);
-    }
     $result = 'The browser demo replaced the showcase on the front page.';
   };
   $tracker = \Drupal::hasService('workspaces.tracker') ? \Drupal::service('workspaces.tracker')

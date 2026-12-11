@@ -180,7 +180,9 @@ The demo is the Browser demo Canvas component, `try-demo`. Its repository
 and branch are inputs, the Umami demo when left empty. Start lifts the
 running demo over the page. Only the front page is isolated. On any other
 page, Start shows the failed state at once, with a link that opens the demo
-on StackBlitz in a new tab. To run a demo in the page somewhere else, add
+on StackBlitz in a new tab. A reader who came to that page from the front
+page without a full load is still in an isolated document, and the demo
+starts there. To run a demo in the page somewhere else, add
 its path to `ISOLATED_PATHS`.
 
 Every environment except production also sends

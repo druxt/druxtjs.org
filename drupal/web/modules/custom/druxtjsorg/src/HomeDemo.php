@@ -87,6 +87,11 @@ final class HomeDemo {
           $inputs[$prop] = $was[$prop];
         }
       }
+      // The showcase drew no button without a label, so the demo has none
+      // either.
+      if (is_array($was) && ($was['link_text'] ?? '') === '') {
+        $inputs['link_text'] = '';
+      }
       $items[$delta] = [
         'uuid' => $uuid(),
         'component_id' => self::DEMO,
