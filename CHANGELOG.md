@@ -18,6 +18,10 @@ Druxt 1.0.0.
 - An API page's description is the page's opening paragraphs, led by the package name, where it was one sentence that many pages shared. A deprecated component's description says what the component does before it says the component is deprecated.
 - The title of a class or a typedef in the API reference says which it is, such as `DruxtMenu class (druxt-menu)`. A class and the component named after it had the same title.
 
+### Fixed
+
+- A page's diff against live strikes the words a change removed beside the words that replaced them. A removal that crossed a line break in the source was struck at the end of the block, and a change inside a link, inline code or a possessive left its new words unmarked.
+
 <!-- A released entry keeps the words it was reviewed with, so a newer rule
 in the prose lint does not rewrite the record. Vale reads the Unreleased
 section only. -->

@@ -3556,13 +3556,13 @@ __metadata:
 
 "@druxt-contrib/diff@file:vendor/druxt-diff::locator=druxtjs-org%40workspace%3A.":
   version: 0.0.0
-  resolution: "@druxt-contrib/diff@file:vendor/druxt-diff#vendor/druxt-diff::hash=831661&locator=druxtjs-org%40workspace%3A."
+  resolution: "@druxt-contrib/diff@file:vendor/druxt-diff#vendor/druxt-diff::hash=10461e&locator=druxtjs-org%40workspace%3A."
   peerDependencies:
     vue: ^2.7.0
   peerDependenciesMeta:
     vue:
       optional: true
-  checksum: 9d92451727018bf97ce3e91c0bcb6de91e35b757639750cb7c7571ab887ddc1b759ea4f6297a981667371858883d76ed552a2c86a23bd548ae551abbe7b32000
+  checksum: 46a37cd98169dfcb7b8ca8e760f9c2b7259dc1cb03fb09bbf38dae595f81d4423c5d47e30235c438c59a4d0081c7c64e0317e5c4bcd5ecb1b231b91f9fa518ed
   languageName: node
   linkType: hard
 
