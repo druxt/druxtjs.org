@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "modules": [
+    {
+      "name": "auth",
+      "repo": "druxt/druxt-auth",
+      "category": "authentication",
+      "status": "stable",
+      "icon": "auth.svg",
+      "drupal": [
+        {
+          "name": "simple_oauth",
+          "label": "Simple OAuth"
+        }
+      ],
+      "type": "official",
+      "archived": false,
+      "description": "Authentication module for DruxtJS",
+      "npm": "druxt-auth",
+      "compatibility": {
+        "druxt": "unknown"
+      },
+      "website": "https://github.com/druxt/druxt-auth"
+    },
+    {
+      "name": "ckeditor",
+      "repo": "druxt-contrib/druxt-ckeditor",
+      "category": "authoring-and-preview",
+      "status": "unreleased",
+      "icon": "ckeditor.svg",
+      "drupal": [
+        {
+          "name": "ckeditor5",
+          "label": "CKEditor 5",
+          "core": true
+        }
+      ],
+      "type": "contrib",
+      "archived": false,
+      "description": "Mounts the CKEditor 5 build Drupal ships in a Druxt frontend.",
+      "compatibility": {
+        "druxt": "unknown"
+      },
+      "website": "https://github.com/druxt-contrib/druxt-ckeditor"
+    },
+    {
+      "name": "config-pages",
+      "repo": "druxt-contrib/druxt-config-pages",
+      "category": "content-and-entities",
+      "status": "stable",
+      "icon": "config-pages.svg",
+      "drupal": [
+        {
+          "name": "config_pages",
+          "label": "Config Pages"
+        }
+      ],
+      "type": "contrib",
+      "archived": false,
+      "description": "Config Pages module for Druxt",
+      "npm": "@druxt-contrib/config-pages",
+      "compatibility": {
+        "druxt": ">=0.21.0 <1"
+      },
+      "website": "https://github.com/druxt-contrib/druxt-config-pages"
+    },
+    {
+      "name": "druxt",
+      "repo": "druxt/druxt.js",
+      "path": "packages/druxt",
+      "category": "core",
+      "status": "stable",
+      "icon": "druxt.svg",
+      "drupal": [
+        {
+          "name": "druxt",
+          "label": "Druxt"
+        },
+        {
+          "name": "jsonapi",
+          "label": "JSON:API",
+          "core": true
+        }
+      ],
+      "type": "official",
+      "archived": false,
+      "description": "The Fully Decoupled Drupal Framework for Nuxt.js.",
+      "npm": "druxt",
+      "compatibility": {
+        "druxt": "unknown"
+      },
+      "website": "https://druxtjs.org"
+    },
+    {
+      "name": "entity",
+      "repo": "druxt/druxt.js",
+      "path": "packages/entity",
+      "category": "content-and-entities",
+      "status": "stable",
+      "icon": "entity.svg",
+      "drupal": [
+        {
+          "name": "jsonapi",
+          "label": "JSON:API",
+          "core": true
+        },
+        {
+          "name": "field_ui",
+          "label": "Field UI",
+          "core": true
+        }
+      ],
+      "type": "official",
+      "archived": false,
+      "description": "Drupal Display Mode powered Entity, Form and Field Druxt components.",
+      "npm": "druxt-entity",
+      "compatibility": {
+        "druxt": "^0.25.1"
+      },
+      "website": "https://github.com/druxt/druxt.js"
+    }
+  ]
+}

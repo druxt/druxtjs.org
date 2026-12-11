@@ -2,9 +2,16 @@
   <div>
     <NuxtContent v-if="document.body" class="prose mb-10" :document="document" />
 
-    <div class="grid gap-4 sm:grid-cols-2">
-      <AppModuleCard v-for="module of modules" :key="module.title" :module="module" />
-    </div>
+    <!-- Grouped by who maintains each module, as the registry records it. -->
+    <section v-for="group of groups" :key="group.type" class="mb-10">
+      <h2 :id="'modules-' + group.type" class="text-xl font-semibold" v-text="group.heading" />
+      <p class="mt-1 mb-4 text-sm text-base-content/70" v-text="group.who" />
+      <div class="grid gap-4 sm:grid-cols-2">
+        <AppModuleCard v-for="module of group.modules" :key="module.name" :module="module" />
+      </div>
+    </section>
+
+    <p v-if="!groups.length" class="text-base-content/70">No modules are listed right now.</p>
   </div>
 </template>
 
@@ -37,7 +44,7 @@ export default {
   },
 
   computed: {
-    modules: ({ $store }) => $store.state.modules,
+    groups: ({ $store }) => $store.state.moduleGroups || [],
   },
 }
 </script>

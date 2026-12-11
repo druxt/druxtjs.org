@@ -10,7 +10,7 @@
       </div>
 
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <AppModuleCard v-for="module of modules" :key="module.title" :module="module" />
+        <AppModuleCard v-for="module of modules" :key="module.name" :module="module" />
       </div>
     </div>
   </section>
@@ -27,7 +27,14 @@ export default {
   },
 
   computed: {
-    modules: ({ $store }) => $store.state.modules,
+    /**
+     * The cards of the modules with a page on the site.
+     *
+     * @param {object} vm - The component ViewModel.
+     * @param {object} vm.$store - The Vuex store.
+     * @returns {object[]} Cards from utils/module-registry.
+     */
+    modules: ({ $store }) => ($store.state.moduleGroups || []).flatMap((group) => group.modules).filter((card) => card.dir),
   },
 }
 </script>

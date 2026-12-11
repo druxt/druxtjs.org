@@ -1,8 +1,27 @@
+import { buildModuleState, createRegistryReader } from '~/utils/module-registry'
+
+// One reader per server process, so its cache outlives a request. The
+// registry is read here, on the server, and nowhere else: the browser gets
+// the result in the store and never asks the CDN itself.
+const readRegistry = createRegistryReader({
+  fetch: (...args) => globalThis.fetch(...args),
+  log: (message) => console.warn(message),
+})
+
 export const actions = {
   async nuxtServerInit({ commit }, { $content }) {
     try {
-      // Add Druxt modules to Vuex store.
+      // The registry read starts first and runs beside the docs reads. It
+      // never throws, and it feeds the module cards only.
+      const registry = readRegistry().catch(() => [])
+
+      // Add Druxt modules to Vuex store: the site's own module docs, for the
+      // menu, the breadcrumb and the module switcher. These never depend on
+      // the registry, so an outage cannot take the navigation with it.
+      // A checkout with no generated docs has no index: the cards can still
+      // come from the registry.
       const modulesIndex = await $content("api/README").only("toc").fetch()
+        .catch(() => ({ toc: [] }))
       const modules = await Promise.all(modulesIndex.toc
         .map((o) => o.id.split("-").slice(1).join("-") || o.id)
         .filter((id) => id !== "docgen" && id !== "test-utils")
@@ -15,8 +34,27 @@ export const actions = {
       )
       // The README documents come from build:docs, so a checkout that has not
       // run it fetches null for every one.
-      const available = modules.filter(Boolean);
+      const documented = modules.filter(Boolean);
+
+      // The cards come from the registry. The site's own documentation
+      // decides which of them link to a module page, an API index and a
+      // changelog, so no card links to a page that does not exist. With no
+      // registry entries, the cards fall back to the documented modules.
+      const [entries, packageDocs] = await Promise.all([
+        registry,
+        $content("api/packages", { deep: true }).only(["path"]).fetch().catch(() => []),
+      ])
+      // buildModuleState does not throw: an entry the cards cannot be built
+      // from costs the cards, never the menus below.
+      const paths = new Set(packageDocs.map((doc) => doc.path))
+      const { modules: available, groups } = buildModuleState({
+        entries,
+        documented,
+        paths,
+        log: (error) => console.error(error),
+      })
       commit("setModules", available);
+      commit("setModuleGroups", groups);
 
       // Add Modules menu children to the vuex store.
       const moduleChildren = available

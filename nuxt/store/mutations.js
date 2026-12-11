@@ -6,6 +6,10 @@ export default {
     state.modules = modules
   },
 
+  setModuleGroups(state, groups) {
+    state.moduleGroups = groups
+  },
+
   addMenuChildren(state, { children, parent }) {
     state.menu = state.menu.map((item) => (item.props && item.props.to === parent
       ? { ...item, children }
