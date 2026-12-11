@@ -29,17 +29,13 @@
         <span aria-hidden="true" class="inline-block w-2 h-2 rounded-full" :class="dot" />
         <span role="status" data-try-state>{{ stateName }}</span>
       </span>
-      <span v-if="raised || framed" class="flex flex-shrink-0 flex-wrap items-center gap-x-4 gap-y-1" data-try-toolbar>
-        <template v-if="raised">
+      <span v-if="overlay || framed" class="flex flex-shrink-0 flex-wrap items-center gap-x-4 gap-y-1" data-try-toolbar>
+        <template v-if="overlay">
           <a v-if="framed" :href="openHref" target="_blank" rel="noopener" @click="$emit('open-stackblitz', 'toolbar')">Open in a new tab</a>
           <button v-if="framed" type="button" class="link link-hover" @click="$emit('stop')">Stop</button>
-          <button v-if="overlay" ref="close" type="button" class="btn btn-xs" @click="$emit('close')">Close</button>
-          <template v-else>
-            <button v-if="framed" ref="lift" type="button" class="link link-hover" @click="$emit('lift')">Full window</button>
-            <button ref="shrink" type="button" class="btn btn-xs" @click="$emit('shrink')">Shrink</button>
-          </template>
+          <button ref="close" type="button" class="btn btn-xs" @click="$emit('close')">Close</button>
         </template>
-        <button v-else ref="expand" type="button" class="btn btn-xs" @click="$emit('expand')">Expand</button>
+        <button v-else ref="lift" type="button" class="btn btn-xs" @click="$emit('lift')">Full window</button>
       </span>
     </div>
 
@@ -49,10 +45,10 @@
       The demo runs below in StackBlitz. Its first start takes about two minutes.
     </p>
 
-    <!-- While the demo starts, the frame loads under the poster. In its
-         column the frame has the poster's shape, wide it is most of the
-         window's height, and over the page it fills the space under the
-         title bar. -->
+    <!-- While the demo starts, the frame loads under the poster. Before the
+         start this has the poster's shape, up to a height that leaves the
+         section in view. A started demo has most of the window's height,
+         and over the page it fills the space under the title bar. -->
     <div
       class="relative"
       :class="overlay ? 'flex-1 min-h-0' : null"
@@ -77,54 +73,56 @@
         :class="status === 'poster' ? 'items-end sm:items-center' : 'items-center'"
       >
         <img v-if="poster" :src="poster" alt="" width="760" height="560" class="absolute inset-0 w-full h-full object-cover object-top">
-        <!-- A dark veil, and a darker card behind the text, so the poster's own
+        <!-- Before the start the poster shows nearly clear, as the picture of
+             what will run. Once the frame loads under it, a paler veil sets
+             the picture back. The card is solid enough that the poster's own
              text does not show through it. -->
-        <div class="absolute inset-0" :class="status === 'poster' ? 'bg-neutral/20 sm:bg-neutral/80' : 'bg-neutral/80'" data-try-veil />
+        <div class="absolute inset-0" :class="status === 'poster' ? 'bg-neutral/10' : 'bg-base-100/70'" data-try-veil />
 
         <div
-          class="relative min-w-0 px-4 sm:px-6 sm:py-5 max-w-lg rounded-box bg-neutral/95 shadow-lg text-neutral-content flex flex-col items-center"
+          class="relative min-w-0 px-4 sm:px-6 sm:py-5 max-w-lg rounded-box border border-base-300 bg-base-100/95 shadow-xl text-base-content flex flex-col items-center"
           :class="status === 'poster' ? 'w-full sm:w-auto py-3 gap-2 sm:gap-3' : 'py-4 gap-3'"
         >
           <template v-if="linkOnly">
             <p class="text-base sm:text-xl font-semibold">{{ description }}, running in your browser</p>
-            <p class="text-xs sm:text-sm opacity-90">It opens in StackBlitz in a new tab. The first start takes about two minutes, and nothing is installed on your machine.</p>
+            <p class="text-xs sm:text-sm text-base-content/80">It opens in StackBlitz in a new tab. The first start takes about two minutes, and nothing is installed on your machine.</p>
             <a :href="openHref" target="_blank" rel="noopener" class="btn btn-primary" @click="$emit('open-stackblitz', 'poster')">Open the demo</a>
-            <p v-if="variant === 'link-phone'" class="text-sm opacity-90" data-try-link-note>It works best on a computer.</p>
+            <p v-if="variant === 'link-phone'" class="text-sm text-base-content/80" data-try-link-note>It works best on a computer.</p>
           </template>
 
           <template v-else-if="linked">
             <p class="text-base sm:text-lg font-semibold">{{ description }}, running in a browser</p>
             <a :href="openHref" target="_blank" rel="noopener" class="btn btn-primary btn-sm h-auto py-2 whitespace-normal" @click="$emit('open-stackblitz', 'poster')">Open the demo in StackBlitz</a>
-            <p class="text-xs sm:text-sm opacity-90" data-try-link-note>{{ linkNote }}</p>
+            <p class="text-xs sm:text-sm text-base-content/80" data-try-link-note>{{ linkNote }}</p>
           </template>
 
           <template v-else-if="status === 'poster'">
             <p class="text-base sm:text-xl font-semibold">{{ description }}, running in this tab</p>
-            <p class="text-sm opacity-90">The first start takes about two minutes. Nothing is installed on your machine.</p>
+            <p class="text-sm text-base-content/80">The first start takes about two minutes. Nothing is installed on your machine.</p>
             <button type="button" class="btn btn-primary" @click="$emit('start')">Start the demo</button>
           </template>
 
           <template v-else-if="status === 'starting'">
             <p class="text-xl font-semibold">Starting the demo <span class="font-mono font-normal" data-try-elapsed>{{ elapsed }}</span></p>
-            <p class="text-sm opacity-90">StackBlitz is loading. It then installs and builds the site in this frame.</p>
-            <button type="button" class="btn btn-sm btn-ghost border-neutral-content/40" @click="$emit('stop')">Stop</button>
+            <p class="text-sm text-base-content/80">StackBlitz is loading. It then installs and builds the site in this frame.</p>
+            <button type="button" class="btn btn-sm btn-ghost border-base-content/30" @click="$emit('stop')">Stop</button>
           </template>
 
           <template v-else-if="status === 'failed'">
             <p class="text-xl font-semibold">The demo could not start in this browser</p>
-            <p class="text-sm opacity-90" data-try-reason>{{ reasonText }}</p>
+            <p class="text-sm text-base-content/80" data-try-reason>{{ reasonText }}</p>
             <div class="flex flex-wrap justify-center gap-2">
               <button type="button" class="btn btn-primary btn-sm" @click="$emit('start')">Try again</button>
-              <a :href="openHref" target="_blank" rel="noopener" class="btn btn-sm btn-ghost border-neutral-content/40" @click="$emit('open-stackblitz', 'failed')">Open in a new tab</a>
-              <AppLink :to="localTo" class="btn btn-sm btn-ghost border-neutral-content/40">Run it locally</AppLink>
+              <a :href="openHref" target="_blank" rel="noopener" class="btn btn-sm btn-ghost border-base-content/30" @click="$emit('open-stackblitz', 'failed')">Open in a new tab</a>
+              <AppLink :to="localTo" class="btn btn-sm btn-ghost border-base-content/30">Run it locally</AppLink>
             </div>
           </template>
         </div>
       </div>
     </div>
 
-    <!-- Wide and over the page, the title bar has these links. -->
-    <div v-if="!raised" class="flex flex-wrap items-center gap-4 px-4 py-2 border-t border-base-300 text-sm">
+    <!-- Over the page, the title bar has these links. -->
+    <div v-if="!overlay" class="flex flex-wrap items-center gap-4 px-4 py-2 border-t border-base-300 text-sm">
       <template v-if="status === 'loaded'">
         <a :href="openHref" target="_blank" rel="noopener" @click="$emit('open-stackblitz', 'running')">Open in a tab</a>
         <button type="button" class="link link-hover" @click="$emit('stop')">Stop</button>
@@ -165,20 +163,19 @@ const LINK_NOTES = {
  * StackBlitz frame, or failed. A phone, and a browser StackBlitz cannot embed
  * the demo in, get a link to StackBlitz in place of Start.
  *
- * It is drawn in one of three views: in its column in the section, wide in
- * the page with Shrink and Full window, or over the page as a dialog, with
- * Close. A started demo in its column has Expand.
+ * It is drawn in one of two views: in the section, where a started demo is
+ * taller and has Full window, or over the page as a dialog, with Close.
  *
  * It holds no state of its own: lib/try-demo.js moves it from one state to
- * the next, and it emits `start`, `stop`, `loaded`, `expand`, `shrink`,
- * `lift` and `close` for that. It emits `open-stackblitz`, with where the link was, and `source`
+ * the next, and it emits `start`, `stop`, `loaded`, `lift` and `close` for
+ * that. It emits `open-stackblitz`, with where the link was, and `source`
  * when a reader follows those links.
  */
 export default {
   props: {
     status: { type: String, default: 'poster', validator: (value) => value in STATE_NAMES },
-    // Where the panel is: `section`, `wide` in the page, or `overlay` over it.
-    view: { type: String, default: 'section', validator: (value) => ['section', 'wide', 'overlay'].includes(value) },
+    // Where the panel is: in the `section`, or as an `overlay` over the page.
+    view: { type: String, default: 'section', validator: (value) => ['section', 'overlay'].includes(value) },
     // The time since the start, already formatted.
     elapsed: { type: String, default: '0:00' },
     reason: { type: String, default: null },
@@ -206,14 +203,12 @@ export default {
     reasonText: ({ reason }) => REASONS[reason] || REASONS.timeout,
     framed: ({ status }) => status === 'starting' || status === 'loaded',
     overlay: ({ view }) => view === 'overlay',
-    // Out of its column: wide in the page, or over it.
-    raised: ({ view }) => view !== 'section',
-    frameStyle: ({ view }) =>
-      ({
-        section: { width: '100%', aspectRatio: '760 / 560', minHeight: '320px' },
-        // The whole panel fits the window under the site's header.
-        wide: { width: '100%', height: 'calc(100vh - 13rem)', minHeight: '480px' },
-      })[view] || null,
+    frameStyle({ overlay, framed }) {
+      if (overlay) return null
+      // A started demo: the whole panel fits the window under the site's header.
+      if (framed) return { width: '100%', height: 'calc(100vh - 15rem)', minHeight: '480px' }
+      return { width: '100%', aspectRatio: '760 / 560', minHeight: '320px', maxHeight: 'min(32rem, 70vh)' }
+    },
     // A link in place of Start, offered only before anything has started.
     linked: ({ status, variant }) => status === 'poster' && variant !== 'embed',
     // The frame is off: the panel only links to the demo on StackBlitz.

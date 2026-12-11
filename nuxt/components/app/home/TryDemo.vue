@@ -1,8 +1,17 @@
 <template>
   <section class="border-t border-base-300 bg-base-200">
-    <!-- A wide demo has the whole row, and the text goes under it. Only the
-         classes change, so the frame is never drawn again. -->
-    <div class="mx-auto px-6 py-20 grid gap-12 items-center" :class="spread ? 'max-w-none' : 'max-w-5xl lg:grid-cols-[1fr,20rem]'" data-try-layout>
+    <!-- The demo has the section's whole width, wider than the page's text,
+         under its heading. -->
+    <div class="mx-auto max-w-7xl px-6 py-20 grid gap-8" data-try-layout>
+      <div class="flex flex-wrap items-end justify-between gap-x-12 gap-y-4" data-try-text>
+        <div class="max-w-2xl">
+          <h2 class="text-2xl font-semibold" v-text="heading" />
+          <p v-if="text" class="mt-4 text-base-content/70" v-text="text" />
+          <p v-if="detail" class="mt-3 text-sm text-base-content/70" v-text="detail" />
+        </div>
+        <AppLink v-if="linkText" class="btn btn-primary btn-sm" :to="linkUrl">{{ linkText }}</AppLink>
+      </div>
+
       <!-- While the panel is over the page, this keeps its height, so the
            section does not close up under it. -->
       <div ref="demoPanel" class="min-w-0" :style="{ scrollMarginTop: '5rem', minHeight: held ? `${held}px` : null }">
@@ -25,20 +34,11 @@
           @start="startDemo()"
           @stop="stopDemo"
           @loaded="send({ type: 'loaded' })"
-          @expand="expandDemo"
-          @shrink="shrinkDemo"
           @lift="liftDemo"
           @close="closeOverlay"
           @open-stackblitz="trackStackblitz"
           @source="trackSource"
         />
-      </div>
-
-      <div :class="spread ? 'w-full max-w-5xl mx-auto' : null">
-        <h2 class="text-2xl font-semibold" v-text="heading" />
-        <p v-if="text" class="mt-4 text-base-content/70" v-text="text" />
-        <p v-if="detail" class="mt-3 text-sm text-base-content/70" v-text="detail" />
-        <AppLink v-if="linkText" class="btn btn-primary btn-sm mt-6" :to="linkUrl">{{ linkText }}</AppLink>
       </div>
     </div>
   </section>
@@ -66,13 +66,11 @@ import {
 } from '~/lib/try-demo'
 import {
   closeTryDemoEvent,
-  expandTryDemoEvent,
   failTryDemoEvent,
   liftTryDemoEvent,
   loadTryDemoEvent,
   openTryDemoStackblitzEvent,
   reloadTryDemoEvent,
-  shrinkTryDemoEvent,
   startTryDemoEvent,
   stopTryDemoEvent,
   viewTryDemoSourceEvent,
@@ -82,18 +80,18 @@ import {
 const FOCUSABLE = 'a[href], button:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])'
 
 /**
- * The Browser demo: one featured demo beside a heading, two paragraphs and a
- * button to a page that lists more, in the shape of the Showcase section.
+ * The Browser demo: one featured demo under a heading, two paragraphs and a
+ * button to a page that lists more, at the section's whole width.
  * The demo is a StackBlitz frame of a GitHub repository, the Umami demo when
  * no repository is named. lib/try-demo.js holds its states, and
  * TryDemoPanel.vue draws them.
  *
- * Start lifts the panel over the page, at nearly the window's size, as a
- * dialog: focus moves into it, Tab stays in it, the page behind does not
- * scroll, and Escape, Close or a click on the dimmed page puts it back in the
- * section, still running, with Expand to lift it again. Only the panel's
- * classes change between the two, so the frame is never moved or made again
- * and the demo does not restart.
+ * Start runs the demo in the section, where the panel grows taller. Full
+ * window lifts it over the page, at nearly the window's size, as a dialog:
+ * focus moves into it, Tab stays in it, the page behind does not scroll, and
+ * Escape, Close or a click on the dimmed page puts it back in the section,
+ * still running. Only the panel's classes change between the two, so the
+ * frame is never moved or made again and the demo does not restart.
  *
  * StackBlitz runs the frame only in a cross-origin isolated page, and only
  * the front page is sent isolated (server/isolation.js). A reader who reached
@@ -126,8 +124,8 @@ export default {
     demoProject: ({ repository, branch }) => demoFor({ repo: repository, branch }),
     frameAllow: () => FRAME_ALLOW,
     overlay: ({ demo }) => demo.view === 'overlay',
-    // The panel has the whole row: wide, or over the page from there.
-    spread: ({ demo }) => demo.view !== 'section',
+    // The frame is in the page, so the panel is at its running height.
+    framed: ({ demo }) => framed(demo),
     // What every demo event names: the panel's variant, the demo and where it is.
     demoContext: ({ demoVariant, demoProject, demo }) => ({ variant: demoVariant, demo: demoProject.repo, view: demo.view }),
     demoLinks: ({ demoProject }) => ({ embed: embedUrl(demoProject), open: openUrl(demoProject), source: sourceUrl(demoProject) }),
@@ -143,11 +141,15 @@ export default {
 
     // Runs before the panel is drawn in its new view, so the section's
     // height and the focused control are read from the page as it was.
-    'demo.view'(view, was) {
+    'demo.view'(view) {
       if (typeof document === 'undefined') return
       if (view === 'overlay') this.lift()
-      else if (was === 'overlay') this.lower()
-      else this.settle()
+      else this.lower()
+    },
+
+    // The panel grows as the demo starts and shrinks as it stops.
+    framed() {
+      if (typeof document !== 'undefined' && !this.overlay) this.settle()
     },
   },
 
@@ -162,7 +164,7 @@ export default {
     this.narrowQuery?.addEventListener?.('change', this.pickVariant)
 
     // A Start that reloaded the page to isolate it: bring the section into
-    // view and carry on, wide in the page, once.
+    // view and carry on, once.
     if (this.resumeStart()) this.$refs.demoPanel?.scrollIntoView?.({ block: 'center' })
   },
 
@@ -189,20 +191,6 @@ export default {
         this.$track(...failTryDemoEvent(this.demoContext, this.demo.reason))
     },
 
-    /** Widens a started demo in the page again. */
-    expandDemo() {
-      if (!framed(this.demo) || this.demo.view !== 'section') return
-      this.$track(...expandTryDemoEvent(this.demoContext))
-      this.send({ type: 'expand' })
-    },
-
-    /** Puts a wide demo back in its column, still running. */
-    shrinkDemo() {
-      if (this.demo.view !== 'wide') return
-      this.$track(...shrinkTryDemoEvent(this.demoContext))
-      this.send({ type: 'shrink' })
-    },
-
     /** Lifts a started demo over the page. */
     liftDemo() {
       if (!framed(this.demo) || this.overlay) return
@@ -210,14 +198,14 @@ export default {
       this.send({ type: 'lift' })
     },
 
-    /** Puts the demo back in the page, wide and still running. */
+    /** Puts the demo back in the section, still running. */
     closeOverlay() {
       if (!this.overlay) return
       this.$track(...closeTryDemoEvent(this.demoContext))
       this.send({ type: 'close' })
     },
 
-    /** Stops the demo, with how long its frame had been open, and puts the panel back in its column. */
+    /** Stops the demo, with how long its frame had been open, and puts the panel back on its poster. */
     stopDemo() {
       if (framed(this.demo)) this.$track(...stopTryDemoEvent(this.demoContext, Date.now() - this.demo.startedAt))
       this.send({ type: 'stop' })
@@ -238,7 +226,7 @@ export default {
     },
 
     /**
-     * Starts the demo in an isolated page, wide in the page. The front page,
+     * Starts the demo in an isolated page, in the section. The front page,
      * reached by client-side navigation, reloads once to become isolated.
      * Any other page is never isolated, and fails at once in the section with
      * a link to a new tab.
@@ -336,17 +324,17 @@ export default {
     /**
      * The panel changed size in the page: brings it into view, and gives
      * focus to its first control when the one that was pressed is gone, as
-     * Start, Expand and Shrink each are.
+     * Start and Stop each are.
      */
     settle() {
       this.$nextTick(() => {
-        // Wide, its top goes under the site's header. In its column, it is
-        // brought to the middle.
-        this.$refs.demoPanel?.scrollIntoView?.({ block: this.spread ? 'start' : 'center', behavior: 'smooth' })
+        // Running, its top goes under the site's header. On its poster, it
+        // is brought to the middle.
+        this.$refs.demoPanel?.scrollIntoView?.({ block: this.framed ? 'start' : 'center', behavior: 'smooth' })
         const active = document.activeElement
         const lost = !active || active === document.body || !active.isConnected || !active.getClientRects().length
         const refs = this.$refs.panel?.$refs || {}
-        if (lost) (refs.shrink || refs.expand || this.focusables()[0])?.focus({ preventScroll: true })
+        if (lost) (refs.lift || this.focusables()[0])?.focus({ preventScroll: true })
       })
     },
 
@@ -367,7 +355,7 @@ export default {
     /**
      * Puts the panel back in the section, and focus back on the control that
      * lifted it. When that control is gone, as Start is once the demo runs,
-     * or there was none, as after the reload, focus goes to Expand, or to the
+     * or there was none, as after the reload, focus goes to Full window, or to the
      * panel's first control after Stop.
      */
     lower() {
@@ -379,7 +367,7 @@ export default {
       this.opener = null
       this.$nextTick(() => {
         const kept = opener && opener !== document.body && opener.isConnected && opener.getClientRects().length
-        const back = kept ? opener : this.$refs.panel?.$refs.shrink || this.$refs.panel?.$refs.expand || this.focusables()[0]
+        const back = kept ? opener : this.$refs.panel?.$refs.lift || this.focusables()[0]
         back?.focus()
       })
     },

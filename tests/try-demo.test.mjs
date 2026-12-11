@@ -141,17 +141,17 @@ describe('the state machine', () => {
     assert.equal(state.view, 'section')
     assert.equal(state.status, 'poster')
     assert.equal(m.framed(state), false)
-    assert.deepEqual(m.VIEWS, ['section', 'wide', 'overlay'])
+    assert.deepEqual(m.VIEWS, ['section', 'overlay'])
   })
 
-  test('start mounts the frame wide in the page, and the frame loading means StackBlitz has it', () => {
+  test('start mounts the frame in the section, and the frame loading means StackBlitz has it', () => {
     const starting = start(m.initial())
     assert.equal(starting.status, 'starting')
-    assert.equal(starting.view, 'wide')
+    assert.equal(starting.view, 'section')
     assert.equal(m.framed(starting), true)
     const loaded = m.next(starting, { type: 'loaded' })
     assert.equal(loaded.status, 'loaded')
-    assert.equal(loaded.view, 'wide')
+    assert.equal(loaded.view, 'section')
     assert.equal(m.framed(loaded), true)
   })
 
@@ -168,7 +168,7 @@ describe('the state machine', () => {
     state = m.next(state, { type: 'tick', now: 1000 + m.START_TIMEOUT })
     assert.equal(state.status, 'failed')
     assert.equal(state.reason, 'timeout')
-    assert.equal(state.view, 'wide')
+    assert.equal(state.view, 'section')
     assert.ok(m.REASONS.includes('timeout'))
     assert.equal(m.framed(state), false)
     // A frame that loads after giving up does not bring it back.
@@ -197,47 +197,25 @@ describe('the state machine', () => {
     }
   })
 
-  test('shrink puts a running demo back in its column, and expand widens it again', () => {
-    const loaded = m.next(start(m.initial()), { type: 'loaded' })
-    const shrunk = m.next(loaded, { type: 'shrink' })
-    assert.equal(shrunk.view, 'section')
-    assert.equal(shrunk.status, 'loaded')
-    assert.equal(shrunk.startedAt, loaded.startedAt)
-    assert.equal(m.framed(shrunk), true)
-    const expanded = m.next(shrunk, { type: 'expand' })
-    assert.equal(expanded.view, 'wide')
-    assert.equal(expanded.status, 'loaded')
-    // Start again while it is loaded changes nothing, and neither does a
-    // second expand or shrink.
-    assert.equal(start(expanded, 99999), expanded)
-    assert.equal(m.next(expanded, { type: 'expand' }), expanded)
-    assert.equal(m.next(shrunk, { type: 'shrink' }), shrunk)
-  })
-
-  test('lift puts a running demo over the page, and close puts it back in the page, wide', () => {
+  test('lift puts a running demo over the page, and close puts it back in the section', () => {
     const loaded = m.next(start(m.initial()), { type: 'loaded' })
     const lifted = m.next(loaded, { type: 'lift' })
     assert.equal(lifted.view, 'overlay')
     assert.equal(lifted.status, 'loaded')
     assert.equal(lifted.startedAt, loaded.startedAt)
     assert.equal(m.next(lifted, { type: 'lift' }), lifted)
-    // Over the page there is nothing to shrink or widen.
-    assert.equal(m.next(lifted, { type: 'shrink' }), lifted)
-    assert.equal(m.next(lifted, { type: 'expand' }), lifted)
+    // Start again while it runs changes nothing.
+    assert.equal(start(lifted, 99999), lifted)
     const closed = m.next(lifted, { type: 'close' })
-    assert.equal(closed.view, 'wide')
+    assert.equal(closed.view, 'section')
     assert.equal(closed.status, 'loaded')
     assert.equal(m.next(closed, { type: 'close' }), closed)
-    // From its column too.
-    assert.equal(m.next(m.next(loaded, { type: 'shrink' }), { type: 'lift' }).view, 'overlay')
   })
 
-  test('only a started demo can be widened or lifted', () => {
+  test('only a started demo can be lifted', () => {
     const failed = m.next(m.initial(), { type: 'fail', reason: 'isolation' })
-    for (const type of ['expand', 'lift']) {
-      assert.equal(m.next(m.initial(), { type }).view, 'section')
-      assert.equal(m.next(failed, { type }).view, 'section')
-    }
+    assert.equal(m.next(m.initial(), { type: 'lift' }).view, 'section')
+    assert.equal(m.next(failed, { type: 'lift' }).view, 'section')
   })
 })
 
@@ -427,7 +405,7 @@ describe("each state's text and links", () => {
     const html = await draw({ status: 'starting', elapsed: '0:12' })
     assert.match(html, /<span role="status"[^>]*>Starting<\/span>/)
     assert.match(html, /Starting the demo <span[^>]*>0:12<\/span>/)
-    assert.deepEqual(buttons(html), ['Expand', 'Stop'])
+    assert.deepEqual(buttons(html), ['Full window', 'Stop'])
     assert.match(
       html,
       /<iframe src="https:\/\/stackblitz\.com\/github\/druxt\/druxt-drupal-mock-umami\/tree\/0\.x\?embed=1[^"]*&amp;corp=1" allow="cross-origin-isolated; clipboard-read; clipboard-write"/
@@ -476,7 +454,7 @@ describe('the analytics events', () => {
 
   test('each builder names its event and reports the variant, the demo and the view', () => {
     const base = { variant: 'embed', demo: 'druxt/druxt-drupal-mock-umami', view: 'section' }
-    assert.deepEqual(a.expandTryDemoEvent(context), ['expand_try_demo', base])
+    assert.deepEqual(a.liftTryDemoEvent(context), ['lift_try_demo', base])
     assert.deepEqual(a.closeTryDemoEvent({ ...context, view: 'overlay' }), [
       'close_try_demo',
       { ...base, view: 'overlay' },
@@ -545,7 +523,7 @@ describe('the panel sends each interaction through $track', () => {
     Date.now = now
   })
 
-  test('an isolated page: Start widens the demo, then the frame loading, Shrink, Expand, Full window, Close and Stop', () => {
+  test('an isolated page: Start, then the frame loading, Full window, Close and Stop', () => {
     page(true)
     // A clock the test moves, so a slow run measures the same seconds.
     let clock = 1000000
@@ -553,18 +531,13 @@ describe('the panel sends each interaction through $track', () => {
     const vm = component()
     vm.startDemo()
     assert.equal(vm.demo.status, 'starting')
-    assert.equal(vm.demo.view, 'wide')
+    assert.equal(vm.demo.view, 'section')
     clock += 12000
     vm.send({ type: 'loaded' })
-    vm.shrinkDemo()
-    assert.equal(vm.demo.view, 'section')
-    assert.equal(vm.demo.status, 'loaded')
-    vm.expandDemo()
-    assert.equal(vm.demo.view, 'wide')
     vm.liftDemo()
     assert.equal(vm.demo.view, 'overlay')
     vm.closeOverlay()
-    assert.equal(vm.demo.view, 'wide')
+    assert.equal(vm.demo.view, 'section')
     assert.equal(vm.demo.status, 'loaded')
     clock += 60000
     vm.stopDemo()
@@ -572,15 +545,13 @@ describe('the panel sends each interaction through $track', () => {
     assert.deepEqual(names(), [
       'start_try_demo',
       'load_try_demo',
-      'shrink_try_demo',
-      'expand_try_demo',
       'lift_try_demo',
       'close_try_demo',
       'stop_try_demo',
     ])
-    assert.deepEqual(views(), ['section', 'wide', 'wide', 'section', 'wide', 'overlay', 'wide'])
+    assert.deepEqual(views(), ['section', 'section', 'section', 'overlay', 'section'])
     assert.equal(tracked[1][1].seconds, 12)
-    assert.equal(tracked[6][1].seconds, 72)
+    assert.equal(tracked[4][1].seconds, 72)
     assert.deepEqual(assigned, [])
   })
 
@@ -588,16 +559,12 @@ describe('the panel sends each interaction through $track', () => {
     page(true)
     const vm = component()
     vm.closeOverlay()
-    vm.expandDemo()
-    vm.shrinkDemo()
     vm.liftDemo()
     assert.deepEqual(tracked, [])
     vm.startDemo()
-    vm.expandDemo()
     vm.closeOverlay()
     vm.liftDemo()
     vm.liftDemo()
-    vm.shrinkDemo()
     vm.closeOverlay()
     vm.closeOverlay()
     assert.deepEqual(names(), ['start_try_demo', 'lift_try_demo', 'close_try_demo'])
@@ -664,13 +631,13 @@ describe('the panel sends each interaction through $track', () => {
     ])
   })
 
-  test('the reloaded page sends the Start and the reload, once, wide in the page, and fails if still not isolated', () => {
+  test('the reloaded page sends the Start and the reload, once, and fails if still not isolated', () => {
     page(true)
     let vm = component()
     vm.startDemo(true)
     assert.deepEqual(names(), ['start_try_demo', 'reload_try_demo'])
     assert.equal(vm.demo.status, 'starting')
-    assert.equal(vm.demo.view, 'wide')
+    assert.equal(vm.demo.view, 'section')
 
     page(false)
     vm = component()
@@ -691,7 +658,7 @@ describe('the panel sends each interaction through $track', () => {
     stored[m.START_KEY] = m.startValue(m.DEMO)
     assert.equal(vm.resumeStart(), true)
     assert.deepEqual(stored, {})
-    assert.equal(vm.demo.view, 'wide')
+    assert.equal(vm.demo.status, 'starting')
     assert.deepEqual(names(), ['start_try_demo', 'reload_try_demo'])
     assert.equal(vm.resumeStart(), false)
   })
@@ -728,7 +695,7 @@ describe('the panel sends each interaction through $track', () => {
     vm.send({ type: 'tick', now: vm.demo.startedAt + 2 * m.START_TIMEOUT })
     assert.deepEqual(names(), ['start_try_demo', 'fail_try_demo'])
     assert.equal(tracked[1][1].reason, 'timeout')
-    assert.equal(tracked[1][1].view, 'wide')
+    assert.equal(tracked[1][1].view, 'section')
   })
 
   test('the links to StackBlitz and to the source', () => {
@@ -767,7 +734,7 @@ describe('the panel sends each interaction through $track', () => {
   })
 })
 
-describe('the three views', () => {
+describe('the two views', () => {
   /** The panel's virtual tree in a state, as Vue patches it. */
   const tree = (state) => new (Vue.extend(Panel))({ propsData: { ...props, ...state } })._render()
 
@@ -786,7 +753,7 @@ describe('the three views', () => {
       const section = tree({ status, view: 'section' })
       const path = pathTo(section, 'iframe')
       assert.ok(path, 'the frame is drawn')
-      for (const view of ['wide', 'overlay']) {
+      for (const view of ['overlay']) {
         const moved = tree({ status, view })
         assert.deepEqual(pathTo(moved, 'iframe'), path)
         // Vue keeps an element when the old node and the new one at the same
@@ -826,44 +793,36 @@ describe('the three views', () => {
     assert.match(root, /class="[^"]*\bfixed\b/)
     assert.match(root, /width:96vw;height:96vh/)
     assert.match(html, /<span role="status"[^>]*>Open in StackBlitz<\/span>/)
-    assert.doesNotMatch(html, />Expand</)
+    assert.doesNotMatch(html, />Full window</)
     // The footer's links are in the toolbar.
     assert.doesNotMatch(html, /Open in a tab<|>Source</)
   })
 
-  test('in the section, the panel is no dialog, and a started demo has Expand', async () => {
+  test('in the section, the panel is no dialog, and a started demo is most of the window high, with Full window', async () => {
     const html = await draw({ status: 'loaded', view: 'section' })
     const root = html.match(/<div [^>]*data-try-panel[^>]*>/)[0]
     assert.doesNotMatch(root, /role=|aria-modal|\bfixed\b/)
-    assert.deepEqual(buttons(html), ['Expand', 'Stop'])
+    assert.match(html, /data-try-frame[^>]*style="[^"]*height:calc\(100vh - 15rem\)/)
+    assert.deepEqual(buttons(html), ['Full window', 'Stop'])
     assert.deepEqual(links(html), [['Open in a tab', m.openUrl(m.DEMO)]])
-    const poster = await draw({ status: 'poster', view: 'section' })
-    assert.doesNotMatch(poster, />Expand<|>Close</)
+    assert.doesNotMatch(html, />Close</)
   })
 
-  test('wide in the page, the panel is no dialog, most of the window high, with Full window and Shrink', async () => {
-    const html = await draw({ status: 'loaded', view: 'wide' })
-    const root = html.match(/<div [^>]*data-try-panel[^>]*>/)[0]
-    assert.doesNotMatch(root, /role=|aria-modal|\bfixed\b/)
-    assert.match(html, /data-try-frame[^>]*style="[^"]*height:calc\(100vh - 13rem\)/)
-    assert.deepEqual(buttons(html), ['Stop', 'Full window', 'Shrink'])
-    assert.deepEqual(links(html), [['Open in a new tab', m.openUrl(m.DEMO)]])
-    // The footer's links are in the toolbar.
-    assert.doesNotMatch(html, /Open in a tab<|>Source<|>Expand<|>Close</)
+  test("before the start and after a failed one, the panel has its poster's shape and nothing to lift", async () => {
+    for (const props of [{ status: 'poster' }, { status: 'failed', reason: 'timeout' }]) {
+      const html = await draw({ ...props, view: 'section' })
+      assert.match(html, /data-try-frame[^>]*style="[^"]*aspect-ratio:760 \/ 560/)
+      assert.doesNotMatch(html, />Full window<|>Close</)
+    }
   })
 
-  test('a failed start wide in the page has Shrink, and nothing to lift', async () => {
-    const html = await draw({ status: 'failed', reason: 'timeout', view: 'wide' })
-    assert.deepEqual(buttons(html), ['Shrink', 'Try again'])
-  })
-
-  test('the section gives a wide demo the whole row, by its classes alone', () => {
+  test('the section gives the demo its whole width, under the heading and text', async () => {
     const source = readFileSync(
       new URL('../nuxt/components/app/home/TryDemo.vue', import.meta.url),
       'utf8'
     )
-    assert.match(source, /:class="spread \? 'max-w-none' : 'max-w-5xl lg:grid-cols-\[1fr,20rem\]'"/)
-    assert.match(source, /spread: \(\{ demo \}\) => demo\.view !== 'section'/)
+    assert.match(source, /class="mx-auto max-w-7xl [^"]*" data-try-layout/)
+    assert.ok(source.indexOf('data-try-text') < source.indexOf('<AppHomeTryDemoPanel'))
   })
 
   test('a failed start over the page keeps its own links and has Close', async () => {
@@ -885,7 +844,7 @@ describe('the three views', () => {
     // After the reload nothing was focused, and the body is no control to go back to.
     assert.match(source, /opener && opener !== document\.body && opener\.isConnected/)
     assert.match(source, /\$refs\.close/)
-    assert.match(source, /\$refs\.expand/)
+    assert.match(source, /\$refs\.lift/)
     // The page behind does not scroll.
     assert.match(source, /document\.documentElement\.style\.overflow = 'hidden'/)
     // Escape closes it, and Tab goes round inside it.
@@ -1012,7 +971,7 @@ describe('the Browser demo component', () => {
     assert.match(yml, /only on the front page/)
   })
 
-  test('with its examples, the demo on its poster beside the heading, text and button', async () => {
+  test('with its examples, the demo on its poster under the heading, text and button', async () => {
     const html = await render(examples())
     assert.match(html, /<section/)
     assert.match(html, /<h2[^>]*>Built with Druxt<\/h2>/)
@@ -1022,7 +981,7 @@ describe('the Browser demo component', () => {
     assert.match(html, /<span role="status"[^>]*>Not started<\/span>/)
     assert.match(html, /A whole Druxt site, running in this tab/)
     assert.deepEqual(buttons(html), ['Start the demo'])
-    assert.deepEqual(links(html).at(-1), ['Explore the example apps', '/how-to/example-apps'])
+    assert.deepEqual(links(html)[0], ['Explore the example apps', '/how-to/example-apps'])
     assert.doesNotMatch(html, /<iframe|role="dialog"/)
     assert.deepEqual(requested(html), [m.DEMO.poster])
   })

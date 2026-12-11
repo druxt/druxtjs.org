@@ -177,8 +177,8 @@ image or script with no `Cross-Origin-Resource-Policy` header still load,
 without cookies. `nuxt/server/isolation.js` holds the rule.
 
 The demo is the Browser demo Canvas component, `try-demo`. Its repository
-and branch are inputs, the Umami demo when left empty. Start widens the
-running demo in the page, and Full window lifts it over the page. Only the front page is isolated. On any other
+and branch are inputs, the Umami demo when left empty. Start runs the
+demo in the page, and Full window lifts it over the page. Only the front page is isolated. On any other
 page, Start shows the failed state at once, with a link that opens the demo
 on StackBlitz in a new tab. A reader who came to that page from the front
 page without a full load is still in an isolated document, and the demo
