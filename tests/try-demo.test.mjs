@@ -4,7 +4,7 @@
 // panel draws in each state and view. Nothing points off the site before
 // Start is pressed.
 //
-//   node --test "tests/*.test.mjs"
+//   npm test
 
 import { afterEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -218,6 +218,23 @@ describe('the state machine', () => {
     const failed = m.next(m.initial(), { type: 'fail', reason: 'isolation' })
     assert.equal(m.next(m.initial(), { type: 'lift' }).view, 'section')
     assert.equal(m.next(failed, { type: 'lift' }).view, 'section')
+  })
+})
+
+describe('whether the reader is still at the panel', () => {
+  test('a panel in the window, in part or whole, is in view', () => {
+    assert.equal(m.inView({ top: 100, bottom: 500 }, 800), true)
+    assert.equal(m.inView({ top: -300, bottom: 20 }, 800), true)
+    assert.equal(m.inView({ top: 790, bottom: 1300 }, 800), true)
+  })
+
+  test('a panel scrolled past, above or below, is not', () => {
+    assert.equal(m.inView({ top: -900, bottom: -200 }, 800), false)
+    assert.equal(m.inView({ top: 800, bottom: 1400 }, 800), false)
+  })
+
+  test('a panel that cannot be measured counts as in view', () => {
+    assert.equal(m.inView(undefined, 800), true)
   })
 })
 
@@ -436,6 +453,8 @@ describe("each state's text and links", () => {
       html,
       /<iframe src="https:\/\/stackblitz\.com\/github\/druxt\/druxt-drupal-mock-umami\/tree\/0\.x\?embed=1[^"]*&amp;corp=1" allow="cross-origin-isolated; clipboard-read; clipboard-write"/
     )
+    // Covered by the poster, the frame takes no focus and no Tab.
+    assert.match(html, /<iframe[^>]* inert="/)
   })
 
   test('loaded, the frame fills the panel and says StackBlitz is starting it, not that it runs', async () => {
@@ -451,6 +470,7 @@ describe("each state's text and links", () => {
       /<iframe[^>]* title="Umami demo · a Druxt site on a mock Drupal, on StackBlitz"/
     )
     assert.doesNotMatch(html, /umami-demo-poster/)
+    assert.doesNotMatch(html, /<iframe[^>]* inert/)
     assert.deepEqual(links(html), [['Open in a new tab', m.openUrl(m.DEMO)]])
     assert.deepEqual(buttons(html), ['Stop', 'Close'])
   })
@@ -521,6 +541,9 @@ describe('the panel sends each interaction through $track', () => {
   let tracked
   let assigned
   let stored
+  // Every panel a test makes, destroyed after it: a panel left starting
+  // keeps its clock's timer, which holds the test run open.
+  const made = []
   const page = (isolated, path = '/', search = '') => {
     stored = {}
     assigned = []
@@ -538,13 +561,16 @@ describe('the panel sends each interaction through $track', () => {
     tracked = []
     const Tracked = Vue.extend(Placed)
     Tracked.prototype.$track = (name, params) => tracked.push([name, params])
-    return new Tracked({ propsData })
+    const vm = new Tracked({ propsData })
+    made.push(vm)
+    return vm
   }
   const names = () => tracked.map(([name]) => name)
   const views = () => tracked.map(([, params]) => params.view)
   const base = { variant: 'embed', demo: m.DEMO.repo }
   const now = Date.now
   afterEach(() => {
+    made.splice(0).forEach((vm) => vm.$destroy())
     delete globalThis.window
     Date.now = now
   })
@@ -604,6 +630,34 @@ describe('the panel sends each interaction through $track', () => {
     assert.equal(m.keptStartAction(stored[m.START_KEY], m.DEMO, Date.now()), 'take')
     assert.deepEqual(tracked, [])
     assert.equal(vm.demo.view, 'section')
+  })
+
+  test('with no session storage, the reload is tried once and a second Start fails with the link', () => {
+    page(false)
+    globalThis.window.sessionStorage.setItem = () => {
+      throw new Error('denied')
+    }
+    component().startDemo()
+    assert.deepEqual(assigned, ['/'])
+    assert.equal(globalThis.window.name, m.RELOADED_NAME)
+    // The reloaded page, still not isolated: the same window, a new panel.
+    const vm = component()
+    assert.equal(vm.resumeStart(), false)
+    vm.startDemo()
+    assert.deepEqual(assigned, ['/'])
+    assert.equal(vm.demo.status, 'failed')
+    assert.equal(vm.demo.reason, 'isolation')
+    assert.equal(globalThis.window.name, '')
+  })
+
+  test('with no session storage, the reloaded page starts the demo once it is isolated', () => {
+    page(true)
+    globalThis.window.name = m.RELOADED_NAME
+    const vm = component()
+    vm.startDemo()
+    assert.equal(vm.demo.status, 'starting')
+    assert.equal(globalThis.window.name, '')
+    assert.deepEqual(assigned, [])
   })
 
   test('the reload keeps the query of the page Start was pressed on', () => {
@@ -1047,7 +1101,10 @@ describe('the Browser demo component', () => {
     return written
   }
   /** A pattern that matches a text as it is written. */
-  const literal = (text) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  // The text as the page's HTML has it, where & < > and quotes are escaped.
+  const escaped = (text) =>
+    text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const literal = (text) => new RegExp(escaped(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   const examples = () => ({
     heading: example('heading'),
     text: example('text'),

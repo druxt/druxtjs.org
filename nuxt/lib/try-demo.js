@@ -284,6 +284,21 @@ export const startAction = ({ isolated, reloaded, isolable = true }) => {
   return reloaded || !isolable ? 'fail' : 'reload'
 }
 
+/**
+ * The name a window is given when a Start reloads it and session storage
+ * keeps nothing: it is how the reloaded page knows it has been tried.
+ */
+export const RELOADED_NAME = 'druxtjs:try-demo:reloaded'
+
+/**
+ * Whether a box is in the window, in part or whole.
+ *
+ * @param {{ top: number, bottom: number }} [rect] - The box, as getBoundingClientRect gives it.
+ * @param {number} height - The window's height.
+ * @returns {boolean} True for a box in view, and for one that cannot be measured.
+ */
+export const inView = (rect, height) => !rect || (rect.bottom > 0 && rect.top < height)
+
 /** The panel before anything has happened: in the section, on its poster. */
 export const initial = () => ({ view: 'section', status: 'poster', startedAt: null, now: null, reason: null })
 

@@ -55,10 +55,13 @@
       :style="frameStyle"
       data-try-frame
     >
+      <!-- Under the poster the frame loads, and takes no focus and no Tab
+           until the poster is gone. -->
       <iframe
         v-if="framed"
         :src="embedSrc"
         :allow="frameAllow"
+        :inert="status !== 'loaded'"
         :title="`${title}, on StackBlitz`"
         class="absolute inset-0 block w-full h-full border-0"
         @load="$emit('loaded')"
@@ -66,11 +69,12 @@
 
       <!-- Before the demo starts, a narrow screen has the card along the
            foot of the poster under a light veil, so the poster shows what
-           the demo is. A wide one has room for the card in the middle. -->
+           the demo is. A wide one has room for the card in the middle. The
+           card's own margins place it, so in a space too short for it the
+           card starts at the top and the space scrolls. -->
       <div
         v-if="status !== 'loaded'"
-        class="absolute inset-0 flex justify-center text-center p-2 sm:p-3"
-        :class="status === 'poster' ? 'items-end sm:items-center' : 'items-center'"
+        class="absolute inset-0 flex justify-center overflow-y-auto text-center p-2 sm:p-3"
       >
         <!-- The site as a window of this width shows it: its desktop layout
              in a wide window, where the narrow picture would be stretched. -->
@@ -86,7 +90,7 @@
 
         <div
           class="relative min-w-0 px-4 sm:px-6 sm:py-5 max-w-lg rounded-box border border-base-300 bg-base-100/95 shadow-xl text-base-content flex flex-col items-center"
-          :class="status === 'poster' ? 'w-full sm:w-auto py-3 gap-2 sm:gap-3' : 'py-4 gap-3'"
+          :class="status === 'poster' ? 'mt-auto sm:my-auto w-full sm:w-auto py-3 gap-2 sm:gap-3' : 'my-auto py-4 gap-3'"
         >
           <template v-if="linkOnly">
             <p class="text-base sm:text-xl font-semibold">{{ description }}, running in your browser</p>

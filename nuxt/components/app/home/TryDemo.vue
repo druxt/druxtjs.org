@@ -61,11 +61,13 @@ import {
   embedUrl,
   framed,
   initial,
+  inView,
   isolable,
   keptStart,
   keptStartAction,
   next,
   openUrl,
+  RELOADED_NAME,
   sourceUrl,
   startAction,
   variant,
@@ -83,7 +85,7 @@ import {
 } from '~/lib/analytics'
 
 /** What Tab moves between inside the panel. */
-const FOCUSABLE = 'a[href], button:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])'
+const FOCUSABLE = 'a[href], button:not([disabled]), iframe:not([inert]), [tabindex]:not([tabindex="-1"])'
 
 /**
  * The Browser demo: one featured demo under a heading, two paragraphs and a
@@ -166,8 +168,12 @@ export default {
     },
 
     // The panel grows as the demo starts and shrinks as it stops.
+    // A demo that timed out while its reader was elsewhere on the page is
+    // left where it is: the page does not scroll back, and focus stays put.
     framed() {
-      if (typeof document !== 'undefined' && !this.overlay) this.settle()
+      if (typeof document === 'undefined' || this.overlay) return
+      if (!this.framed && this.demo.reason === 'timeout' && !this.attended()) return
+      this.settle()
     },
   },
 
@@ -265,13 +271,22 @@ export default {
         return
       }
       const path = window.location.pathname
-      const action = startAction({ isolated: window.crossOriginIsolated === true, reloaded, isolable: isolable(path) })
+      // A window already reloaded for a Start that session storage did not
+      // keep: a page still not isolated fails here, and is not reloaded again.
+      const tried = window.name === RELOADED_NAME
+      if (tried) window.name = ''
+      const action = startAction({
+        isolated: window.crossOriginIsolated === true,
+        reloaded: reloaded || tried,
+        isolable: isolable(path),
+      })
       // The Start is sent from the reloaded page, so it is counted once and
       // is not lost with the page it was pressed on. A browser that keeps no
       // session storage still gets the isolated page, and its reader presses
-      // Start again there.
+      // Start again there. Its window is named, so that second Start knows
+      // the reload has been tried.
       if (action === 'reload') {
-        this.keepStart()
+        if (!this.keepStart()) window.name = RELOADED_NAME
         // With its query, so a reader on a live render gets one again.
         window.location.assign(path + (window.location.search || ''))
         return
@@ -344,6 +359,19 @@ export default {
       if (!this.takeStart() || this.demoVariant !== 'embed') return false
       this.startDemo(true)
       return true
+    },
+
+    /**
+     * Whether the reader is still at the panel: it is in the window, or
+     * focus is inside it.
+     *
+     * @returns {boolean} True when the panel may move the page and take focus.
+     */
+    attended() {
+      const panel = this.$refs.demoPanel
+      if (!panel) return true
+      if (panel.contains?.(document.activeElement)) return true
+      return inView(panel.getBoundingClientRect?.(), window.innerHeight)
     },
 
     /** The panel's element: the dialog, while it is over the page. */
