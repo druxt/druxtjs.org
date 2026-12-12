@@ -10,6 +10,7 @@ declare(strict_types=1);
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Utility\UpdateException;
 use Drupal\druxtjsorg\CalloutText;
+use Drupal\druxtjsorg\HomeDemo;
 use Drupal\druxtjsorg\NextSteps;
 use Drupal\druxtjsorg\SiteComponents;
 use Drupal\druxtjsorg\SitePages;
@@ -656,4 +657,102 @@ function _druxtjsorg_canvas_page_menu_links(array $node_ids, int $page_id): int 
     $menu_link->save();
   }
   return count($ids);
+}
+
+/**
+ * Puts the browser demo on the front page, in the showcase's place.
+ *
+ * The front page is a Canvas page, and its sections are content, so a
+ * release that adds the demo's component leaves the page as it was. The
+ * showcase there gives way to the demo, which keeps its heading and its
+ * button. The page gets a new revision as Stuart's. A page with a draft
+ * in Canvas that is not published is left as it is and logged: the draft
+ * still holds the showcase, and dropping it would lose an editor's other
+ * changes. A page a workspace
+ * is editing can only be saved in that workspace, so it is changed there,
+ * and the live page follows when the workspace publishes. A page that does
+ * not validate is left as it is and logged. Runs again without effect: a
+ * page with the demo, or without a showcase, is an editor's own.
+ */
+function druxtjsorg_deploy_home_browser_demo(): string {
+  $entity_type_manager = \Drupal::entityTypeManager();
+  if (!$entity_type_manager->hasDefinition('canvas_page') || !$entity_type_manager->hasDefinition('component')) {
+    return 'Canvas is not installed; the front page was left as it is.';
+  }
+  $component = $entity_type_manager->getStorage('component')->load(HomeDemo::DEMO);
+  if (!$component || !$component->status()) {
+    return 'The browser demo component is not installed; the front page was left as it is.';
+  }
+  $versions = [HomeDemo::DEMO => $component->getActiveVersion()];
+  $aliases = $entity_type_manager->getStorage('path_alias')->loadByProperties(['alias' => HomeDemo::ALIAS]);
+  $id = NULL;
+  foreach ($aliases as $alias) {
+    if (preg_match('#^/page/(\d+)$#', $alias->getPath(), $match)) {
+      $id = (int) $match[1];
+    }
+  }
+  $storage = $entity_type_manager->getStorage('canvas_page');
+  if ($id === NULL || !$storage->load($id)) {
+    return sprintf('No Canvas page is at %s; nothing was changed.', HomeDemo::ALIAS);
+  }
+  $uuid = \Drupal::service('uuid');
+  $users = $entity_type_manager->getStorage('user');
+  // Stuart's account on this site, and the first account anywhere else.
+  $owner = $users->load(2) ?? $users->load(1);
+  $result = 'The front page has the browser demo already, or has no showcase to replace.';
+  $saved = FALSE;
+  $place = function ($page) use ($versions, $uuid, $owner, &$result, &$saved): void {
+    $items = HomeDemo::place($page->get('components')->getValue(), $versions, fn (): string => $uuid->generate());
+    if ($items === NULL) {
+      return;
+    }
+    // Canvas keeps one draft for the whole page, and it would put the
+    // showcase back on its next publish. Dropping it would lose whatever
+    // else the editor changed, so the page waits for the editor.
+    $drafts = \Drupal::hasService('Drupal\\canvas\\AutoSave\\AutoSaveManager') ? \Drupal::service('Drupal\\canvas\\AutoSave\\AutoSaveManager') : NULL;
+    if ($drafts && !$drafts->getAutoSaveEntity($page)->isEmpty()) {
+      $result = 'The front page has changes in Canvas that are not published, so it was left as it is. Publish or discard them, then swap the Showcase for the Browser demo in Canvas.';
+      \Drupal::logger('druxtjsorg')->warning($result);
+      return;
+    }
+    $page->set('components', $items);
+    $violations = $page->validate();
+    if (count($violations)) {
+      $result = sprintf('The front page was left as it is, it does not validate with the browser demo: %s', strip_tags((string) $violations->get(0)->getMessage()));
+      \Drupal::logger('druxtjsorg')->error($result);
+      return;
+    }
+    $page->setNewRevision(TRUE);
+    $page->setRevisionLogMessage('Replaced the showcase with the browser demo.');
+    $page->setRevisionCreationTime(\Drupal::time()->getRequestTime());
+    if ($owner) {
+      $page->setRevisionUserId($owner->id());
+    }
+    $page->save();
+    $saved = TRUE;
+    $result = 'The browser demo replaced the showcase on the front page.';
+  };
+  $tracker = \Drupal::hasService('workspaces.tracker') ? \Drupal::service('workspaces.tracker')
+    : (\Drupal::hasService('workspaces.association') ? \Drupal::service('workspaces.association') : NULL);
+  $workspace_manager = \Drupal::hasService('workspaces.manager') ? \Drupal::service('workspaces.manager') : NULL;
+  // The workspace that has the page's latest revision is the one that can
+  // take another: a parent still on an older revision would refuse it.
+  $tracking = [];
+  if ($tracker && $workspace_manager) {
+    $tracking = $tracker->getEntityTrackingWorkspaceIds($storage->load($id), TRUE)
+      ?: $tracker->getEntityTrackingWorkspaceIds($storage->load($id));
+  }
+  if ($tracking) {
+    $workspace_id = reset($tracking);
+    $workspace_manager->executeInWorkspace($workspace_id, function () use ($storage, $id, $place): void {
+      $place($storage->load($id));
+    });
+    $workspace = $entity_type_manager->getStorage('workspace')->load($workspace_id);
+    $label = $workspace ? $workspace->label() : $workspace_id;
+    return $result . ($saved
+      ? sprintf(' Changed inside the workspace editing the page, where the live page follows its publish: %s.', $label)
+      : sprintf(' The page is being edited in a workspace: %s.', $label));
+  }
+  $place($storage->load($id));
+  return $result;
 }

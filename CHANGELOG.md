@@ -12,6 +12,38 @@ Druxt 1.0.0.
 ### Added
 
 - `/sitemap.xml` gives a `<lastmod>` for each page authored in Drupal, from the date Drupal last saved it. The generated reference pages have no date to give and stay without one.
+- A Canvas component, Browser demo, runs the themed Umami demo, a Druxt
+  site on a mock Drupal, in a StackBlitz frame in the page. It is laid out
+  with a heading, text, a detail line and a button to a page of more
+  examples, in the page's column. Under them the demo's poster is in a
+  browser window wider than that column, nine tenths of a wide window.
+  Start runs the demo there, most of the window high, with StackBlitz's
+  editor beside the running site, open on one of its Druxt components. Full
+  window lifts it over the page as a dialog, and Close or Escape puts it
+  back in the page, still running. Until Start is pressed the section
+  shows a poster from the site's own files and requests nothing from
+  StackBlitz. A phone, a browser StackBlitz cannot embed the demo in, and a
+  start that fails get a link that opens it on StackBlitz in a new tab. An
+  editor can name another GitHub repository and branch.
+- A rollout puts the Browser demo on the front page, in the Showcase
+  section's place, with that section's heading and button. It does this
+  once, and only on a front page that still has the Showcase section. A
+  front page with changes in Canvas that are not published is left as it
+  is, for an editor to swap the section.
+- The front page is cross-origin isolated, which StackBlitz needs to run
+  the demo in a frame. It is sent `Cross-Origin-Opener-Policy: same-origin`
+  and `Cross-Origin-Embedder-Policy: credentialless`, and no other page is.
+  A reader who reached the front page from another page gets one reload
+  when they press Start, since their page was not sent those headers. On
+  any other page, Start offers the demo on StackBlitz in a new tab.
+- GA4 events for the demo, each with the panel's `variant`, the `demo`
+  repository and its `view`, `section` or `overlay`: `start_try_demo`,
+  `reload_try_demo` for a start that reloaded the page, `load_try_demo` and
+  `stop_try_demo` with `seconds`, `fail_try_demo` with a `reason`,
+  `lift_try_demo` and `close_try_demo` as it moves over the
+  page and back, `open_try_demo_stackblitz` with the link's `placement`, and
+  `view_try_demo_source`. They are sent only after a reader allows
+  analytics.
 
 ### Changed
 
