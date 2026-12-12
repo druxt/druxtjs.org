@@ -44,10 +44,12 @@ export const STACKBLITZ = 'https://stackblitz.com'
 export const DEMO = {
   repo: 'druxt/druxt-drupal-mock-umami',
   branch: '0.x',
-  // A Druxt component of the front page: change the teaser, and the recipes
-  // in the preview change as it is saved. A component that others extend,
-  // as the node's card is, does not hot reload in them.
-  file: 'components/druxt/entity/Teaser.vue',
+  // A Druxt component of the front page, in the demo's theme: change the
+  // teaser, and the recipes in the preview change as it is saved. A
+  // component that others extend, as the node's card is, does not hot reload
+  // in them. StackBlitz opens the README when this path is not in the
+  // repository, so it follows the demo when the demo moves the file.
+  file: 'theme-umami/components/druxt/entity/Teaser.vue',
   // The site's front page as a narrow window shows it, and as a wide one
   // does: the panel shows whichever suits the window it is in.
   poster: '/images/umami-demo-poster.webp',
