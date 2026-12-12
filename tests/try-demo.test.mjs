@@ -692,6 +692,18 @@ describe('the panel sends each interaction through $track', () => {
     assert.deepEqual(tracked, [])
   })
 
+  test('a visit soon after a reload that was cancelled carries on the Start the reader pressed', () => {
+    // The Start is tied to its reload by time alone. Within the limit, a
+    // fresh visit is taken for the reload, and the reader gets the demo
+    // they asked for a moment before.
+    page(true)
+    const vm = component()
+    stored[m.START_KEY] = m.keptStart(m.DEMO, Date.now() - m.START_KEEP_MS + 5000)
+    assert.equal(vm.resumeStart(), true)
+    assert.deepEqual(stored, {})
+    assert.equal(vm.demo.status, 'starting')
+  })
+
   test('a window too narrow for the frame after the reload drops the kept Start', () => {
     page(true)
     const vm = component()
