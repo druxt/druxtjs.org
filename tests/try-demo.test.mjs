@@ -1101,10 +1101,17 @@ describe('the Browser demo component', () => {
     return written
   }
   /** A pattern that matches a text as it is written. */
-  // The text as the page's HTML has it, where & < > and quotes are escaped.
-  const escaped = (text) =>
-    text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-  const literal = (text) => new RegExp(escaped(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const literal = (text) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  // The page's HTML with its character references read back to characters,
+  // so a text is compared as the reader sees it, whichever of its characters
+  // the renderer escaped.
+  const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"' }
+  const decoded = (html) =>
+    html.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (reference, hex, decimal, name) => {
+      if (hex) return String.fromCodePoint(parseInt(hex, 16))
+      if (decimal) return String.fromCodePoint(Number(decimal))
+      return NAMED[name.toLowerCase()] ?? reference
+    })
   const examples = () => ({
     heading: example('heading'),
     text: example('text'),
@@ -1113,6 +1120,13 @@ describe('the Browser demo component', () => {
     linkUrl: example('link_url'),
     repository: example('repository'),
     branch: example('branch'),
+  })
+
+  test('a text with characters the renderer escapes is found as it was written', async () => {
+    const text = `Food & drink: it's "fresh", <b>not</b> \`tinned\``
+    const html = await render({ ...examples(), text })
+    assert.doesNotMatch(html, literal(text))
+    assert.match(decoded(html), literal(text))
   })
 
   test("has the Showcase's inputs, then the repository and the branch", () => {
@@ -1146,8 +1160,8 @@ describe('the Browser demo component', () => {
     const html = await render(examples())
     assert.match(html, /<section/)
     assert.match(html, /<h2[^>]*>Built with Druxt<\/h2>/)
-    assert.match(html, literal(examples().text))
-    assert.match(html, literal(examples().detail))
+    assert.match(decoded(html), literal(examples().text))
+    assert.match(decoded(html), literal(examples().detail))
     assert.match(html, /Umami demo · a Druxt site on a mock Drupal/)
     assert.match(html, /<span role="status"[^>]*>Not started<\/span>/)
     assert.match(html, /A whole Druxt site, running in this tab/)
