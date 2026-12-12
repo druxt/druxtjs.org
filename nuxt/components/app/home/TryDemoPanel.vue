@@ -72,7 +72,12 @@
         class="absolute inset-0 flex justify-center text-center p-2 sm:p-3"
         :class="status === 'poster' ? 'items-end sm:items-center' : 'items-center'"
       >
-        <img v-if="poster" :src="poster" alt="" width="760" height="560" class="absolute inset-0 w-full h-full object-cover object-top">
+        <!-- The site as a window of this width shows it: its desktop layout
+             in a wide window, where the narrow picture would be stretched. -->
+        <picture v-if="poster">
+          <source v-if="posterWide" :srcset="posterWide" media="(min-width: 1024px)" width="1920" height="720">
+          <img :src="poster" alt="" width="760" height="560" class="absolute inset-0 w-full h-full object-cover object-top">
+        </picture>
         <!-- Before the start the poster shows nearly clear, as the picture of
              what will run. Once the frame loads under it, a paler veil sets
              the picture back. The card is solid enough that the poster's own
@@ -190,6 +195,8 @@ export default {
     // The site's own image behind the poster's text, none for a demo that
     // has no image of its own.
     poster: { type: String, default: '' },
+    // The same in a wide window, none to show the one image at every width.
+    posterWide: { type: String, default: '' },
     embedSrc: { type: String, required: true },
     // The frame's permissions, lib/try-demo.js's FRAME_ALLOW.
     frameAllow: { type: String, default: '' },

@@ -56,6 +56,7 @@ Vue.component('AppHomeTryDemoPanel', Panel)
 const props = {
   title: m.DEMO.title,
   poster: m.DEMO.poster,
+  posterWide: m.DEMO.posterWide,
   embedSrc: m.embedUrl(m.DEMO),
   openHref: m.openUrl(m.DEMO),
   sourceHref: m.sourceUrl(m.DEMO),
@@ -130,6 +131,7 @@ describe('the StackBlitz addresses', () => {
   test('the poster is a file of the site', () => {
     assert.ok(m.DEMO.poster.startsWith('/images/'))
     assert.ok(existsSync(new URL(`../nuxt/static${m.DEMO.poster}`, import.meta.url)))
+    assert.ok(existsSync(new URL(`../nuxt/static${m.DEMO.posterWide}`, import.meta.url)))
   })
 })
 
@@ -351,7 +353,9 @@ describe('the page before Start is pressed', () => {
     test(`the ${variant} poster has no frame, and its only image is the site's own`, async () => {
       const html = await draw({ status: 'poster', variant })
       assert.doesNotMatch(html, /<iframe|<script|<link/)
-      assert.deepEqual(requested(html), [m.DEMO.poster])
+      assert.deepEqual(requested(html), [m.DEMO.posterWide, m.DEMO.poster])
+      // The wide picture is for a wide window alone.
+      assert.match(html, /<source srcset="[^"]*-wide\.webp" media="\(min-width: 1024px\)"/)
     })
   }
 })
@@ -1072,7 +1076,7 @@ describe('the Browser demo component', () => {
     assert.deepEqual(buttons(html), ['Start the demo'])
     assert.deepEqual(links(html)[0], ['Explore the example apps', '/how-to/example-apps'])
     assert.doesNotMatch(html, /<iframe|role="dialog"/)
-    assert.deepEqual(requested(html), [m.DEMO.poster])
+    assert.deepEqual(requested(html), [m.DEMO.posterWide, m.DEMO.poster])
   })
 
   test('with no inputs, the Umami demo and no button', async () => {

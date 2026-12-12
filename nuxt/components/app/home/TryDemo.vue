@@ -31,6 +31,7 @@
           :title="demoProject.title"
           :description="demoProject.description"
           :poster="demoProject.poster"
+          :poster-wide="demoProject.posterWide"
           :embed-src="demoLinks.embed"
           :frame-allow="frameAllow"
           :open-href="demoLinks.open"

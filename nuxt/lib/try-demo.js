@@ -48,7 +48,10 @@ export const DEMO = {
   // in the preview change as it is saved. A component that others extend,
   // as the node's card is, does not hot reload in them.
   file: 'components/druxt/entity/Teaser.vue',
+  // The site's front page as a narrow window shows it, and as a wide one
+  // does: the panel shows whichever suits the window it is in.
   poster: '/images/umami-demo-poster.webp',
+  posterWide: '/images/umami-demo-poster-wide.webp',
   title: 'Umami demo · a Druxt site on a mock Drupal',
   description: 'A whole Druxt site',
   // The embed's own options: StackBlitz's editor beside its preview, with
@@ -90,7 +93,7 @@ export const demoFor = ({ repo, branch } = {}) => {
   const named = text(repo) || DEMO.repo
   if (!REPOSITORY.test(named)) return { ...DEMO }
   if (named === DEMO.repo) return { ...DEMO, branch: text(branch) || DEMO.branch }
-  return { ...DEMO, repo: named, branch: text(branch), file: undefined, poster: '', title: named }
+  return { ...DEMO, repo: named, branch: text(branch), file: undefined, poster: '', posterWide: '', title: named }
 }
 
 /**
