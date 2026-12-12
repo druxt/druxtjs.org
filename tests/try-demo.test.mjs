@@ -704,6 +704,23 @@ describe('the panel sends each interaction through $track', () => {
     assert.equal(vm.demoContext.variant, 'phone')
   })
 
+  test('a frame that times out after the window narrowed reports the variant it started as', () => {
+    page(true)
+    const vm = component()
+    vm.startDemo()
+    vm.demoVariant = 'phone'
+    vm.send({ type: 'tick', now: vm.demo.startedAt + m.START_TIMEOUT })
+    assert.equal(vm.demo.status, 'failed')
+    assert.equal(vm.demo.reason, 'timeout')
+    assert.deepEqual(names(), ['start_try_demo', 'fail_try_demo'])
+    assert.deepEqual(
+      tracked.map(([, params]) => params.variant),
+      ['embed', 'embed']
+    )
+    // Failed, the panel is what the window is now offered.
+    assert.equal(vm.demoContext.variant, 'phone')
+  })
+
   test('the reload keeps the query of the page Start was pressed on', () => {
     page(false, '/', '?live=1')
     component().startDemo()

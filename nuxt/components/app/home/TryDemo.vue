@@ -219,13 +219,17 @@ export default {
     send(event) {
       const before = this.demo
       this.demo = next(before, event)
+      // An event that ends a frame's start, as a load or a timeout, names
+      // the variant the frame started as, not what the window is offered now.
+      const context =
+        framed(before) && this.startedVariant ? { ...this.demoContext, variant: this.startedVariant } : this.demoContext
       // A frame that loaded and a start that timed out are each sent once,
       // as the state changes. A start refused before it began is sent each
       // time, since each is a Start a reader pressed.
       if (before.status === 'starting' && this.demo.status === 'loaded')
-        this.$track(...loadTryDemoEvent(this.demoContext, Date.now() - before.startedAt))
+        this.$track(...loadTryDemoEvent(context, Date.now() - before.startedAt))
       if (this.demo.status === 'failed' && (event.type === 'fail' || before.status !== 'failed'))
-        this.$track(...failTryDemoEvent(this.demoContext, this.demo.reason))
+        this.$track(...failTryDemoEvent(context, this.demo.reason))
     },
 
     /** Puts a started or failed demo back on its poster, when its project changes under it. */
