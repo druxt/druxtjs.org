@@ -84,6 +84,21 @@ final class HomeDemoTest extends UnitTestCase {
   }
 
   /**
+   * A heading bound to a field of the page is kept as its source.
+   */
+  public function testABoundHeadingIsKept(): void {
+    $bound = ['sourceType' => 'entity-field', 'expression' => 'ℹ︎␜entity:canvas_page␝title␞␟value'];
+    $page = self::page();
+    $page[1]['inputs'] = json_encode(['heading' => $bound] + json_decode($page[1]['inputs'], TRUE));
+    $inputs = json_decode(HomeDemo::place($page, self::VERSIONS, fn (): string => 'new')[1]['inputs'], TRUE);
+    self::assertSame($bound, $inputs['heading']);
+    // An array that names no source is no input, and the demo's own is used.
+    $page[1]['inputs'] = json_encode(['heading' => ['value' => 'x']] + json_decode($page[1]['inputs'], TRUE));
+    $inputs = json_decode(HomeDemo::place($page, self::VERSIONS, fn (): string => 'new')[1]['inputs'], TRUE);
+    self::assertSame('Built with Druxt', $inputs['heading']);
+  }
+
+  /**
    * A showcase whose button an editor removed gets a demo with no button.
    */
   public function testAnEmptiedButtonStaysEmpty(): void {

@@ -124,6 +124,12 @@ export default {
     demo: initial(),
     // The same on the server and until mount, so that hydration agrees.
     demoVariant: DEMO.embed ? 'embed' : 'link',
+    // What the running frame was offered as. A window narrowed while the
+    // frame is open changes the offer, and the frame's events keep this.
+    startedVariant: null,
+    // Whether this window was reloaded for a Start that session storage did
+    // not keep.
+    reloadTried: false,
     // The panel's height in the section, kept while it is over the page.
     held: 0,
   }),
@@ -135,7 +141,11 @@ export default {
     // The frame is in the page, so the panel is at its running height.
     framed: ({ demo }) => framed(demo),
     // What every demo event names: the panel's variant, the demo and where it is.
-    demoContext: ({ demoVariant, demoProject, demo }) => ({ variant: demoVariant, demo: demoProject.repo, view: demo.view }),
+    demoContext: ({ demoVariant, startedVariant, demoProject, demo }) => ({
+      variant: (framed(demo) && startedVariant) || demoVariant,
+      demo: demoProject.repo,
+      view: demo.view,
+    }),
     demoLinks: ({ demoProject }) => ({ embed: embedUrl(demoProject), open: openUrl(demoProject), source: sourceUrl(demoProject) }),
     demoElapsed: ({ demo }) => elapsed(demo),
   },
@@ -186,6 +196,8 @@ export default {
     this.pickVariant()
     this.narrowQuery = window.matchMedia && window.matchMedia(`(max-width: ${NARROW_WIDTH - 1}px)`)
     this.narrowQuery?.addEventListener?.('change', this.pickVariant)
+
+    this.takeReloadMark()
 
     // A Start that reloaded the page to isolate it: bring the section into
     // view and carry on, once.
@@ -273,8 +285,8 @@ export default {
       const path = window.location.pathname
       // A window already reloaded for a Start that session storage did not
       // keep: a page still not isolated fails here, and is not reloaded again.
-      const tried = window.name === RELOADED_NAME
-      if (tried) window.name = ''
+      const tried = this.reloadTried
+      this.reloadTried = false
       const action = startAction({
         isolated: window.crossOriginIsolated === true,
         reloaded: reloaded || tried,
@@ -292,12 +304,24 @@ export default {
         return
       }
       this.$track(...startTryDemoEvent(this.demoContext))
-      if (reloaded) this.$track(...reloadTryDemoEvent(this.demoContext))
+      if (reloaded || tried) this.$track(...reloadTryDemoEvent(this.demoContext))
       if (action !== 'start') {
         this.send({ type: 'fail', reason: 'isolation' })
         return
       }
+      this.startedVariant = this.demoVariant
       this.send({ type: 'start', now: Date.now() })
+    },
+
+    /**
+     * Takes the mark a Start left on the window when it reloaded the page
+     * and session storage kept nothing. The mark is cleared as the page
+     * opens, so it is never read on a later page.
+     */
+    takeReloadMark() {
+      if (window.name !== RELOADED_NAME) return
+      window.name = ''
+      this.reloadTried = true
     },
 
     /**
@@ -321,7 +345,7 @@ export default {
      */
     keepStart() {
       try {
-        window.sessionStorage.setItem(START_KEY, keptStart(this.demoProject, Date.now(), this.demoPlace()))
+        window.sessionStorage.setItem(START_KEY, keptStart(this.demoProject, Date.now(), this.demoPlace(), window.location.pathname))
         return true
       } catch (e) {
         return false
@@ -338,7 +362,7 @@ export default {
     takeStart() {
       try {
         const kept = window.sessionStorage.getItem(START_KEY)
-        const action = keptStartAction(kept, this.demoProject, Date.now(), this.demoPlace())
+        const action = keptStartAction(kept, this.demoProject, Date.now(), this.demoPlace(), window.location.pathname)
         if (action === 'leave') return false
         window.sessionStorage.removeItem(START_KEY)
         return action === 'take'

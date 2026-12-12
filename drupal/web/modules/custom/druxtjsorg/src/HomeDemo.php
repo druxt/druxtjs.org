@@ -88,7 +88,10 @@ final class HomeDemo {
         // value, an address under `uri` with its options. Either is kept as
         // it was stored.
         $link = $prop === 'link_url' && is_array($value) && is_string($value['uri'] ?? NULL) && $value['uri'] !== '';
-        if ((is_string($value) && $value !== '') || $link) {
+        // An input bound to a field of the page, such as its title, is
+        // stored as its source and not as text. It is kept as it was stored.
+        $bound = is_array($value) && is_string($value['sourceType'] ?? NULL) && $value['sourceType'] !== '';
+        if ((is_string($value) && $value !== '') || $link || $bound) {
           $inputs[$prop] = $value;
         }
       }

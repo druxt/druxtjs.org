@@ -274,7 +274,7 @@ describe('what Start does', () => {
     )
     assert.match(
       source,
-      /sessionStorage\.setItem\(START_KEY, keptStart\(this\.demoProject, Date\.now\(\), this\.demoPlace\(\)\)\)/
+      /sessionStorage\.setItem\(\s*START_KEY,\s*keptStart\(this\.demoProject, Date\.now\(\), this\.demoPlace\(\), window\.location\.pathname\)\s*\)/
     )
     // The reload keeps the query, so a live render stays a live render.
     assert.match(source, /window\.location\.assign\(path \+ \(window\.location\.search \|\| ''\)\)/)
@@ -284,8 +284,9 @@ describe('what Start does', () => {
       /if \(action === 'leave'\) return false\s*\n\s*window\.sessionStorage\.removeItem\(START_KEY\)/
     )
     assert.equal(m.startValue(m.DEMO), 'druxt/druxt-drupal-mock-umami#0.x')
-    assert.equal(m.keptStart(m.DEMO, 5), 'druxt/druxt-drupal-mock-umami#0.x~0@5')
-    assert.equal(m.keptStart(m.DEMO, 5, 1), 'druxt/druxt-drupal-mock-umami#0.x~1@5')
+    assert.equal(m.keptStart(m.DEMO, 5), 'druxt/druxt-drupal-mock-umami#0.x~0~/@5')
+    assert.equal(m.keptStart(m.DEMO, 5, 1), 'druxt/druxt-drupal-mock-umami#0.x~1~/@5')
+    assert.equal(m.keptStart(m.DEMO, 5, 0, '/demo'), 'druxt/druxt-drupal-mock-umami#0.x~0~/demo@5')
   })
 
   test('a kept Start is taken by its own demo while it is recent, and dropped once it is old', () => {
@@ -301,6 +302,15 @@ describe('what Start does', () => {
     // Two panels of one demo: the Start belongs to the place it names.
     assert.equal(m.keptStartAction(m.keptStart(m.DEMO, now - 2000, 1), m.DEMO, now), 'leave')
     assert.equal(m.keptStartAction(m.keptStart(m.DEMO, now - 2000, 1), m.DEMO, now, 1), 'take')
+    // A Start kept on one page is left alone by the same demo on another.
+    assert.equal(
+      m.keptStartAction(m.keptStart(m.DEMO, now - 2000, 0, '/'), m.DEMO, now, 0, '/demo'),
+      'leave'
+    )
+    assert.equal(
+      m.keptStartAction(m.keptStart(m.DEMO, now - 2000, 0, '/demo'), m.DEMO, now, 0, '/demo'),
+      'take'
+    )
     // A value with no time, as an older page wrote it.
     assert.equal(m.keptStartAction(m.startValue(m.DEMO), m.DEMO, now), 'drop')
   })
@@ -642,22 +652,56 @@ describe('the panel sends each interaction through $track', () => {
     assert.equal(globalThis.window.name, m.RELOADED_NAME)
     // The reloaded page, still not isolated: the same window, a new panel.
     const vm = component()
+    vm.takeReloadMark()
+    // The mark is cleared as the page opens, so no later page reads it.
+    assert.equal(globalThis.window.name, '')
     assert.equal(vm.resumeStart(), false)
     vm.startDemo()
     assert.deepEqual(assigned, ['/'])
     assert.equal(vm.demo.status, 'failed')
     assert.equal(vm.demo.reason, 'isolation')
-    assert.equal(globalThis.window.name, '')
+    // The reload that happened is counted with the Start, once.
+    assert.deepEqual(names(), ['start_try_demo', 'reload_try_demo', 'fail_try_demo'])
+    vm.startDemo()
+    assert.deepEqual(assigned, ['/', '/'])
+  })
+
+  test('a mark left on the window is not read by a page that did not open with it', () => {
+    page(false)
+    const vm = component()
+    vm.takeReloadMark()
+    globalThis.window.name = m.RELOADED_NAME
+    vm.startDemo()
+    // A reload can still isolate this page, so Start reloads it.
+    assert.deepEqual(assigned, ['/'])
   })
 
   test('with no session storage, the reloaded page starts the demo once it is isolated', () => {
     page(true)
     globalThis.window.name = m.RELOADED_NAME
     const vm = component()
+    vm.takeReloadMark()
     vm.startDemo()
     assert.equal(vm.demo.status, 'starting')
     assert.equal(globalThis.window.name, '')
     assert.deepEqual(assigned, [])
+    assert.deepEqual(names(), ['start_try_demo', 'reload_try_demo'])
+  })
+
+  test("a running frame's events keep the variant it started as", () => {
+    page(true)
+    const vm = component()
+    vm.startDemo()
+    // The window narrowed while the frame was opening.
+    vm.demoVariant = 'phone'
+    vm.send({ type: 'loaded' })
+    vm.stopDemo()
+    assert.deepEqual(
+      tracked.map(([, params]) => params.variant),
+      ['embed', 'embed', 'embed']
+    )
+    // Stopped, the panel is what the window is now offered.
+    assert.equal(vm.demoContext.variant, 'phone')
   })
 
   test('the reload keeps the query of the page Start was pressed on', () => {
@@ -1092,26 +1136,36 @@ describe('the Browser demo component', () => {
     new URL('../nuxt/components/canvas/try-demo/component.yml', import.meta.url),
     'utf8'
   )
+  /**
+   * A YAML scalar's value, whichever way it is quoted. A plain one ends
+   * where a comment begins, and a quoted one may have a comment after it.
+   */
+  const scalar = (written) => {
+    const double = written.match(/^("(?:[^"\\]|\\.)*")\s*(?:#.*)?$/)
+    if (double) return JSON.parse(double[1])
+    const single = written.match(/^'((?:[^']|'')*)'\s*(?:#.*)?$/)
+    if (single) return single[1].replace(/''/g, "'")
+    return written.replace(/\s+#.*$/, '').trim()
+  }
   /** An input's example, as component.yml writes it. */
   const example = (prop) => {
     const [, written] = yml.match(new RegExp(`\\n {4}${prop}:\\n[\\s\\S]*?examples:\\n {6}- (.*)`))
-    // The value, whichever way YAML quotes it.
-    if (/^".*"$/.test(written)) return JSON.parse(written)
-    if (/^'.*'$/.test(written)) return written.slice(1, -1).replace(/''/g, "'")
-    return written
+    return scalar(written)
   }
   /** A pattern that matches a text as it is written. */
   const literal = (text) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  // The page's HTML with its character references read back to characters,
-  // so a text is compared as the reader sees it, whichever of its characters
-  // the renderer escaped.
+  // Character references read back to characters, so a text is compared as
+  // the reader sees it, whichever of its characters the renderer escaped.
   const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"' }
-  const decoded = (html) =>
+  const references = (html) =>
     html.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (reference, hex, decimal, name) => {
       if (hex) return String.fromCodePoint(parseInt(hex, 16))
       if (decimal) return String.fromCodePoint(Number(decimal))
       return NAMED[name.toLowerCase()] ?? reference
     })
+  // What a reader sees: the page's text nodes, with every tag and its
+  // attributes taken out, so a text in a title or a label does not count.
+  const decoded = (html) => references(html.replace(/<[^>]*>/g, '\n'))
   const examples = () => ({
     heading: example('heading'),
     text: example('text'),
@@ -1127,6 +1181,18 @@ describe('the Browser demo component', () => {
     const html = await render({ ...examples(), text })
     assert.doesNotMatch(html, literal(text))
     assert.match(decoded(html), literal(text))
+  })
+
+  test('a text in an attribute alone is not text a reader sees', () => {
+    assert.doesNotMatch(decoded('<p title="Food &amp; drink"></p>'), /Food & drink/)
+    assert.match(decoded('<p title="x">Food &amp; drink</p>'), /Food & drink/)
+  })
+
+  test('an example is read as YAML gives it, without a comment after it', () => {
+    assert.equal(scalar('0.x # the release line'), '0.x')
+    assert.equal(scalar('"a # b" # note'), 'a # b')
+    assert.equal(scalar("'it''s' # note"), "it's")
+    assert.equal(scalar('plain#hash'), 'plain#hash')
   })
 
   test("has the Showcase's inputs, then the repository and the branch", () => {
