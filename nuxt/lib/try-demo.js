@@ -113,30 +113,34 @@ export const startValue = ({ repo, branch }) => `${repo}#${branch || ''}`
 export const START_KEEP_MS = 30000
 
 /**
- * A Start as it is kept across the reload: the demo, and when it was pressed.
+ * A Start as it is kept across the reload: the demo, which of the page's
+ * panels it was pressed in, and when.
  *
  * @param {{ repo: string, branch?: string }} demo - The demo.
  * @param {number} now - The time, in milliseconds.
- * @returns {string} Such as `druxt/druxt-drupal-mock-umami#0.x@1765500000000`.
+ * @param {number} [place] - The panel's place among the page's panels, from 0.
+ * @returns {string} Such as `druxt/druxt-drupal-mock-umami#0.x~0@1765500000000`.
  */
-export const keptStart = (demo, now) => `${startValue(demo)}@${now}`
+export const keptStart = (demo, now, place = 0) => `${startValue(demo)}~${place}@${now}`
 
 /**
- * What a panel does with a kept Start: `take` one for its own demo that is
- * recent enough, `drop` one too old to belong to this page load, whichever
- * demo it names, and `leave` anything else for the panel it names.
+ * What a panel does with a kept Start: `take` one for its own demo and its
+ * own place that is recent enough, `drop` one too old to belong to this page
+ * load, whichever panel it names, and `leave` anything else for the panel it
+ * names. Two panels may show one demo, and the place tells them apart.
  *
  * @param {*} kept - The value from session storage.
  * @param {{ repo: string, branch?: string }} demo - The panel's demo.
  * @param {number} now - The time, in milliseconds.
+ * @param {number} [place] - The panel's place among the page's panels, from 0.
  * @returns {string} `take`, `drop` or `leave`.
  */
-export const keptStartAction = (kept, demo, now) => {
+export const keptStartAction = (kept, demo, now, place = 0) => {
   if (typeof kept !== 'string') return 'leave'
   const at = kept.lastIndexOf('@')
   const age = now - Number(kept.slice(at + 1))
   if (at < 0 || !(age >= 0 && age < START_KEEP_MS)) return 'drop'
-  return kept.slice(0, at) === startValue(demo) ? 'take' : 'leave'
+  return kept.slice(0, at) === `${startValue(demo)}~${place}` ? 'take' : 'leave'
 }
 
 /**

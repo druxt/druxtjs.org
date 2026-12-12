@@ -286,14 +286,27 @@ export default {
     },
 
     /**
+     * This panel's place among the page's demo panels, which is the same on
+     * the reloaded page. Two panels may show one demo, and the reader's
+     * Start belongs to the one they pressed it in.
+     *
+     * @returns {number} The place, from 0.
+     */
+    demoPlace() {
+      if (typeof document === 'undefined' || !this.$el) return 0
+      const panels = [...(document.querySelectorAll?.('[data-try-layout]') || [])]
+      return Math.max(0, panels.findIndex((panel) => this.$el.contains(panel)))
+    },
+
+    /**
      * Keeps a reader's Start across the reload that isolates the page, naming
-     * the demo that was started.
+     * the demo that was started and the panel it was started in.
      *
      * @returns {boolean} False when the browser keeps no session storage.
      */
     keepStart() {
       try {
-        window.sessionStorage.setItem(START_KEY, keptStart(this.demoProject, Date.now()))
+        window.sessionStorage.setItem(START_KEY, keptStart(this.demoProject, Date.now(), this.demoPlace()))
         return true
       } catch (e) {
         return false
@@ -309,7 +322,8 @@ export default {
      */
     takeStart() {
       try {
-        const action = keptStartAction(window.sessionStorage.getItem(START_KEY), this.demoProject, Date.now())
+        const kept = window.sessionStorage.getItem(START_KEY)
+        const action = keptStartAction(kept, this.demoProject, Date.now(), this.demoPlace())
         if (action === 'leave') return false
         window.sessionStorage.removeItem(START_KEY)
         return action === 'take'

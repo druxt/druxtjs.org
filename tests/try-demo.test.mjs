@@ -257,7 +257,7 @@ describe('what Start does', () => {
     )
     assert.match(
       source,
-      /sessionStorage\.setItem\(START_KEY, keptStart\(this\.demoProject, Date\.now\(\)\)\)/
+      /sessionStorage\.setItem\(START_KEY, keptStart\(this\.demoProject, Date\.now\(\), this\.demoPlace\(\)\)\)/
     )
     // The reload keeps the query, so a live render stays a live render.
     assert.match(source, /window\.location\.assign\(path \+ \(window\.location\.search \|\| ''\)\)/)
@@ -267,7 +267,8 @@ describe('what Start does', () => {
       /if \(action === 'leave'\) return false\s*\n\s*window\.sessionStorage\.removeItem\(START_KEY\)/
     )
     assert.equal(m.startValue(m.DEMO), 'druxt/druxt-drupal-mock-umami#0.x')
-    assert.equal(m.keptStart(m.DEMO, 5), 'druxt/druxt-drupal-mock-umami#0.x@5')
+    assert.equal(m.keptStart(m.DEMO, 5), 'druxt/druxt-drupal-mock-umami#0.x~0@5')
+    assert.equal(m.keptStart(m.DEMO, 5, 1), 'druxt/druxt-drupal-mock-umami#0.x~1@5')
   })
 
   test('a kept Start is taken by its own demo while it is recent, and dropped once it is old', () => {
@@ -280,6 +281,9 @@ describe('what Start does', () => {
     assert.equal(m.keptStartAction(m.keptStart(m.DEMO, now - m.START_KEEP_MS), m.DEMO, now), 'drop')
     assert.equal(m.keptStartAction(m.keptStart(other, now - m.START_KEEP_MS), m.DEMO, now), 'drop')
     assert.equal(m.keptStartAction(m.keptStart(m.DEMO, now + 5000), m.DEMO, now), 'drop')
+    // Two panels of one demo: the Start belongs to the place it names.
+    assert.equal(m.keptStartAction(m.keptStart(m.DEMO, now - 2000, 1), m.DEMO, now), 'leave')
+    assert.equal(m.keptStartAction(m.keptStart(m.DEMO, now - 2000, 1), m.DEMO, now, 1), 'take')
     // A value with no time, as an older page wrote it.
     assert.equal(m.keptStartAction(m.startValue(m.DEMO), m.DEMO, now), 'drop')
   })
@@ -642,6 +646,23 @@ describe('the panel sends each interaction through $track', () => {
     assert.equal(stored[m.START_KEY], kept)
     const other = component({ repository: 'druxt/other', branch: 'main' })
     assert.equal(other.takeStart(), true)
+    assert.deepEqual(stored, {})
+  })
+
+  test('of two panels of one demo, the one the reader started carries on after the reload', () => {
+    page(false)
+    const first = component()
+    const second = component()
+    first.demoPlace = () => 0
+    second.demoPlace = () => 1
+    second.startDemo()
+    const kept = stored[m.START_KEY]
+    page(true)
+    stored[m.START_KEY] = kept
+    assert.equal(first.resumeStart(), false)
+    assert.equal(first.demo.status, 'poster')
+    assert.equal(second.resumeStart(), true)
+    assert.equal(second.demo.status, 'starting')
     assert.deepEqual(stored, {})
   })
 
