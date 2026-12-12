@@ -77,20 +77,20 @@ const REPOSITORY = /^[\w.-]+\/[\w.-]+$/
 const text = (value) => (typeof value === 'string' && value.trim()) || undefined
 
 /**
- * The demo for the inputs an editor gave. A repository that is missing, or
- * not written as "owner/name", is the Umami demo on its own branch. The
- * Umami repository keeps its poster image and the file it opens on any
- * branch. Another repository has neither, and its panel is headed by the
+ * The demo for the inputs an editor gave. With no repository it is the Umami
+ * demo, on the branch given or its own. A repository not written as
+ * "owner/name" is the Umami demo on its own branch. The Umami repository
+ * keeps its poster image and the file it opens on any branch. Another repository has neither, and its panel is headed by the
  * repository's name.
  *
  * @param {{ repo?: string, branch?: string }} [inputs] - The editor's inputs.
  * @returns {object} The demo, shaped as DEMO.
  */
 export const demoFor = ({ repo, branch } = {}) => {
-  const named = REPOSITORY.test(text(repo) || '') ? text(repo) : null
+  const named = text(repo) || DEMO.repo
+  if (!REPOSITORY.test(named)) return { ...DEMO }
   if (named === DEMO.repo) return { ...DEMO, branch: text(branch) || DEMO.branch }
-  if (named) return { ...DEMO, repo: named, branch: text(branch), file: undefined, poster: '', title: named }
-  return { ...DEMO }
+  return { ...DEMO, repo: named, branch: text(branch), file: undefined, poster: '', title: named }
 }
 
 /**
@@ -101,6 +101,40 @@ export const demoFor = ({ repo, branch } = {}) => {
  * @returns {string} Such as `druxt/druxt-drupal-mock-umami#0.x`.
  */
 export const startValue = ({ repo, branch }) => `${repo}#${branch || ''}`
+
+/**
+ * How long a kept Start waits for the reload it was kept for. A reload that
+ * was cancelled leaves its Start behind, and a later visit must not carry it
+ * on.
+ */
+export const START_KEEP_MS = 30000
+
+/**
+ * A Start as it is kept across the reload: the demo, and when it was pressed.
+ *
+ * @param {{ repo: string, branch?: string }} demo - The demo.
+ * @param {number} now - The time, in milliseconds.
+ * @returns {string} Such as `druxt/druxt-drupal-mock-umami#0.x@1765500000000`.
+ */
+export const keptStart = (demo, now) => `${startValue(demo)}@${now}`
+
+/**
+ * What a panel does with a kept Start: `take` one for its own demo that is
+ * recent enough, `drop` one too old to belong to this page load, whichever
+ * demo it names, and `leave` anything else for the panel it names.
+ *
+ * @param {*} kept - The value from session storage.
+ * @param {{ repo: string, branch?: string }} demo - The panel's demo.
+ * @param {number} now - The time, in milliseconds.
+ * @returns {string} `take`, `drop` or `leave`.
+ */
+export const keptStartAction = (kept, demo, now) => {
+  if (typeof kept !== 'string') return 'leave'
+  const at = kept.lastIndexOf('@')
+  const age = now - Number(kept.slice(at + 1))
+  if (at < 0 || !(age >= 0 && age < START_KEEP_MS)) return 'drop'
+  return kept.slice(0, at) === startValue(demo) ? 'take' : 'leave'
+}
 
 /**
  * Whether a page at a path can be cross-origin isolated: whether the server

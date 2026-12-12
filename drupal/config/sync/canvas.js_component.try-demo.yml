@@ -37,7 +37,7 @@ props:
   repository:
     type: string
     title: Repository
-    description: 'The GitHub repository StackBlitz runs, as "owner/name". The demo runs in the page only on the front page: anywhere else, Start offers it in a new tab on StackBlitz.'
+    description: 'The GitHub repository StackBlitz runs, as "owner/name". The demo runs in the page where the server isolates the page, which is the front page and any page reached from it without a reload. On other pages Start offers it in a new tab on StackBlitz.'
     examples:
       - druxt/druxt-drupal-mock-umami
   branch:

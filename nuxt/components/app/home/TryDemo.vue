@@ -61,11 +61,12 @@ import {
   framed,
   initial,
   isolable,
+  keptStart,
+  keptStartAction,
   next,
   openUrl,
   sourceUrl,
   startAction,
-  startValue,
   variant,
 } from '~/lib/try-demo'
 import {
@@ -291,7 +292,7 @@ export default {
      */
     keepStart() {
       try {
-        window.sessionStorage.setItem(START_KEY, startValue(this.demoProject))
+        window.sessionStorage.setItem(START_KEY, keptStart(this.demoProject, Date.now()))
         return true
       } catch (e) {
         return false
@@ -300,15 +301,17 @@ export default {
 
     /**
      * Takes back a Start kept across the reload for this panel's demo, and
-     * forgets it.
+     * forgets it. A Start left by a reload that never finished is forgotten
+     * and not carried on.
      *
      * @returns {boolean} Whether there was one.
      */
     takeStart() {
       try {
-        if (window.sessionStorage.getItem(START_KEY) !== startValue(this.demoProject)) return false
+        const action = keptStartAction(window.sessionStorage.getItem(START_KEY), this.demoProject, Date.now())
+        if (action === 'leave') return false
         window.sessionStorage.removeItem(START_KEY)
-        return true
+        return action === 'take'
       } catch (e) {
         return false
       }
@@ -403,7 +406,9 @@ export default {
     },
 
     /**
-     * Escape closes the overlay, and Tab goes round inside it.
+     * Escape closes the overlay, and Tab goes round inside it. The layout's
+     * search shortcuts stop here: search would open under the overlay, which
+     * keeps the focus.
      *
      * @param {KeyboardEvent} event - The key pressed.
      */
@@ -411,6 +416,12 @@ export default {
       if (event.key === 'Escape') {
         event.preventDefault()
         this.closeOverlay()
+        return
+      }
+      const search = ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') || event.key === '/'
+      if (search) {
+        if (event.key !== '/') event.preventDefault()
+        event.stopPropagation()
         return
       }
       if (event.key !== 'Tab') return

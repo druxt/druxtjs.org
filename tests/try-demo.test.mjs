@@ -253,15 +253,33 @@ describe('what Start does', () => {
       new URL('../nuxt/components/app/home/TryDemo.vue', import.meta.url),
       'utf8'
     )
-    assert.match(source, /sessionStorage\.setItem\(START_KEY, startValue\(this\.demoProject\)\)/)
+    assert.match(
+      source,
+      /sessionStorage\.setItem\(START_KEY, keptStart\(this\.demoProject, Date\.now\(\)\)\)/
+    )
     // The reload keeps the query, so a live render stays a live render.
     assert.match(source, /window\.location\.assign\(path \+ \(window\.location\.search \|\| ''\)\)/)
     // The key is removed before the reloaded page decides.
     assert.match(
       source,
-      /getItem\(START_KEY\) !== startValue\(this\.demoProject\)\) return false\s*\n\s*window\.sessionStorage\.removeItem\(START_KEY\)/
+      /if \(action === 'leave'\) return false\s*\n\s*window\.sessionStorage\.removeItem\(START_KEY\)/
     )
     assert.equal(m.startValue(m.DEMO), 'druxt/druxt-drupal-mock-umami#0.x')
+    assert.equal(m.keptStart(m.DEMO, 5), 'druxt/druxt-drupal-mock-umami#0.x@5')
+  })
+
+  test('a kept Start is taken by its own demo while it is recent, and dropped once it is old', () => {
+    const now = 1000000
+    const other = { repo: 'druxt/quickstart' }
+    assert.equal(m.keptStartAction(null, m.DEMO, now), 'leave')
+    assert.equal(m.keptStartAction(m.keptStart(m.DEMO, now - 2000), m.DEMO, now), 'take')
+    assert.equal(m.keptStartAction(m.keptStart(other, now - 2000), m.DEMO, now), 'leave')
+    // A reload that was cancelled leaves its Start behind.
+    assert.equal(m.keptStartAction(m.keptStart(m.DEMO, now - m.START_KEEP_MS), m.DEMO, now), 'drop')
+    assert.equal(m.keptStartAction(m.keptStart(other, now - m.START_KEEP_MS), m.DEMO, now), 'drop')
+    assert.equal(m.keptStartAction(m.keptStart(m.DEMO, now + 5000), m.DEMO, now), 'drop')
+    // A value with no time, as an older page wrote it.
+    assert.equal(m.keptStartAction(m.startValue(m.DEMO), m.DEMO, now), 'drop')
   })
 })
 
@@ -575,7 +593,7 @@ describe('the panel sends each interaction through $track', () => {
     const vm = component()
     vm.startDemo()
     assert.deepEqual(assigned, ['/'])
-    assert.equal(stored[m.START_KEY], m.startValue(m.DEMO))
+    assert.equal(m.keptStartAction(stored[m.START_KEY], m.DEMO, Date.now()), 'take')
     assert.deepEqual(tracked, [])
     assert.equal(vm.demo.view, 'section')
   })
@@ -613,10 +631,11 @@ describe('the panel sends each interaction through $track', () => {
 
   test("a Start kept for another demo is left for that demo's panel", () => {
     page(true)
-    stored[m.START_KEY] = 'druxt/other#main'
+    const kept = m.keptStart({ repo: 'druxt/other', branch: 'main' }, Date.now())
+    stored[m.START_KEY] = kept
     const vm = component()
     assert.equal(vm.takeStart(), false)
-    assert.equal(stored[m.START_KEY], 'druxt/other#main')
+    assert.equal(stored[m.START_KEY], kept)
     const other = component({ repository: 'druxt/other', branch: 'main' })
     assert.equal(other.takeStart(), true)
     assert.deepEqual(stored, {})
@@ -655,7 +674,7 @@ describe('the panel sends each interaction through $track', () => {
     assert.match(source, /mounted\(\) \{[\s\S]*?if \(this\.resumeStart\(\)\)/)
     page(true)
     const vm = component()
-    stored[m.START_KEY] = m.startValue(m.DEMO)
+    stored[m.START_KEY] = m.keptStart(m.DEMO, Date.now())
     assert.equal(vm.resumeStart(), true)
     assert.deepEqual(stored, {})
     assert.equal(vm.demo.status, 'starting')
@@ -663,10 +682,20 @@ describe('the panel sends each interaction through $track', () => {
     assert.equal(vm.resumeStart(), false)
   })
 
+  test('a Start left by a reload that never finished is forgotten, and starts nothing', () => {
+    page(true)
+    const vm = component()
+    stored[m.START_KEY] = m.keptStart(m.DEMO, Date.now() - m.START_KEEP_MS - 1)
+    assert.equal(vm.resumeStart(), false)
+    assert.deepEqual(stored, {})
+    assert.equal(vm.demo.status, 'poster')
+    assert.deepEqual(tracked, [])
+  })
+
   test('a window too narrow for the frame after the reload drops the kept Start', () => {
     page(true)
     const vm = component()
-    stored[m.START_KEY] = m.startValue(m.DEMO)
+    stored[m.START_KEY] = m.keptStart(m.DEMO, Date.now())
     vm.demoVariant = 'phone'
     assert.equal(vm.resumeStart(), false)
     assert.deepEqual(stored, {})
@@ -885,6 +914,11 @@ describe('the two views', () => {
     assert.match(source, /document\.documentElement\.style\.overflow = 'hidden'/)
     // Escape closes it, and Tab goes round inside it.
     assert.match(source, /event\.key === 'Escape'[\s\S]*?this\.closeOverlay\(\)/)
+    // The layout's search shortcuts do not reach it from under the overlay.
+    assert.match(
+      source,
+      /event\.key\.toLowerCase\(\) === 'k'\) \|\| event\.key === '\/'[\s\S]*?event\.stopPropagation\(\)/
+    )
     assert.match(source, /event\.key !== 'Tab'/)
     assert.match(source, /addEventListener\('focusin', this\.onFocusin\)/)
     assert.match(source, /removeEventListener\('keydown', this\.onKeydown\)/)
@@ -923,6 +957,13 @@ describe("the editor's inputs", () => {
       'https://stackblitz.com/github/druxt/quickstart?embed=1&view=both&hideNavigation=1&corp=1'
     )
     assert.equal(m.sourceUrl(demo), 'https://github.com/druxt/quickstart')
+  })
+
+  test('a branch with no repository is the Umami demo on that branch', () => {
+    for (const repo of [undefined, '', '  ']) {
+      const demo = m.demoFor({ repo, branch: 'develop' })
+      assert.deepEqual(demo, { ...m.DEMO, branch: 'develop' })
+    }
   })
 
   test('a repository not written as owner/name is the Umami demo on its own branch', () => {
@@ -1004,7 +1045,7 @@ describe('the Browser demo component', () => {
     assert.equal(example('link_url'), '/how-to/example-apps')
     assert.equal(example('repository'), m.DEMO.repo)
     assert.equal(example('branch'), m.DEMO.branch)
-    assert.match(yml, /only on the front page/)
+    assert.match(yml, /where the server isolates the page, which is the front page/)
   })
 
   test('with its examples, the demo on its poster under the heading, text and button', async () => {
