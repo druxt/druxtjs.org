@@ -114,3 +114,7 @@ DSCN
 WCAG
 ignorecase
 srcset
+noopener
+credentialless
+COEP
+stackblitz
