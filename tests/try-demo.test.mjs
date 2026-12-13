@@ -10,6 +10,7 @@ import { afterEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { existsSync, readFileSync } from 'node:fs'
+import { load as loadYaml } from 'js-yaml'
 
 const m = await import('../nuxt/lib/try-demo.js')
 const analytics = await import('../nuxt/lib/analytics.js')
@@ -931,6 +932,19 @@ describe('the panel sends each interaction through $track', () => {
     assert.deepEqual(tracked, [])
   })
 
+  test('a reload that left the page narrow and not isolated is not tried again when the window widens', () => {
+    page(false)
+    const vm = component()
+    stored[m.START_KEY] = m.keptStart(m.DEMO, Date.now())
+    vm.demoVariant = 'phone'
+    assert.equal(vm.resumeStart(), false)
+    vm.demoVariant = 'embed'
+    vm.startDemo()
+    assert.deepEqual(assigned, [])
+    assert.equal(vm.demo.status, 'failed')
+    assert.equal(vm.demo.reason, 'isolation')
+  })
+
   test('Try again in a window that became too narrow goes back to the poster, with no new frame', () => {
     page(true)
     const vm = component()
@@ -1165,6 +1179,14 @@ describe("the editor's inputs", () => {
     assert.deepEqual(m.demoFor({ repo: 'druxt/druxt-drupal-mock-umami', branch: '0.x' }), m.DEMO)
   })
 
+  test('the Umami repository is the Umami demo however its name is cased', () => {
+    assert.deepEqual(m.demoFor({ repo: 'Druxt/Druxt-Drupal-Mock-Umami' }), m.DEMO)
+    assert.equal(
+      m.demoFor({ repo: 'DRUXT/druxt-drupal-mock-umami', branch: 'develop' }).branch,
+      'develop'
+    )
+  })
+
   test('the Umami repository on another branch keeps its poster and file', () => {
     const demo = m.demoFor({ repo: ' druxt/druxt-drupal-mock-umami ', branch: ' develop ' })
     assert.equal(demo.branch, 'develop')
@@ -1249,53 +1271,12 @@ describe('the Browser demo component', () => {
     new URL('../nuxt/components/canvas/try-demo/component.yml', import.meta.url),
     'utf8'
   )
-  // YAML's escapes in a double-quoted scalar that are one character, and
-  // the lengths of its hexadecimal ones.
-  const ESCAPES = {
-    0: '\0',
-    a: '\x07',
-    b: '\b',
-    t: '\t',
-    n: '\n',
-    v: '\v',
-    f: '\f',
-    r: '\r',
-    e: '\x1b',
-    ' ': ' ',
-    '"': '"',
-    '/': '/',
-    '\\': '\\',
-    N: '\x85',
-    _: '\xa0',
-    L: '\u2028',
-    P: '\u2029',
-  }
-  const HEX = { x: 2, u: 4, U: 8 }
   /**
-   * A YAML scalar's value, whichever way it is quoted. A plain one ends
-   * where a comment begins, and a quoted one may have a comment after it.
+   * An input's first example, read from the definition as YAML gives it, so
+   * the way a list or a string is written there does not matter.
    */
-  const scalar = (written) => {
-    const double = written.match(/^"((?:[^"\\]|\\.)*)"\s*(?:#.*)?$/)
-    if (double)
-      return double[1].replace(/\\(?:([xuU])([0-9a-fA-F]+)|(.))/g, (escape, hex, digits, char) => {
-        if (hex) {
-          const code = digits.slice(0, HEX[hex])
-          if (code.length < HEX[hex]) throw new SyntaxError(`Bad YAML escape ${escape}`)
-          return String.fromCodePoint(parseInt(code, 16)) + digits.slice(HEX[hex])
-        }
-        if (!(char in ESCAPES)) throw new SyntaxError(`Bad YAML escape ${escape}`)
-        return ESCAPES[char]
-      })
-    const single = written.match(/^'((?:[^']|'')*)'\s*(?:#.*)?$/)
-    if (single) return single[1].replace(/''/g, "'")
-    return written.replace(/\s+#.*$/, '').trim()
-  }
-  /** An input's example, as component.yml writes it. */
-  const example = (prop) => {
-    const [, written] = yml.match(new RegExp(`\\n {4}${prop}:\\n[\\s\\S]*?examples:\\n {6}- (.*)`))
-    return scalar(written)
-  }
+  const exampleIn = (definition, prop) => loadYaml(definition).props.properties[prop].examples[0]
+  const example = (prop) => exampleIn(yml, prop)
   /** A pattern that matches a text as it is written. */
   const literal = (text) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   // Character references read back to characters, so a text is compared as
@@ -1332,21 +1313,18 @@ describe('the Browser demo component', () => {
     assert.match(decoded('<p title="x">Food &amp; drink</p>'), /Food & drink/)
   })
 
-  test('an example is read as YAML gives it, without a comment after it', () => {
-    assert.equal(scalar('0.x # the release line'), '0.x')
-    assert.equal(scalar('"a # b" # note'), 'a # b')
-    assert.equal(scalar("'it''s' # note"), "it's")
-    assert.equal(scalar('plain#hash'), 'plain#hash')
+  test('an example reads the same as a block list or a flow list', () => {
+    const flow = yml.replace(/(\n {4}branch:\n[\s\S]*?examples:)\n {6}- (.*)/, '$1 [$2]')
+    assert.notEqual(flow, yml)
+    assert.equal(exampleIn(flow, 'branch'), example('branch'))
   })
 
   test("a double-quoted example's escapes are read as YAML reads them", () => {
-    assert.equal(scalar('"Druxt\\_demo"'), 'Druxt\u00a0demo')
-    assert.equal(scalar('"a\\ b\\/c\\tz"'), 'a b/c\tz')
-    assert.equal(
-      scalar('"\\x41\\u00e9\\U0001F600\\N\\L\\P\\e\\0"'),
-      'A\u00e9\u{1F600}\u0085\u2028\u2029\u001b\u0000'
+    const quoted = yml.replace(
+      /(\n {4}heading:\n[\s\S]*?examples:\n {6}- ).*/,
+      '$1"Druxt\\_demo" # note'
     )
-    assert.equal(scalar('"say \\"hi\\" \\\\ done" # note'), 'say "hi" \\ done')
+    assert.equal(exampleIn(quoted, 'heading'), 'Druxt\u00a0demo')
   })
 
   test("has the Showcase's inputs, then the repository and the branch", () => {

@@ -96,9 +96,9 @@ const text = (value) => (typeof value === 'string' && value.trim()) || undefined
  * demo, on the branch given or its own. A repository not written as
  * "owner/name", or with a `.` or `..` part, is the Umami demo on its own
  * branch. A branch with such a part is not used, and the repository's own
- * branch is. The Umami repository
- * keeps its poster image and the file it opens on any branch. Another repository has neither, and its panel is headed by the
- * repository's name.
+ * branch is. The Umami repository, however its name is cased, keeps its
+ * poster image and the file it opens on any branch. Another repository has
+ * neither, and its panel is headed by the repository's name.
  *
  * @param {{ repo?: string, branch?: string }} [inputs] - The editor's inputs.
  * @returns {object} The demo, shaped as DEMO.
@@ -107,7 +107,8 @@ export const demoFor = ({ repo, branch } = {}) => {
   const named = text(repo) || DEMO.repo
   if (!REPOSITORY.test(named) || dotted(named)) return { ...DEMO }
   const ref = text(branch) && !dotted(text(branch)) ? text(branch) : undefined
-  if (named === DEMO.repo) return { ...DEMO, branch: ref || DEMO.branch }
+  // GitHub names a repository whatever its case.
+  if (named.toLowerCase() === DEMO.repo.toLowerCase()) return { ...DEMO, branch: ref || DEMO.branch }
   return { ...DEMO, repo: named, branch: ref, file: undefined, poster: '', posterWide: '', title: named }
 }
 

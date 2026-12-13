@@ -409,14 +409,17 @@ export default {
 
     /**
      * Carries on a Start kept across the reload. The kept Start is taken
-     * first, so a page that is still not isolated fails and does not reload
-     * again. A window that became too narrow for the frame during the reload
-     * keeps its link to StackBlitz, and the Start is dropped.
+     * first, and the page is marked as the reload, so a page that is still
+     * not isolated fails and does not reload again. A window that became too
+     * narrow for the frame during the reload keeps that mark and its link to
+     * StackBlitz, and the Start is dropped.
      *
      * @returns {boolean} Whether the demo was started.
      */
     resumeStart() {
-      if (!this.takeStart() || this.demoVariant !== 'embed') return false
+      if (!this.takeStart()) return false
+      pageReload().done = true
+      if (this.demoVariant !== 'embed') return false
       this.startDemo(true)
       return true
     },

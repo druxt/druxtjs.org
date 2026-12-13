@@ -19,8 +19,8 @@ Druxt 1.0.0.
   browser window wider than that column, nine tenths of a wide window.
   Start runs the demo there, most of the window high, with StackBlitz's
   editor beside the running site, open on one of its Druxt components. Full
-  window lifts it over the page as a dialog, and Close or Escape puts it
-  back in the page, still running. Until Start is pressed the section
+  window lifts it over the page as a dialog, and Close puts it back in the
+  page, still running, as does Escape while focus is outside the frame. Until Start is pressed the section
   shows a poster from the site's own files and requests nothing from
   StackBlitz. A phone, a browser StackBlitz cannot embed the demo in, and a
   start that fails get a link that opens it on StackBlitz in a new tab. An
@@ -35,7 +35,9 @@ Druxt 1.0.0.
   and `Cross-Origin-Embedder-Policy: credentialless`, and no other page is.
   A reader who reached the front page from another page gets one reload
   when they press Start, since their page was not sent those headers. On
-  any other page, Start offers the demo on StackBlitz in a new tab.
+  any other page loaded in full, Start offers the demo on StackBlitz in a
+  new tab. A page reached from the front page without a full load is still
+  isolated, and runs the demo there.
 - GA4 events for the demo, each with the panel's `variant`, the `demo`
   repository and its `view`, `section` or `overlay`: `start_try_demo`,
   `reload_try_demo` for a start that reloaded the page, `load_try_demo` and
