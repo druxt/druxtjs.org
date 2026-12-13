@@ -466,6 +466,8 @@ describe("each state's text and links", () => {
     )
     // Covered by the poster, the frame takes no focus and no Tab.
     assert.match(html, /<iframe[^>]* inert="/)
+    // StackBlitz is sent no cookies, as from a private window.
+    assert.match(html, /<iframe[^>]* credentialless[ =>]/)
   })
 
   test('loaded, the frame fills the panel and says StackBlitz is starting it, not that it runs', async () => {

@@ -56,11 +56,15 @@
       data-try-frame
     >
       <!-- Under the poster the frame loads, and takes no focus and no Tab
-           until the poster is gone. -->
+           until the poster is gone. It is credentialless: the browser sends
+           StackBlitz no cookies, and every Start loads as it does in a
+           private window. With a profile's own cookies, a first Start was
+           refused the frame until the page was reloaded. -->
       <iframe
         v-if="framed"
         :src="embedSrc"
         :allow="frameAllow"
+        credentialless
         :inert="status !== 'loaded'"
         :title="`${title}, on StackBlitz`"
         class="absolute inset-0 block w-full h-full border-0"
