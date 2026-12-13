@@ -246,6 +246,16 @@ const LIVE_QUERY = {
 const LAYOUTS = ['page', 'site']
 
 /**
+ * Whether a page is framed. A framed page may stand alone, without the site
+ * around it, as modules/canvas-headless/layout.js decides from the request,
+ * and the stored page always has the site around it.
+ *
+ * @param {object} headers - The request's headers.
+ * @returns {boolean} True to render it live.
+ */
+const framed = (headers) => headers['sec-fetch-dest'] === 'iframe'
+
+/**
  * Whether a request's query string names a page the store does not hold.
  *
  * Such a page is rendered every time and never stored: a search is
@@ -336,7 +346,10 @@ const createHandler =
     // Only `live=1` and a page's own query keys render past the store: any
     // other query string, a campaign tag say, is the same page and gets the
     // stored copy.
-    if (!cache || /(^\?|&)live=1(&|$)/.test(search) || liveQuery(pathname, searchParams)) return live(req, res)
+    // A framed page is rendered for its frame.
+    if (!cache || /(^\?|&)live=1(&|$)/.test(search) || liveQuery(pathname, searchParams) || framed(req.headers)) {
+      return live(req, res)
+    }
 
     const page = await cache.read(pathname, String(req.headers['accept-encoding'] || ''))
     if (!page) {
