@@ -38,7 +38,7 @@
           :source-href="demoLinks.source"
           @start="startDemo()"
           @stop="stopDemo"
-          @loaded="send({ type: 'loaded' })"
+          @loaded="send({ type: 'loaded', now: clock() })"
           @lift="liftDemo"
           @close="closeOverlay"
           @open-stackblitz="trackStackblitz"

@@ -325,8 +325,9 @@ export const initial = () => ({ view: 'section', status: 'poster', startedAt: nu
  *
  * Events: `start` (with `now`) starts the demo in the section, and `fail` (with `reason`) fails it before it starts. `tick` (with
  * `now`) counts the time since the start, and fails a start that has taken
- * longer than START_TIMEOUT. `loaded` marks the frame as loaded, which means
- * StackBlitz has the demo and not that the site is ready. `lift` puts a
+ * longer than START_TIMEOUT. `loaded` (with `now`) marks the frame as loaded,
+ * which means StackBlitz has the demo and not that the site is ready. A load
+ * seen after START_TIMEOUT fails the start as a tick would. `lift` puts a
  * starting or loaded demo over the page, and `close` puts it back in the
  * section, and neither touches the demo. `stop` goes back to the poster, in
  * the section.
@@ -348,7 +349,12 @@ export const next = (state, event) => {
         return { ...state, status: 'failed', reason: 'timeout', now: event.now }
       return { ...state, now: event.now }
     case 'loaded':
-      return state.status === 'starting' ? { ...state, status: 'loaded' } : state
+      if (state.status !== 'starting') return state
+      // A load seen after the timeout times out, as a tick at that moment
+      // would, whichever of the two comes first.
+      if (typeof event.now === 'number' && event.now - state.startedAt >= START_TIMEOUT)
+        return { ...state, status: 'failed', reason: 'timeout', now: event.now }
+      return { ...state, status: 'loaded' }
     case 'lift':
       return framed(state) && state.view !== 'overlay' ? { ...state, view: 'overlay' } : state
     case 'close':

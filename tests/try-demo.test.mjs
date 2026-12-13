@@ -178,6 +178,19 @@ describe('the state machine', () => {
     assert.equal(m.next(state, { type: 'loaded' }).status, 'failed')
   })
 
+  test('a load seen after the timeout times out, before the tick that would have', () => {
+    const starting = start(m.initial())
+    const late = m.next(starting, { type: 'loaded', now: 1000 + m.START_TIMEOUT + 200 })
+    assert.equal(late.status, 'failed')
+    assert.equal(late.reason, 'timeout')
+    assert.equal(m.framed(late), false)
+    // Just inside the limit, the load is taken.
+    assert.equal(
+      m.next(starting, { type: 'loaded', now: 1000 + m.START_TIMEOUT - 1 }).status,
+      'loaded'
+    )
+  })
+
   test('a loaded demo is not timed out', () => {
     const loaded = m.next(start(m.initial()), { type: 'loaded' })
     assert.equal(m.next(loaded, { type: 'tick', now: 10 * m.START_TIMEOUT }), loaded)
@@ -947,6 +960,55 @@ describe('the panel sends each interaction through $track', () => {
     assert.equal(vm.demo.reason, 'isolation')
   })
 
+  test('Full window moves focus to Close, and closing puts it back on Full window', async () => {
+    // A document with focus and nothing else: each control takes focus when
+    // asked, and the test reads where it is.
+    const control = (name) => ({
+      name,
+      isConnected: true,
+      getClientRects: () => [{}],
+      focus() {
+        globalThis.document.activeElement = this
+      },
+    })
+    const lift = control('Full window')
+    const close = control('Close')
+    globalThis.document = {
+      activeElement: lift,
+      body: control('body'),
+      documentElement: { style: {} },
+      addEventListener() {},
+      removeEventListener() {},
+    }
+    try {
+      page(true)
+      const vm = component()
+      vm.$refs.panel = { $refs: { lift, close }, $el: { offsetHeight: 0 } }
+      vm.lift()
+      await Vue.nextTick()
+      assert.equal(globalThis.document.activeElement.name, 'Close')
+      vm.lower()
+      await Vue.nextTick()
+      assert.equal(globalThis.document.activeElement.name, 'Full window')
+
+      // An opener that is gone, as Start is once the demo runs, sends focus
+      // to Full window, and so does the body after the reload.
+      for (const opener of [
+        { ...control('Start'), isConnected: false },
+        globalThis.document.body,
+      ]) {
+        globalThis.document.activeElement = opener
+        vm.lift()
+        await Vue.nextTick()
+        vm.lower()
+        await Vue.nextTick()
+        assert.equal(globalThis.document.activeElement.name, 'Full window', opener.name)
+      }
+    } finally {
+      delete globalThis.document
+    }
+  })
+
   test('Try again in a window that became too narrow goes back to the poster, with no new frame', () => {
     page(true)
     const vm = component()
@@ -1079,6 +1141,10 @@ describe('the two views', () => {
           assert.equal(a.data === undefined, b.data === undefined)
           assert.equal((a.children || []).length, (b.children || []).length)
         }
+        // The frame itself keeps its address and its permissions, or moving
+        // the panel would navigate it.
+        assert.equal(b.data.attrs.src, a.data.attrs.src)
+        assert.equal(b.data.attrs.allow, a.data.attrs.allow)
       }
     })
   }
@@ -1148,12 +1214,6 @@ describe('the two views', () => {
       new URL('../nuxt/components/app/home/TryDemo.vue', import.meta.url),
       'utf8'
     )
-    // Focus moves in, and back to the control that lifted it.
-    assert.match(source, /this\.opener = document\.activeElement/)
-    // After the reload nothing was focused, and the body is no control to go back to.
-    assert.match(source, /opener && opener !== document\.body && opener\.isConnected/)
-    assert.match(source, /\$refs\.close/)
-    assert.match(source, /\$refs\.lift/)
     // The page behind does not scroll.
     assert.match(source, /document\.documentElement\.style\.overflow = 'hidden'/)
     // Escape closes it, and Tab goes round inside it.
@@ -1315,18 +1375,23 @@ describe('the Browser demo component', () => {
     assert.match(decoded('<p title="x">Food &amp; drink</p>'), /Food & drink/)
   })
 
+  /** A definition with one input, `branch`, whose examples are written as given. */
+  const fixture = (examples) =>
+    `props:\n  properties:\n    branch:\n      type: string\n${examples}\n`
+
   test('an example reads the same as a block list or a flow list', () => {
-    const flow = yml.replace(/(\n {4}branch:\n[\s\S]*?examples:)\n {6}- (.*)/, '$1 [$2]')
-    assert.notEqual(flow, yml)
-    assert.equal(exampleIn(flow, 'branch'), example('branch'))
+    assert.equal(
+      exampleIn(fixture("      examples:\n      - '0.x' # the release line"), 'branch'),
+      '0.x'
+    )
+    assert.equal(exampleIn(fixture("      examples: ['0.x']"), 'branch'), '0.x')
   })
 
   test("a double-quoted example's escapes are read as YAML reads them", () => {
-    const quoted = yml.replace(
-      /(\n {4}heading:\n[\s\S]*?examples:\n {6}- ).*/,
-      '$1"Druxt\\_demo" # note'
+    assert.equal(
+      exampleIn(fixture('      examples:\n      - "Druxt\\_demo" # note'), 'branch'),
+      'Druxt\u00a0demo'
     )
-    assert.equal(exampleIn(quoted, 'heading'), 'Druxt\u00a0demo')
   })
 
   test("has the Showcase's inputs, then the repository and the branch", () => {
@@ -1334,18 +1399,13 @@ describe('the Browser demo component', () => {
       new URL('../nuxt/components/canvas/showcase/component.yml', import.meta.url),
       'utf8'
     )
-    const keys = (source) => [...source.matchAll(/^ {4}([a-z_]+):$/gm)].map(([, key]) => key)
+    const inputs = (source) => loadYaml(source).props.properties
     const shared = ['heading', 'text', 'detail', 'link_text', 'link_url']
-    assert.deepEqual(keys(yml), [...shared, 'repository', 'branch'])
-    for (const key of shared) {
-      const block = (source) => source.match(new RegExp(`\\n {4}${key}:\\n((?: {6}.*\\n)+)`))[1]
-      // The same type, title and format as Showcase's.
-      const kept = (source) =>
-        block(source)
-          .split('\n')
-          .filter((line) => /^ {6}(type|title|format):/.test(line))
-      assert.deepEqual(kept(yml), kept(showcase), key)
-    }
+    assert.deepEqual(Object.keys(inputs(yml)), [...shared, 'repository', 'branch'])
+    // The same type, title and format as Showcase's, as YAML reads them.
+    const kept = ({ type, title, format }) => ({ type, title, format })
+    for (const key of shared)
+      assert.deepEqual(kept(inputs(yml)[key]), kept(inputs(showcase)[key]), key)
   })
 
   test('its examples are the Umami demo, linked to the example apps', () => {
