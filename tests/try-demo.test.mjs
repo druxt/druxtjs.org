@@ -617,6 +617,40 @@ describe('the panel sends each interaction through $track', () => {
     assert.deepEqual(assigned, [])
   })
 
+  test("the frame's timeout and its times run on the page's monotonic clock, not the wall clock", () => {
+    page(true)
+    let mono = 5000
+    globalThis.window.performance = { now: () => mono }
+    let wall = 1000000
+    Date.now = () => wall
+    const vm = component()
+    vm.startDemo()
+    // The system clock jumps a minute and more: the start has not timed out.
+    wall += 65000
+    vm.tick()
+    assert.equal(vm.demo.status, 'starting')
+    mono += 12000
+    vm.send({ type: 'loaded' })
+    wall -= 3600000
+    mono += 30000
+    vm.stopDemo()
+    assert.deepEqual(names(), ['start_try_demo', 'load_try_demo', 'stop_try_demo'])
+    assert.equal(tracked[1][1].seconds, 12)
+    assert.equal(tracked[2][1].seconds, 42)
+  })
+
+  test('a start times out when a minute has passed on the monotonic clock', () => {
+    page(true)
+    let mono = 5000
+    globalThis.window.performance = { now: () => mono }
+    const vm = component()
+    vm.startDemo()
+    mono += m.START_TIMEOUT
+    vm.tick()
+    assert.equal(vm.demo.status, 'failed')
+    assert.equal(vm.demo.reason, 'timeout')
+  })
+
   test('each move is sent only when it moves the demo', () => {
     page(true)
     const vm = component()
@@ -662,8 +696,50 @@ describe('the panel sends each interaction through $track', () => {
     assert.equal(vm.demo.reason, 'isolation')
     // The reload that happened is counted with the Start, once.
     assert.deepEqual(names(), ['start_try_demo', 'reload_try_demo', 'fail_try_demo'])
+    // Try again on the same page: the reload has been tried, so it fails
+    // again with the link, and the reload is not counted a second time.
     vm.startDemo()
-    assert.deepEqual(assigned, ['/', '/'])
+    assert.deepEqual(assigned, ['/'])
+    assert.equal(vm.demo.reason, 'isolation')
+    assert.deepEqual(names(), [
+      'start_try_demo',
+      'reload_try_demo',
+      'fail_try_demo',
+      'start_try_demo',
+      'fail_try_demo',
+    ])
+  })
+
+  test('a Start carried on after the reload, on a page still not isolated, does not reload again on Try again', () => {
+    page(false)
+    stored[m.START_KEY] = m.keptStart(m.DEMO, Date.now())
+    const vm = component()
+    assert.equal(vm.resumeStart(), true)
+    assert.equal(vm.demo.reason, 'isolation')
+    vm.startDemo()
+    assert.deepEqual(assigned, [])
+    assert.equal(vm.demo.reason, 'isolation')
+    assert.deepEqual(names(), [
+      'start_try_demo',
+      'reload_try_demo',
+      'fail_try_demo',
+      'start_try_demo',
+      'fail_try_demo',
+    ])
+  })
+
+  test('with no session storage, the reload belongs to the page, whichever panel takes its mark', () => {
+    page(false)
+    globalThis.window.name = m.RELOADED_NAME
+    // The first panel to open takes the mark; the reader presses Start in the second.
+    const first = component()
+    first.takeReloadMark()
+    const second = component()
+    second.takeReloadMark()
+    second.startDemo()
+    assert.deepEqual(assigned, [])
+    assert.equal(second.demo.reason, 'isolation')
+    assert.deepEqual(names(), ['start_try_demo', 'reload_try_demo', 'fail_try_demo'])
   })
 
   test('a mark left on the window is not read by a page that did not open with it', () => {
@@ -1122,6 +1198,26 @@ describe("the editor's inputs", () => {
     for (const repo of ['umami', 'https://github.com/druxt/x', 'a/b/c', 'a b/c'])
       assert.deepEqual(m.demoFor({ repo, branch: 'main' }), m.DEMO, repo)
   })
+
+  test('a repository with a . or .. part is the Umami demo on its own branch', () => {
+    for (const repo of ['../..', './x', 'druxt/..', 'druxt/.', '../druxt'])
+      assert.deepEqual(m.demoFor({ repo, branch: 'main' }), m.DEMO, repo)
+    // A dot inside a name is a name.
+    assert.equal(m.demoFor({ repo: 'druxt/example.app' }).repo, 'druxt/example.app')
+  })
+
+  test('a branch with a . or .. part, or an empty one, is not used', () => {
+    for (const branch of ['..', '.', 'feature/..', '../0.x', 'feature//demo', 'feature/']) {
+      const demo = m.demoFor({ repo: 'druxt/quickstart', branch })
+      assert.equal(demo.branch, undefined, branch)
+      assert.equal(m.sourceUrl(demo), 'https://github.com/druxt/quickstart', branch)
+      assert.equal(m.demoFor({ branch }).branch, m.DEMO.branch, branch)
+    }
+    assert.equal(
+      m.openUrl(m.demoFor({ repo: 'druxt/quickstart', branch: 'feature/demo.v2' })),
+      'https://stackblitz.com/github/druxt/quickstart/tree/feature/demo.v2'
+    )
+  })
 })
 
 describe('the quickstart command', () => {
@@ -1153,13 +1249,44 @@ describe('the Browser demo component', () => {
     new URL('../nuxt/components/canvas/try-demo/component.yml', import.meta.url),
     'utf8'
   )
+  // YAML's escapes in a double-quoted scalar that are one character, and
+  // the lengths of its hexadecimal ones.
+  const ESCAPES = {
+    0: '\0',
+    a: '\x07',
+    b: '\b',
+    t: '\t',
+    n: '\n',
+    v: '\v',
+    f: '\f',
+    r: '\r',
+    e: '\x1b',
+    ' ': ' ',
+    '"': '"',
+    '/': '/',
+    '\\': '\\',
+    N: '\x85',
+    _: '\xa0',
+    L: '\u2028',
+    P: '\u2029',
+  }
+  const HEX = { x: 2, u: 4, U: 8 }
   /**
    * A YAML scalar's value, whichever way it is quoted. A plain one ends
    * where a comment begins, and a quoted one may have a comment after it.
    */
   const scalar = (written) => {
-    const double = written.match(/^("(?:[^"\\]|\\.)*")\s*(?:#.*)?$/)
-    if (double) return JSON.parse(double[1])
+    const double = written.match(/^"((?:[^"\\]|\\.)*)"\s*(?:#.*)?$/)
+    if (double)
+      return double[1].replace(/\\(?:([xuU])([0-9a-fA-F]+)|(.))/g, (escape, hex, digits, char) => {
+        if (hex) {
+          const code = digits.slice(0, HEX[hex])
+          if (code.length < HEX[hex]) throw new SyntaxError(`Bad YAML escape ${escape}`)
+          return String.fromCodePoint(parseInt(code, 16)) + digits.slice(HEX[hex])
+        }
+        if (!(char in ESCAPES)) throw new SyntaxError(`Bad YAML escape ${escape}`)
+        return ESCAPES[char]
+      })
     const single = written.match(/^'((?:[^']|'')*)'\s*(?:#.*)?$/)
     if (single) return single[1].replace(/''/g, "'")
     return written.replace(/\s+#.*$/, '').trim()
@@ -1210,6 +1337,16 @@ describe('the Browser demo component', () => {
     assert.equal(scalar('"a # b" # note'), 'a # b')
     assert.equal(scalar("'it''s' # note"), "it's")
     assert.equal(scalar('plain#hash'), 'plain#hash')
+  })
+
+  test("a double-quoted example's escapes are read as YAML reads them", () => {
+    assert.equal(scalar('"Druxt\\_demo"'), 'Druxt\u00a0demo')
+    assert.equal(scalar('"a\\ b\\/c\\tz"'), 'a b/c\tz')
+    assert.equal(
+      scalar('"\\x41\\u00e9\\U0001F600\\N\\L\\P\\e\\0"'),
+      'A\u00e9\u{1F600}\u0085\u2028\u2029\u001b\u0000'
+    )
+    assert.equal(scalar('"say \\"hi\\" \\\\ done" # note'), 'say "hi" \\ done')
   })
 
   test("has the Showcase's inputs, then the repository and the branch", () => {

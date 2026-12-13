@@ -74,6 +74,16 @@ export const DEMO = {
 const REPOSITORY = /^[\w.-]+\/[\w.-]+$/
 
 /**
+ * Whether a path has a `.` or `..` part, or an empty one. An address keeps
+ * such a part as it is, and the browser resolves it away, so the link no
+ * longer names the repository or the branch it was built from.
+ *
+ * @param {string} path - A repository or a branch, such as `feature/demo`.
+ * @returns {boolean} True when a part of it is empty, `.` or `..`.
+ */
+const dotted = (path) => path.split('/').some((part) => part === '' || part === '.' || part === '..')
+
+/**
  * Trims an editor's text, with nothing written as undefined.
  *
  * @param {*} value - The text.
@@ -84,7 +94,9 @@ const text = (value) => (typeof value === 'string' && value.trim()) || undefined
 /**
  * The demo for the inputs an editor gave. With no repository it is the Umami
  * demo, on the branch given or its own. A repository not written as
- * "owner/name" is the Umami demo on its own branch. The Umami repository
+ * "owner/name", or with a `.` or `..` part, is the Umami demo on its own
+ * branch. A branch with such a part is not used, and the repository's own
+ * branch is. The Umami repository
  * keeps its poster image and the file it opens on any branch. Another repository has neither, and its panel is headed by the
  * repository's name.
  *
@@ -93,9 +105,10 @@ const text = (value) => (typeof value === 'string' && value.trim()) || undefined
  */
 export const demoFor = ({ repo, branch } = {}) => {
   const named = text(repo) || DEMO.repo
-  if (!REPOSITORY.test(named)) return { ...DEMO }
-  if (named === DEMO.repo) return { ...DEMO, branch: text(branch) || DEMO.branch }
-  return { ...DEMO, repo: named, branch: text(branch), file: undefined, poster: '', posterWide: '', title: named }
+  if (!REPOSITORY.test(named) || dotted(named)) return { ...DEMO }
+  const ref = text(branch) && !dotted(text(branch)) ? text(branch) : undefined
+  if (named === DEMO.repo) return { ...DEMO, branch: ref || DEMO.branch }
+  return { ...DEMO, repo: named, branch: ref, file: undefined, poster: '', posterWide: '', title: named }
 }
 
 /**

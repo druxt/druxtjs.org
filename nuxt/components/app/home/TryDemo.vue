@@ -85,6 +85,19 @@ import {
 } from '~/lib/analytics'
 
 /** What Tab moves between inside the panel. */
+// Where a page keeps whether it is the reload a Start asked for. It is the
+// page's, on its window, so every demo panel on the page reads the same one,
+// and a page that opens later starts without it.
+const RELOAD = Symbol.for('druxtjs:try-demo:reload')
+
+/**
+ * The page's reload: whether it is the reload a Start asked for, and whether
+ * that reload has been counted.
+ *
+ * @returns {{ done: boolean, counted: boolean }} The window's record, made on first use.
+ */
+const pageReload = () => (window[RELOAD] = window[RELOAD] || { done: false, counted: false })
+
 const FOCUSABLE = 'a[href], button:not([disabled]), iframe:not([inert]), [tabindex]:not([tabindex="-1"])'
 
 /**
@@ -127,9 +140,6 @@ export default {
     // What the running frame was offered as. A window narrowed while the
     // frame is open changes the offer, and the frame's events keep this.
     startedVariant: null,
-    // Whether this window was reloaded for a Start that session storage did
-    // not keep.
-    reloadTried: false,
     // The panel's height in the section, kept while it is over the page.
     held: 0,
   }),
@@ -154,7 +164,7 @@ export default {
     // A second's tick while the demo starts, for its elapsed time and its timeout.
     'demo.status'(status) {
       clearInterval(this.demoTimer)
-      if (status === 'starting') this.demoTimer = setInterval(() => this.send({ type: 'tick', now: Date.now() }), 1000)
+      if (status === 'starting') this.demoTimer = setInterval(() => this.tick(), 1000)
       // A control that had focus can go with the state it belonged to, as
       // the card's Stop does once the frame loads. Read before the panel is
       // drawn again, and only that focus is moved.
@@ -227,9 +237,26 @@ export default {
       // as the state changes. A start refused before it began is sent each
       // time, since each is a Start a reader pressed.
       if (before.status === 'starting' && this.demo.status === 'loaded')
-        this.$track(...loadTryDemoEvent(context, Date.now() - before.startedAt))
+        this.$track(...loadTryDemoEvent(context, this.clock() - before.startedAt))
       if (this.demo.status === 'failed' && (event.type === 'fail' || before.status !== 'failed'))
         this.$track(...failTryDemoEvent(context, this.demo.reason))
+    },
+
+    /**
+     * The time on the page's monotonic clock, which a change to the system
+     * clock does not move. The frame's start, its timeout and how long it was
+     * open are all read from it. A kept Start is not: it has to outlast the
+     * page, so it keeps the wall clock.
+     *
+     * @returns {number} Milliseconds.
+     */
+    clock() {
+      return window.performance?.now?.() ?? Date.now()
+    },
+
+    /** A second's tick while the demo starts, for its elapsed time and its timeout. */
+    tick() {
+      this.send({ type: 'tick', now: this.clock() })
     },
 
     /** Puts a started or failed demo back on its poster, when its project changes under it. */
@@ -253,7 +280,7 @@ export default {
 
     /** Stops the demo, with how long its frame had been open, and puts the panel back on its poster. */
     stopDemo() {
-      if (framed(this.demo)) this.$track(...stopTryDemoEvent(this.demoContext, Date.now() - this.demo.startedAt))
+      if (framed(this.demo)) this.$track(...stopTryDemoEvent(this.demoContext, this.clock() - this.demo.startedAt))
       this.send({ type: 'stop' })
     },
 
@@ -287,13 +314,14 @@ export default {
         return
       }
       const path = window.location.pathname
-      // A window already reloaded for a Start that session storage did not
-      // keep: a page still not isolated fails here, and is not reloaded again.
-      const tried = this.reloadTried
-      this.reloadTried = false
+      // A page that is already the reload a Start asked for, from this panel
+      // or another, fails here when it is still not isolated, and is not
+      // reloaded again, however many times Start is pressed.
+      const reload = pageReload()
+      if (reloaded) reload.done = true
       const action = startAction({
         isolated: window.crossOriginIsolated === true,
-        reloaded: reloaded || tried,
+        reloaded: reload.done,
         isolable: isolable(path),
       })
       // The Start is sent from the reloaded page, so it is counted once and
@@ -308,13 +336,17 @@ export default {
         return
       }
       this.$track(...startTryDemoEvent(this.demoContext))
-      if (reloaded || tried) this.$track(...reloadTryDemoEvent(this.demoContext))
+      // The reload is counted once, with the first Start on the reloaded page.
+      if (reload.done && !reload.counted) {
+        reload.counted = true
+        this.$track(...reloadTryDemoEvent(this.demoContext))
+      }
       if (action !== 'start') {
         this.send({ type: 'fail', reason: 'isolation' })
         return
       }
       this.startedVariant = this.demoVariant
-      this.send({ type: 'start', now: Date.now() })
+      this.send({ type: 'start', now: this.clock() })
     },
 
     /**
@@ -325,7 +357,7 @@ export default {
     takeReloadMark() {
       if (window.name !== RELOADED_NAME) return
       window.name = ''
-      this.reloadTried = true
+      pageReload().done = true
     },
 
     /**
