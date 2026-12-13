@@ -1,5 +1,5 @@
 diff --git a/dist/components/DruxtView.vue b/dist/components/DruxtView.vue
-index bf6106e..ee06376 100644
+index a107d97..48393cb 100644
 --- a/dist/components/DruxtView.vue
 +++ b/dist/components/DruxtView.vue
 @@ -127,7 +127,21 @@ export default {
@@ -175,7 +175,7 @@ index bf6106e..ee06376 100644
      /**
       * Filters update event handler.
       */
-@@ -564,6 +654,8 @@ export default {
+@@ -572,6 +662,8 @@ export default {
        mode: vm.mode,
        pager: vm.pager,
        results: vm.results,
@@ -274,7 +274,7 @@ index bc3d41f..9d26a74 100644
      },
  
 diff --git a/dist/druxt-views.esm.js b/dist/druxt-views.esm.js
-index 8ef5a72..d70fe35 100644
+index 196ef0f..8122da5 100644
 --- a/dist/druxt-views.esm.js
 +++ b/dist/druxt-views.esm.js
 @@ -50,6 +50,112 @@ async function DruxtViewsStorybook({ stories }) {
@@ -481,14 +481,15 @@ index 8ef5a72..d70fe35 100644
  const DruxtViewsPagerMixin = {
    props: {
      count: {
-@@ -333,4 +516,4 @@ const DruxtViewsViewMixin = {
+@@ -333,5 +516,5 @@ const DruxtViewsViewMixin = {
  
  DruxtViewsNuxtModule.meta = require("../package.json");
  
 -export { DruxtViewsFilterMixin, DruxtViewsFiltersMixin, DruxtViewsPagerMixin, DruxtViewsSortsMixin, DruxtViewsStore, DruxtViewsViewMixin, DruxtViewsNuxtModule as default };
 +export { DruxtViewsFilterMixin, DruxtViewsFiltersMixin, DruxtViewsPageMixin, DruxtViewsPagerMixin, DruxtViewsSortsMixin, DruxtViewsStore, DruxtViewsViewMixin, DruxtViewsNuxtModule as default, modelToLocation, normalizePage, routeToModel };
+ //# sourceMappingURL=druxt-views.esm.js.map
 diff --git a/dist/druxt-views.ssr.js b/dist/druxt-views.ssr.js
-index 96ed6b0..541ade3 100644
+index af0c2c0..fede350 100644
 --- a/dist/druxt-views.ssr.js
 +++ b/dist/druxt-views.ssr.js
 @@ -60,6 +60,112 @@ async function DruxtViewsStorybook({ stories }) {
@@ -695,7 +696,7 @@ index 96ed6b0..541ade3 100644
  const DruxtViewsPagerMixin = {
    props: {
      count: {
-@@ -345,8 +528,12 @@ DruxtViewsNuxtModule.meta = require("../package.json");
+@@ -345,9 +528,13 @@ DruxtViewsNuxtModule.meta = require("../package.json");
  
  exports.DruxtViewsFilterMixin = DruxtViewsFilterMixin;
  exports.DruxtViewsFiltersMixin = DruxtViewsFiltersMixin;
@@ -708,6 +709,7 @@ index 96ed6b0..541ade3 100644
 +exports.modelToLocation = modelToLocation;
 +exports.normalizePage = normalizePage;
 +exports.routeToModel = routeToModel;
+ //# sourceMappingURL=druxt-views.ssr.js.map
 diff --git a/templates/pages.js b/templates/pages.js
 new file mode 100644
 index 0000000..0a20df7
