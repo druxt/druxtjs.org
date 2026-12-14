@@ -57,6 +57,7 @@ Druxt 1.0.0.
 
 ### Fixed
 
+- A module's tab bar sticks right under the site header. A strip of the page showed through between them as the page scrolled.
 - A page's diff against live strikes the words a change removed beside the words that replaced them. A removal that crossed a line break in the source was struck at the end of the block, and a change inside a link, inline code or a possessive left its new words unmarked.
 
 <!-- A released entry keeps the words it was reviewed with, so a newer rule
