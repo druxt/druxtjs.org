@@ -1,5 +1,5 @@
 {
-    "_hash": "23c811e547199fb5224053da255d4b9eac21781f85fdfff879d779d42b117fa5",
+    "_hash": "c08e0b01b3782fbfdc46806d643abb298d217529fca0cb6e940ef6b92a9a9683",
     "patches": {
         "drupal/core": [
             {
@@ -50,9 +50,19 @@
         "drupal/jsonapi_node_preview": [
             {
                 "package": "drupal/jsonapi_node_preview",
-                "description": "Issue #3367724: resolve includes from the previewed entity",
-                "url": "https://git.drupalcode.org/project/jsonapi_node_preview/-/merge_requests/4.diff",
-                "sha256": "cb4051a1c809d67a58024e35805b9b5bd7dcc9c8d5e23ec9686f729dbc1fa665",
+                "description": "Issue #3601392: stop declaring includeResolver again, which Drupal 12 types (in 1.0.x, after 1.0.0-beta5)",
+                "url": "https://git.drupalcode.org/project/jsonapi_node_preview/-/commit/afd6b3562a.diff",
+                "sha256": "10a172252b0e2621420fe5e53516d3617b954f71b0d7694d7a81f66f3d20efc1",
+                "depth": 1,
+                "extra": {
+                    "provenance": "root"
+                }
+            },
+            {
+                "package": "drupal/jsonapi_node_preview",
+                "description": "Issue #3367724: resolve includes from the previewed entity (in 1.0.x, after 1.0.0-beta5)",
+                "url": "https://git.drupalcode.org/project/jsonapi_node_preview/-/commit/549d52cd15.diff",
+                "sha256": "0796a49cfb8eed146745e8dcd9d671643e0cfc8705d60c9959630514ca20f1af",
                 "depth": 1,
                 "extra": {
                     "provenance": "root"
