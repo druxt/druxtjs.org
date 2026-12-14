@@ -457,3 +457,26 @@ describe('the event log', () => {
     assert.equal(m.summariseEvent(['x'.repeat(100)]).length, 80)
   })
 })
+
+describe("Druxt's propsData in the copied markup", () => {
+  test('quotes a string so an apostrophe or backslash keeps its value', () => {
+    assert.equal(
+      m.propsDataExpression({ arguments: "O'Reilly", path: 'a\\b' }),
+      "{ arguments: 'O\\'Reilly', path: 'a\\\\b' }"
+    )
+  })
+
+  test('keeps numbers and booleans as literals, and writes an object as JSON', () => {
+    assert.equal(
+      m.propsDataExpression({ page: 2, wrapper: false, settings: { a: 1 } }),
+      '{ page: 2, wrapper: false, settings: {&quot;a&quot;:1} }'
+    )
+  })
+
+  test('encodes what would end the attribute', () => {
+    assert.equal(
+      m.propsDataExpression({ title: 'say "hi" & go' }),
+      "{ title: 'say &quot;hi&quot; &amp; go' }"
+    )
+  })
+})
