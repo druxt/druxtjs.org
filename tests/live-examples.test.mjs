@@ -439,3 +439,21 @@ describe('a live example in a docs page', () => {
       assert.equal(m.parseExampleLink(link), null, String(link))
   })
 })
+
+describe('the event log', () => {
+  test('shows an event emitted with nothing as no payload at all', () => {
+    assert.equal(m.summariseEvent([]), '')
+  })
+
+  test('keeps a payload that really is undefined or null', () => {
+    assert.equal(m.summariseEvent([undefined]), 'undefined')
+    assert.equal(m.summariseEvent([null]), 'null')
+  })
+
+  test('summarises the first argument', () => {
+    assert.equal(m.summariseEvent([{ type: 'node--page', id: 'abc' }, 'more']), 'node--page abc')
+    assert.equal(m.summariseEvent([[1, 2]]), 'Array(2)')
+    assert.equal(m.summariseEvent([{ errors: [{ status: '403', detail: 'No.' }] }]), '403 No.')
+    assert.equal(m.summariseEvent(['x'.repeat(100)]).length, 80)
+  })
+})
