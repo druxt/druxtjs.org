@@ -1,12 +1,13 @@
-// Where the live card goes on an API or module page: after the document's
-// lead, as @nuxt/content parses the generated markdown.
+// Where the live card goes on an API or module page: after the generated
+// member index, or after the document's lead, as @nuxt/content parses the
+// markdown.
 //
 //   node --test "tests/*.test.mjs"
 
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 
-const { splitLead, tocAfterLead } = await import('../nuxt/utils/content.js')
+const { splitAtMembers, splitLead, tocAfterLead } = await import('../nuxt/utils/content.js')
 
 const text = (value) => ({ type: 'text', value })
 const el = (tag, children = [], props = {}) => ({ type: 'element', tag, props, children })
@@ -84,6 +85,42 @@ describe('splitLead', () => {
 
   test('stands up without a body', () => {
     assert.deepEqual(splitLead(undefined).lead.children, [])
+  })
+})
+
+// The same page with docgen's member index, before the members themselves.
+const indexed = {
+  type: 'root',
+  children: [
+    ...apiPage.children.slice(0, -1),
+    el('ul', [
+      el('li', [el('a', [text('DruxtEntity')], { href: '#module_DruxtEntity' }), el('ul')]),
+    ]),
+    nl,
+    el('p', [el('a', [], { name: 'module_DruxtEntity.methods.getQuery' })]),
+    el('h3', [text('.getQuery(settings)')], { id: 'get-query' }),
+  ],
+}
+
+describe('splitAtMembers', () => {
+  test("ends after an API page's member index", () => {
+    const { lead, rest, ids } = splitAtMembers(indexed)
+    assert.deepEqual(tags(lead), ['p', 'h2', 'p', 'p', 'p', 'ul', 'p', 'div', 'ul'])
+    assert.deepEqual(tags(rest), ['p', 'h3'])
+    assert.deepEqual(ids, ['the-component'])
+  })
+
+  test('keeps the whole document between the two parts', () => {
+    const { lead, rest } = splitAtMembers(indexed)
+    assert.deepEqual([...lead.children, ...rest.children], indexed.children)
+  })
+
+  test('takes the lead on a page with no member index', () => {
+    assert.deepEqual(splitAtMembers(apiPage), splitLead(apiPage))
+  })
+
+  test('stands up without a body', () => {
+    assert.deepEqual(splitAtMembers(undefined).lead.children, [])
   })
 })
 

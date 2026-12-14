@@ -191,6 +191,30 @@ export const splitLead = (body) => {
   return { lead: { ...body, children: lead }, rest: { ...body, children: children.slice(at) }, ids }
 }
 
+/** Whether a node, or anything in it, links to a docgen member anchor. */
+const linksToMember = (node) => (isElement(node, 'a') && /^#module_/.test((node.props || {}).href || ''))
+  || (node.children || []).some(linksToMember)
+
+/**
+ * Split a generated API page after its member index: the list of links to
+ * its members that docgen writes ahead of the members themselves. So the
+ * page reads description, examples and index, then whatever goes between,
+ * then each member. A page with no index splits after its lead.
+ *
+ * @param {object} body - The document's body.
+ * @returns {object} The two bodies, as { lead, rest }, and the ids of the
+ *   headings before the split, as `ids`.
+ */
+export const splitAtMembers = (body) => {
+  const children = (body && body.children) || []
+  const index = children.findIndex((node) => isElement(node, 'ul') && linksToMember(node))
+  if (index === -1) return splitLead(body)
+  const lead = children.slice(0, index + 1)
+  const ids = lead.filter((node) => node.type === 'element' && /^h[1-3]$/.test(node.tag) && node.props && node.props.id)
+    .map((node) => node.props.id)
+  return { lead: { ...body, children: lead }, rest: { ...body, children: children.slice(index + 1) }, ids }
+}
+
 /**
  * A table of contents with an entry added after the lead's headings.
  *
