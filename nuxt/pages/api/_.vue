@@ -16,7 +16,7 @@
     </AppPageHeader>
 
     <!-- A component's page has the component itself, live, after its
-         description and before the reference. -->
+         description, examples and member index, before each member. -->
     <template v-if="example">
       <AppProse :document="parts.lead" />
       <section class="my-10">
@@ -36,16 +36,17 @@ import { apiDescription, apiTitle } from '~/utils/api-meta'
 import { releaseNotes } from '~/lib/release-notes'
 import { knowsComponent } from '~/utils/live-examples'
 import { isPackageRoot } from '~/components/app/icon/module'
-import { splitLead, tocAfterLead } from '~/utils/content'
+import { splitAtMembers, tocAfterLead } from '~/utils/content'
 
 /**
- * A document in two, either side of its lead.
+ * A document in two, either side of its member index, or of its lead when
+ * it has no index.
  *
  * @param {object} document - The content document.
- * @returns {object} The two documents, as { lead, rest }, and the ids of the lead's headings.
+ * @returns {object} The two documents, as { lead, rest }, and the ids of the headings before the split.
  */
 const splitDocument = (document) => {
-  const { lead, rest, ids } = splitLead(document.body)
+  const { lead, rest, ids } = splitAtMembers(document.body)
   return { lead: { ...document, body: lead }, rest: { ...document, body: rest }, ids }
 }
 
@@ -72,7 +73,7 @@ export default {
 
     store.commit('addRecent', { text: document.title, to: route.path })
     // The document's own headings, with the live card this page adds after
-    // the lead's.
+    // those before the member index.
     const isComponent = /\/components$/.test(document.dir || '') && knowsComponent(document.slug)
     store.commit(
       'setToc',
@@ -117,7 +118,7 @@ export default {
 
     source: ({ document, $config }) => apiSourceUrl(document.dir, document.slug, $config.druxtSourceRef),
 
-    /** The document either side of its lead, for the live card between them. */
+    /** The document either side of its member index, for the live card between them. */
     parts: ({ document }) => splitDocument(document),
 
     /** The component this page documents, when it has a live card. */

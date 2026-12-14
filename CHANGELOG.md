@@ -11,7 +11,7 @@ Druxt 1.0.0.
 
 ### Added
 
-- A component's live example, Try it, sits after the opening description on its API page and on its module's page, where it came after the whole reference.
+- A component's live example, Try it, sits before the reference on its API page, after the description, examples and list of members. On its module's page it follows the opening description. It used to come after the whole reference.
 - Try it lists the events the component emits, newest first, with a short form of each payload. A form's Submit is answered with an error there, as the example doesn't send changes to Drupal.
 - Druxt has a live example. It offers a module, and that module's props, which Druxt passes on as `propsData`. DruxtModule's page offers every module component, since they all extend it.
 - `/sitemap.xml` gives a `<lastmod>` for each page authored in Drupal, from the date Drupal last saved it. The generated reference pages have no date to give and stay without one.
