@@ -11568,44 +11568,44 @@ __metadata:
   languageName: node
   linkType: hard
 
-"druxt-blocks@npm:0.19.0-dev.20261213101444":
-  version: 0.19.0-dev.20261213101444
-  resolution: "druxt-blocks@npm:0.19.0-dev.20261213101444"
+"druxt-blocks@npm:0.19.0-dev.20261214030024":
+  version: 0.19.0-dev.20261214030024
+  resolution: "druxt-blocks@npm:0.19.0-dev.20261214030024"
   dependencies:
     axios: 0.35.0
     drupal-jsonapi-params: ^2.3.2
-    druxt: 0.26.0-dev.20261213101444
+    druxt: 0.26.0-dev.20261214030024
   peerDependencies:
     vue: ^2.7.14
     vuex: ^3.6.2
-  checksum: ed0329713454ce4de38089d02b4eb2d47f90ed67c72eb8710b320db18af28bc1b8ec9e1065bf9f0b98a8632d0b5aad0de0127cb6f6d90967d2ebb56e48fe77d5
+  checksum: 28be1c7e926ae291d11283184cdba05913a58b9c6e04b94b3039ff643fce816da13de16f1b436ca413e71118da13d5a4fa57dbed6758d9b776ab41fc94af2562
   languageName: node
   linkType: hard
 
-"druxt-breadcrumb@npm:0.19.0-dev.20261213101444":
-  version: 0.19.0-dev.20261213101444
-  resolution: "druxt-breadcrumb@npm:0.19.0-dev.20261213101444"
+"druxt-breadcrumb@npm:0.19.0-dev.20261214030024":
+  version: 0.19.0-dev.20261214030024
+  resolution: "druxt-breadcrumb@npm:0.19.0-dev.20261214030024"
   dependencies:
-    druxt: 0.26.0-dev.20261213101444
-    druxt-blocks: 0.19.0-dev.20261213101444
-    druxt-router: 0.33.0-dev.20261213101444
+    druxt: 0.26.0-dev.20261214030024
+    druxt-blocks: 0.19.0-dev.20261214030024
+    druxt-router: 0.33.0-dev.20261214030024
   peerDependencies:
     vue: ^2.7.14
     vuex: ^3.6.2
-  checksum: 8cef076440d9580a8deaa4830ccd493181f8ca156f905390a300fd305bc2c647b29ebbbbb35543e87c03a60cae1bc4543a8c7642a68e089b374a1ec77a7c1a16
+  checksum: 40bfef6f7dcc5ef50b675f4a20a1a694c14c9160dbe3fd3e86e62b91a3c8e1b9c469aebef20cbcdfcd040414a34f8021b70884b4d8c3102493fb9dccba8b312c
   languageName: node
   linkType: hard
 
-"druxt-entity@npm:0.30.0-dev.20261213101444":
-  version: 0.30.0-dev.20261213101444
-  resolution: "druxt-entity@npm:0.30.0-dev.20261213101444"
+"druxt-entity@npm:0.30.0-dev.20261214030024":
+  version: 0.30.0-dev.20261214030024
+  resolution: "druxt-entity@npm:0.30.0-dev.20261214030024"
   dependencies:
     deepmerge: ^4.3.1
     drupal-jsonapi-params: ^2.3.2
-    druxt: 0.26.0-dev.20261213101444
-    druxt-router: 0.33.0-dev.20261213101444
-    druxt-schema: 0.13.0-dev.20261213101444
-  checksum: ca74813b599aff9288d7f1c7bd88616342798ca06972e8bf75a428db9359d17bac2418c5c3be9f617b1ba5b4082a8082307b8cd397ee3251f5dcfa34d0aa8c8a
+    druxt: 0.26.0-dev.20261214030024
+    druxt-router: 0.33.0-dev.20261214030024
+    druxt-schema: 0.13.0-dev.20261214030024
+  checksum: 1229839c2703560a37ac50c1265139728797a0935e03ba0dd7945311fa788bfd6dee0902d77377e11494f42e21fe0e799c3f60a5745071a4793f835a273f86d0
   languageName: node
   linkType: hard
 
@@ -11623,110 +11623,110 @@ __metadata:
   languageName: node
   linkType: hard
 
-"druxt-menu@npm:0.23.0-dev.20261213101444":
-  version: 0.23.0-dev.20261213101444
-  resolution: "druxt-menu@npm:0.23.0-dev.20261213101444"
+"druxt-menu@npm:0.23.0-dev.20261214030024":
+  version: 0.23.0-dev.20261214030024
+  resolution: "druxt-menu@npm:0.23.0-dev.20261214030024"
   dependencies:
     deepmerge: ^4.3.1
     drupal-jsonapi-params: ^2.3.2
-    druxt: 0.26.0-dev.20261213101444
-    druxt-blocks: 0.19.0-dev.20261213101444
+    druxt: 0.26.0-dev.20261214030024
+    druxt-blocks: 0.19.0-dev.20261214030024
   peerDependencies:
     vue: ^2.7.14
     vuex: ^3.6.2
-  checksum: 249ac5061edc8be6677f7c5e15f959c748da3f16b5f7b2cf2fc16f86964fd6623982c02b115d0ebfccfc5e2e73c3c4e0ef0751e2c19037c87e7640d01388079e
+  checksum: a1d74c0168906bee4e218b5722451d7252dcd476da50ab0a8f23126a1c1a8acc392f261b52301dd4793312618ab657af0a65831ba603a929409454ed067e5c2b
   languageName: node
   linkType: hard
 
-"druxt-router@npm:0.33.0-dev.20261213101444":
-  version: 0.33.0-dev.20261213101444
-  resolution: "druxt-router@npm:0.33.0-dev.20261213101444"
+"druxt-router@npm:0.33.0-dev.20261214030024":
+  version: 0.33.0-dev.20261214030024
+  resolution: "druxt-router@npm:0.33.0-dev.20261214030024"
   dependencies:
     drupal-jsonapi-params: ^2.3.2
-    druxt: 0.26.0-dev.20261213101444
+    druxt: 0.26.0-dev.20261214030024
     url-parse: ^1.5.10
   peerDependencies:
     vue: ^2.7.14
     vuex: ^3.6.2
-  checksum: cb8e30752fd19119b4bf96359db771e0b41506531b50b3859a6d046ef08d230b6ddb851229a80d6633fd54fd108817872597a8d7eed01ada37032a47902818d0
+  checksum: 82827f847e421cd2c60d4809247bb4de3e55ef95b3004a8c1c0a449cc6f29ba61f486892076507c44fd2077416dfd22f54450009b1acf7408b23389699f2f62c
   languageName: node
   linkType: hard
 
-"druxt-schema@npm:0.13.0-dev.20261213101444":
-  version: 0.13.0-dev.20261213101444
-  resolution: "druxt-schema@npm:0.13.0-dev.20261213101444"
+"druxt-schema@npm:0.13.0-dev.20261214030024":
+  version: 0.13.0-dev.20261214030024
+  resolution: "druxt-schema@npm:0.13.0-dev.20261214030024"
   dependencies:
     consola: ^2.15.3
     drupal-jsonapi-params: ^2.3.2
-    druxt: 0.26.0-dev.20261213101444
+    druxt: 0.26.0-dev.20261214030024
   peerDependencies:
     vue: ^2.7.14
     vuex: ^3.6.2
-  checksum: c72e33173a7b6a3688d71dccbd7e4388a664952627e114d3b2a145ad894c470aea85d56326fd99e8f9769f198f42a34ce3966429450bafb170f70b4396b22f38
+  checksum: e13983e460bba84f2fb972234598fb6caf389b7f07c33eb2fee2e0cf5f632a9b391a023f1c2d24fee59d632d7ca828e240186d6ad17d6315455a14640e4696d8
   languageName: node
   linkType: hard
 
-"druxt-site@npm:0.16.0-dev.20261213101444":
-  version: 0.16.0-dev.20261213101444
-  resolution: "druxt-site@npm:0.16.0-dev.20261213101444"
+"druxt-site@npm:0.16.0-dev.20261214030024":
+  version: 0.16.0-dev.20261214030024
+  resolution: "druxt-site@npm:0.16.0-dev.20261214030024"
   dependencies:
     drupal-jsonapi-params: ^2.3.2
-    druxt: 0.26.0-dev.20261213101444
-    druxt-blocks: 0.19.0-dev.20261213101444
-    druxt-breadcrumb: 0.19.0-dev.20261213101444
-    druxt-entity: 0.30.0-dev.20261213101444
-    druxt-menu: 0.23.0-dev.20261213101444
-    druxt-router: 0.33.0-dev.20261213101444
-    druxt-schema: 0.13.0-dev.20261213101444
-    druxt-views: 0.24.0-dev.20261213101444
+    druxt: 0.26.0-dev.20261214030024
+    druxt-blocks: 0.19.0-dev.20261214030024
+    druxt-breadcrumb: 0.19.0-dev.20261214030024
+    druxt-entity: 0.30.0-dev.20261214030024
+    druxt-menu: 0.23.0-dev.20261214030024
+    druxt-router: 0.33.0-dev.20261214030024
+    druxt-schema: 0.13.0-dev.20261214030024
+    druxt-views: 0.24.0-dev.20261214030024
   peerDependencies:
     vue: ^2.7.14
     vuex: ^3.6.2
-  checksum: bbd4da9ec8e598ae2123147fb366ee1ca27a81469c58b2a41902427222cce5de0e3aee1f987a2e87a832bf2c5f1a5f371e99d01677f75420697d0d598c93f14f
+  checksum: 3ba56b7b6e012cb0bd906a077eeb149c941a5d797502083659d40c8dd3af237cedc2a71ab0ec4a8bd3786824647d59c088e98d128c328f0be4d3830b1196ebec
   languageName: node
   linkType: hard
 
-"druxt-views@npm:0.24.0-dev.20261213101444":
-  version: 0.24.0-dev.20261213101444
-  resolution: "druxt-views@npm:0.24.0-dev.20261213101444"
-  dependencies:
-    axios: 0.35.0
-    deepmerge: ^4.3.1
-    drupal-jsonapi-params: ^2.3.2
-    druxt: 0.26.0-dev.20261213101444
-    druxt-blocks: 0.19.0-dev.20261213101444
-    druxt-entity: 0.30.0-dev.20261213101444
-    druxt-router: 0.33.0-dev.20261213101444
-    md5: ^2.3.0
-  peerDependencies:
-    vue: ^2.7.14
-    vuex: ^3.6.2
-  checksum: ac0f78356830084e084617872cec3fb90ca100daa2742bd13135f297f8dafb9a0b1768f27f2b7578a8695b439ca2ee14b0bf57372107a296b79493c58abd5c66
-  languageName: node
-  linkType: hard
-
-"druxt-views@patch:druxt-views@npm%3A0.24.0-dev.20261213101444#./patches/druxt-views-0.24.0-dev.patch::locator=druxtjs-org%40workspace%3A.":
-  version: 0.24.0-dev.20261213101444
-  resolution: "druxt-views@patch:druxt-views@npm%3A0.24.0-dev.20261213101444#./patches/druxt-views-0.24.0-dev.patch::version=0.24.0-dev.20261213101444&hash=b9f8b6&locator=druxtjs-org%40workspace%3A."
+"druxt-views@npm:0.24.0-dev.20261214030024":
+  version: 0.24.0-dev.20261214030024
+  resolution: "druxt-views@npm:0.24.0-dev.20261214030024"
   dependencies:
     axios: 0.35.0
     deepmerge: ^4.3.1
     drupal-jsonapi-params: ^2.3.2
-    druxt: 0.26.0-dev.20261213101444
-    druxt-blocks: 0.19.0-dev.20261213101444
-    druxt-entity: 0.30.0-dev.20261213101444
-    druxt-router: 0.33.0-dev.20261213101444
+    druxt: 0.26.0-dev.20261214030024
+    druxt-blocks: 0.19.0-dev.20261214030024
+    druxt-entity: 0.30.0-dev.20261214030024
+    druxt-router: 0.33.0-dev.20261214030024
     md5: ^2.3.0
   peerDependencies:
     vue: ^2.7.14
     vuex: ^3.6.2
-  checksum: 16c0fd3a194212bf18f710aab00687ad2e508a71a692baaf9a0b7135fc32cd7cad6f1040841b2006dd8961d11f03b32d7f23d87d3b0786da789a76ccf574958c
+  checksum: ff551bae70e05d81b035cc2ca3cd9a661a52b87db3586f754ded582a4768110ef84f0303ace624faa3e6df1e3826dfa7cf72126230a803d0acf368a4a47de394
   languageName: node
   linkType: hard
 
-"druxt@npm:0.26.0-dev.20261213101444":
-  version: 0.26.0-dev.20261213101444
-  resolution: "druxt@npm:0.26.0-dev.20261213101444"
+"druxt-views@patch:druxt-views@npm%3A0.24.0-dev.20261214030024#./patches/druxt-views-0.24.0-dev.patch::locator=druxtjs-org%40workspace%3A.":
+  version: 0.24.0-dev.20261214030024
+  resolution: "druxt-views@patch:druxt-views@npm%3A0.24.0-dev.20261214030024#./patches/druxt-views-0.24.0-dev.patch::version=0.24.0-dev.20261214030024&hash=b9f8b6&locator=druxtjs-org%40workspace%3A."
+  dependencies:
+    axios: 0.35.0
+    deepmerge: ^4.3.1
+    drupal-jsonapi-params: ^2.3.2
+    druxt: 0.26.0-dev.20261214030024
+    druxt-blocks: 0.19.0-dev.20261214030024
+    druxt-entity: 0.30.0-dev.20261214030024
+    druxt-router: 0.33.0-dev.20261214030024
+    md5: ^2.3.0
+  peerDependencies:
+    vue: ^2.7.14
+    vuex: ^3.6.2
+  checksum: 77540465e774023ddebf9e55df82369b6f497adc5bc478de553a4bc7b2e5578911bfb22e6249552f65a6064c9d64659e000d06d582b1678b3f5012ea8934963f
+  languageName: node
+  linkType: hard
+
+"druxt@npm:0.26.0-dev.20261214030024":
+  version: 0.26.0-dev.20261214030024
+  resolution: "druxt@npm:0.26.0-dev.20261214030024"
   dependencies:
     "@nuxtjs/axios": ^5.13.6
     "@nuxtjs/proxy": ^2.1.0
@@ -11751,7 +11751,7 @@ __metadata:
   dependenciesMeta:
     core-js:
       optional: true
-  checksum: 667bbfcf342f7a6b317371fae4dab9401621d485cbe267b5e6e665a65a8f3048d67336cc7ca5a56e2408e28476a7643fd56d26a4cf7d8e6c5d37d99396feef56
+  checksum: ecf85e80d6aa5d088b7b1d64ede49403b5a1ed7941631780847665ce73c7c3b02c6dc8dc852aff7075a47ba05036e202c1caa192bc3ddfa21d31f5f0876b24e1
   languageName: node
   linkType: hard
 
@@ -11786,17 +11786,17 @@ __metadata:
     decoupled-drupal-mock-umami: 1.0.0-alpha.4
     dompurify: 3.5.1
     drupal-jsonapi-params: 2.3.2
-    druxt: 0.26.0-dev.20261213101444
+    druxt: 0.26.0-dev.20261214030024
     druxt-auth: "patch:druxt-auth@npm%3A0.5.1#./patches/druxt-auth-0.5.1.patch"
-    druxt-blocks: 0.19.0-dev.20261213101444
-    druxt-breadcrumb: 0.19.0-dev.20261213101444
-    druxt-entity: 0.30.0-dev.20261213101444
+    druxt-blocks: 0.19.0-dev.20261214030024
+    druxt-breadcrumb: 0.19.0-dev.20261214030024
+    druxt-entity: 0.30.0-dev.20261214030024
     druxt-layout-paragraphs: "patch:druxt-layout-paragraphs@npm%3A0.4.1#./patches/druxt-layout-paragraphs-0.4.1.patch"
-    druxt-menu: 0.23.0-dev.20261213101444
-    druxt-router: 0.33.0-dev.20261213101444
-    druxt-schema: 0.13.0-dev.20261213101444
-    druxt-site: 0.16.0-dev.20261213101444
-    druxt-views: "patch:druxt-views@npm%3A0.24.0-dev.20261213101444#./patches/druxt-views-0.24.0-dev.patch"
+    druxt-menu: 0.23.0-dev.20261214030024
+    druxt-router: 0.33.0-dev.20261214030024
+    druxt-schema: 0.13.0-dev.20261214030024
+    druxt-site: 0.16.0-dev.20261214030024
+    druxt-views: "patch:druxt-views@npm%3A0.24.0-dev.20261214030024#./patches/druxt-views-0.24.0-dev.patch"
     esbuild: 0.20.2
     github-slugger: 1.5.0
     mdast-util-to-string: ^2.0.0
