@@ -31,10 +31,13 @@ const framedBy = (req) => {
  * A page's layout. Framed by Canvas's editor, the page stands alone, so the
  * editor's outlines are the page's own. Framed by Canvas's preview, and
  * anywhere else, it has the site around it. `?layout=site` or `?layout=page`
- * picks either.
+ * picks either. A page rendered on the server with no request, as the page
+ * cache renders one through Nuxt's renderRoute, is not framed.
  */
 export default function layout({ query, req }) {
   if (LAYOUTS[query.layout]) return LAYOUTS[query.layout]
-  const framed = req ? req.headers['sec-fetch-dest'] === 'iframe' : window.self !== window.top
+  const framed = req
+    ? req.headers['sec-fetch-dest'] === 'iframe'
+    : typeof window !== 'undefined' && window.self !== window.top
   return framed && !PREVIEW.test(framedBy(req)) ? LAYOUTS.page : LAYOUTS.site
 }

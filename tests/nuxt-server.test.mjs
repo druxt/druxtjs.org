@@ -427,6 +427,29 @@ describe('createHandler', () => {
     }
   })
 
+  // Canvas's editor frames a page to show it alone, which the stored page,
+  // with the site around it, is not.
+  test('renders a framed page live, and keeps no copy of it', async () => {
+    const dir = tempDir()
+    try {
+      const cache = createPageCache({
+        dir,
+        ttl: 60000,
+        render: async () => ({ html: '<p>stored</p>' }),
+      })
+      await cache.store('/mcp')
+      await withServer(createHandler({ cache, live: live() }), async (base) => {
+        const inFrame = await request(`${base}/mcp`, { headers: { 'sec-fetch-dest': 'iframe' } })
+        assert.equal(inFrame.body, 'live')
+        assert.equal(inFrame.headers['x-docs-cache'], undefined)
+        const document = await request(`${base}/mcp`, { headers: { 'sec-fetch-dest': 'document' } })
+        assert.equal(document.body, '<p>stored</p>')
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   // The troubleshooting list keeps its area and search in the URL, so a
   // shared filtered list is its own page. Stored, every search anyone typed
   // would be a page on disk, so it is rendered live and not kept.
