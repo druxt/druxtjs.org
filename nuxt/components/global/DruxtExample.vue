@@ -296,6 +296,7 @@ import {
   pickOption,
   parseExampleLink,
   probeBackend,
+  summariseEvent,
 } from '~/utils/live-examples'
 import { COPY_STATES, copyText } from '~/utils/copy-button'
 import { createRuntime } from '~/utils/druxt-runtime'
@@ -316,29 +317,6 @@ const DECLARES_SETTINGS = ['DruxtEntity', 'DruxtEntityForm', 'DruxtView']
 const FIRST_MODULE = 'DruxtEntity'
 // The most events the log keeps.
 const EVENT_LIMIT = 20
-
-/**
- * An event's payload in one short line: its type, and what it holds.
- *
- * @param {*} payload - The event's payload.
- * @returns {string} The summary.
- */
-const summarise = (payload) => {
-  if (payload === undefined) return 'undefined'
-  if (payload === null) return 'null'
-  if (Array.isArray(payload)) return `Array(${payload.length})`
-  if (typeof payload === 'object') {
-    // A JSON:API error document: its first error.
-    const [error] = Array.isArray(payload.errors) ? payload.errors : []
-    if (error) return [error.status, error.detail || error.title].filter(Boolean).join(' ')
-    const named = [payload.type, payload.id].filter((part) => typeof part === 'string')
-    if (named.length) return named.join(' ')
-    const keys = Object.keys(payload)
-    return `{ ${keys.slice(0, 4).join(', ')}${keys.length > 4 ? ', …' : ''} }`
-  }
-  const text = JSON.stringify(payload)
-  return text.length > 80 ? `${text.slice(0, 79)}…` : text
-}
 
 // Option lists are fetched once per backend and source and shared between
 // mounts, because the component remounts when the markdown around it re-renders.
@@ -958,7 +936,7 @@ export default {
         const props = this.wraps ? { module: moduleOf(this.inner), propsData: given } : given
         const card = this
         // Druxt passes on only its module's `input`.
-        const on = Object.fromEntries((this.wraps ? ['input'] : eventsOf(name)).map((event) => [event, (payload) => card.logEvent(key, event, payload)]))
+        const on = Object.fromEntries((this.wraps ? ['input'] : eventsOf(name)).map((event) => [event, (...args) => card.logEvent(key, event, args)]))
         this.sandbox = new Vue({
           ...injected,
           $druxt: runtime.client,
@@ -995,10 +973,10 @@ export default {
       }
     },
 
-    /** One event the instance emitted, at the top of the log. */
-    logEvent(key, name, payload) {
+    /** One event the instance emitted, at the top of the log, with the arguments it was emitted with. */
+    logEvent(key, name, args) {
       if (key !== this.renderKey) return
-      this.events = [{ id: `${Date.now()}:${this.events.length}:${name}`, name, at: new Date().toLocaleTimeString(), payload: summarise(payload) }, ...this.events].slice(0, EVENT_LIMIT)
+      this.events = [{ id: `${Date.now()}:${this.events.length}:${name}`, name, at: new Date().toLocaleTimeString(), payload: summariseEvent(args) }, ...this.events].slice(0, EVENT_LIMIT)
     },
 
     /** Take the mounted instance down with its runtime. */
