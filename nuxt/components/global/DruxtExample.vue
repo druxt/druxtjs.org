@@ -44,10 +44,10 @@
 
     <!-- A reader's Drupal: its origin, checked for what it offers before it is used. -->
     <form v-if="live && customOpen" class="flex flex-wrap items-center gap-2 px-3.5 pb-2.5 text-sm" data-testid="custom-backend" @submit.prevent="useCustom">
-      <input v-model="customInput" type="url" aria-label="The origin of your Drupal" placeholder="https://drupal.example" class="input input-sm input-bordered h-[30px] min-h-0 rounded-md w-full sm:w-[260px] font-mono text-base lg:text-[12.5px]" :disabled="customBusy" />
+      <input v-model="customInput" type="url" @input="customLinked = false" aria-label="The origin of your Drupal" placeholder="https://drupal.example" class="input input-sm input-bordered h-[30px] min-h-0 rounded-md w-full sm:w-[260px] font-mono text-base lg:text-[12.5px]" :disabled="customBusy" />
       <button type="submit" class="btn btn-sm btn-outline h-[30px] min-h-0" :disabled="customBusy || !customInput">{{ customBusy ? 'Checking' : 'Use it' }}</button>
       <p class="basis-full text-[11.5px]" :class="customError ? 'text-error' : 'text-base-content/70'" role="status">
-        {{ customError || 'The browser talks to it directly, so it has to allow this origin (CORS in its services.yml). What it lacks greys out the components that need it.' }}
+        {{ customError || (customLinked ? 'A link filled this in. Use it only if you trust that site: what it sends shows on this page.' : '') || 'The browser talks to it directly, so it has to allow this origin (CORS in its services.yml). What it lacks greys out the components that need it.' }}
       </p>
     </form>
     <!-- Why a backend is greyed out: the option's title, said in text. -->
@@ -266,6 +266,7 @@ import {
 import { COPY_STATES, copyText } from '~/utils/copy-button'
 import { createRuntime } from '~/utils/druxt-runtime'
 import { mockAdapter } from '~/utils/mock-backend'
+import { SANITIZE, cleanUntrusted } from '~/utils/untrusted'
 import mutations from '~/store/mutations'
 
 // The props every module component shares. `value` and `settings` are
@@ -310,6 +311,8 @@ export default {
       custom: null,
       customOpen: false,
       customInput: '',
+      // Whether a link filled the origin in, rather than the reader.
+      customLinked: false,
       customBusy: false,
       customError: '',
       values: {},
@@ -498,11 +501,8 @@ export default {
       this.readUrl(parseExampleLink(this.link) || {})
     }
     if (this.placement === 'playground') this.readUrl(this.$route.query || {})
-    if (this.customInput) {
-      this.customOpen = true
-      await this.useCustom()
-      if (this.backend === 'custom') return
-    }
+    // A Drupal a link names is filled in, and the reader chooses to load it.
+    if (this.customInput) this.customOpen = true
     if (this.name) {
       this.reset()
       this.track('example_component')
@@ -526,8 +526,11 @@ export default {
       const { component, backend, wrapper, ...rest } = query
       if (component && COMPONENTS[component]) this.name = component
       if (backend && BACKENDS[backend]) this.backend = backend
-      // A reader's Drupal in a shared link: probed once the card is up.
-      if (backend && /^https?:\/\//.test(backend)) this.customInput = backend
+      // A reader's Drupal in a shared link: filled in, for the reader to load.
+      if (backend && /^https?:\/\//.test(backend)) {
+        this.customInput = backend
+        this.customLinked = true
+      }
       this.initial = { ...rest, ...(wrapper === 'false' ? { wrapper: false } : {}) }
     },
 
@@ -835,6 +838,14 @@ export default {
           this.requests.push(`${(config.method || 'get').toUpperCase()} /${url.replace(/^https?:\/\/[^/]+/, '').replace(/^\/+/, '')}`)
           return config
         })
+        // A reader's Drupal is not this site's to trust: its markup is cleaned
+        // before Druxt renders any of it here.
+        if (this.backend === 'custom') {
+          const { default: DOMPurify } = await import('dompurify')
+          if (key !== this.renderKey) return
+          const sanitize = DOMPurify.isSupported ? (html) => DOMPurify.sanitize(html, SANITIZE) : null
+          runtime.axios.interceptors.response.use((response) => ({ ...response, data: cleanUntrusted(response.data, sanitize) }))
+        }
         this.primed = true
         await this.$nextTick()
         if (key !== this.renderKey || !this.$refs.mount) return

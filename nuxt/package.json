@@ -31,6 +31,7 @@
     "decoupled-drupal-mock-haven": "1.0.0-alpha.4",
     "decoupled-drupal-mock-mercury": "1.0.0-alpha.4",
     "decoupled-drupal-mock-umami": "1.0.0-alpha.4",
+    "dompurify": "3.5.1",
     "drupal-jsonapi-params": "2.3.2",
     "druxt": "0.25.2",
     "druxt-auth": "patch:druxt-auth@npm%3A0.5.1#./patches/druxt-auth-0.5.1.patch",
