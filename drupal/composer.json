@@ -164,7 +164,8 @@
                 "Expose the theme's regions, and let a consumer select its theme": "https://github.com/Decipher/decoupled_settings/pull/15.diff"
             },
             "drupal/jsonapi_node_preview": {
-                "Issue #3367724: resolve includes from the previewed entity": "https://git.drupalcode.org/project/jsonapi_node_preview/-/merge_requests/4.diff"
+                "Issue #3601392: stop declaring includeResolver again, which Drupal 12 types (in 1.0.x, after 1.0.0-beta5)": "https://git.drupalcode.org/project/jsonapi_node_preview/-/commit/afd6b3562a.diff",
+                "Issue #3367724: resolve includes from the previewed entity (in 1.0.x, after 1.0.0-beta5)": "https://git.drupalcode.org/project/jsonapi_node_preview/-/commit/549d52cd15.diff"
             },
             "drupal/druxt": {
                 "Stand aside for a path the wildcard resolver cannot rebuild, so the entity resolver answers it": "patches/druxt-wildcard-stands-aside.patch"

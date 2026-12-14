@@ -65,6 +65,20 @@ in the prose lint does not rewrite the record. Vale reads the Unreleased
 section only. -->
 <!-- vale off -->
 
+## [0.23.1] - 2026-12-14
+
+### Security
+
+- The Try it card treats a reader's own Drupal as untrusted. Its content is
+  sanitised before it renders, and a link with a Drupal address in it fills
+  in the card's form rather than loading that Drupal.
+
+### Fixed
+
+- The backend builds again. JSON:API Node Preview's include fix was merged
+  upstream, so the backend takes it from its two upstream commits, where it
+  took it from the merge request.
+
 ## [0.23.0] - 2026-12-09
 
 ### Changed
