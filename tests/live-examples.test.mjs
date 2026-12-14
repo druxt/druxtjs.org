@@ -245,7 +245,24 @@ describe('demo defaults', () => {
 describe('pages', () => {
   test('a module page lists the package components that render on their own', () => {
     assert.deepEqual(m.liveComponentsOf('blocks'), ['DruxtBlock', 'DruxtBlockRegion'])
-    assert.deepEqual(m.liveComponentsOf('druxt'), [])
+    // Druxt renders any of them, from a module and its props.
+    assert.deepEqual(m.liveComponentsOf('druxt'), ['Druxt'])
+  })
+
+  test('Druxt takes a module by its name in kebab case', () => {
+    assert.equal(m.moduleOf('DruxtEntity'), 'entity')
+    assert.equal(m.moduleOf('DruxtBlockRegion'), 'block-region')
+    assert.equal(m.moduleOf('DruxtEntityForm'), 'entity-form')
+  })
+
+  test('every module component emits input, and a form its submit, reset and error too', () => {
+    assert.deepEqual(m.eventsOf('DruxtMenu'), ['input'])
+    assert.deepEqual(m.eventsOf('DruxtEntityForm'), ['input', 'submit', 'reset', 'error'])
+  })
+
+  test("DruxtModule's page offers every module component", () => {
+    assert.equal(m.CONTEXT_ONLY.DruxtModule.picker, true)
+    assert.equal(m.knowsComponent('Druxt'), true)
   })
 
   test('a component of any tier belongs with its parent package', () => {
