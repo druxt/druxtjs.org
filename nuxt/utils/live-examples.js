@@ -507,6 +507,15 @@ export const COMPONENTS = {
     ],
   },
 
+  // Druxt renders any module component from `module` and `propsData`: the
+  // card picks a module, then shows that module's own controls.
+  Druxt: {
+    story: null,
+    args: [],
+    wraps: true,
+    props: [],
+  },
+
   DruxtSite: {
     story: 'druxt-site-druxtsite--default',
     args: [],
@@ -516,6 +525,19 @@ export const COMPONENTS = {
     ],
   },
 }
+
+/**
+ * The events each component emits, as its API page documents them. Every
+ * module component emits `input` with its data; a form also emits `submit`,
+ * `reset` and `error`.
+ */
+export const EVENTS = {
+  DruxtEntityForm: ['input', 'submit', 'reset', 'error'],
+}
+export const eventsOf = (name) => EVENTS[name] || ['input']
+
+/** The `module` Druxt takes for a module component: DruxtBlockRegion is `block-region`. */
+export const moduleOf = (name) => String(name || '').replace(/^Druxt/, '').replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()
 
 /** The wrapper prop, the last row on every component: through Druxt's wrapper, or the data only. */
 export const WRAPPER_PROP = {
@@ -545,8 +567,8 @@ export const CONTEXT_ONLY = {
   DruxtEntityFormButtons: { parent: 'DruxtEntityForm' },
   DruxtRouterEntity: { parent: 'DruxtRouter' },
   DruxtRouterView: { parent: 'DruxtRouter' },
-  Druxt: { reason: "Druxt's own machinery" },
-  DruxtModule: { reason: 'The base every module component extends' },
+  // The base every module component extends: its card offers them all.
+  DruxtModule: { picker: true },
   DruxtWrapper: { reason: 'What Druxt renders when nothing else matches' },
   DruxtDebug: { reason: 'Development output' },
   DruxtDevelTemplate: { reason: 'Development output' },
@@ -580,6 +602,7 @@ export const PACKAGES = {
   DruxtBreadcrumb: 'breadcrumb',
   DruxtRouter: 'router',
   DruxtSite: 'site',
+  Druxt: 'druxt',
 }
 
 /** The API page for a tier-1 component. */
