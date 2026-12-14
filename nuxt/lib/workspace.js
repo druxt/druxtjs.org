@@ -136,4 +136,24 @@ const applyWorkspace = (headers, { signedIn, workspace, url, baseURL }) => {
   return headers
 }
 
-module.exports = { COOKIE, HEADER, MAX_AGE, applyWorkspace, hasBearer, hasToken, isContentRequest, isWorkspaceId, readWorkspace, workspaceCookie }
+/**
+ * Reads the site in a workspace, or live for null, without a reload.
+ *
+ * The choice is kept in the cookie and the store, so the next request
+ * carries it, and Druxt's caches are cleared. Each Druxt component on the
+ * page then fetches again, in the workspace.
+ *
+ * @param {object} context - What it changes.
+ * @param {object} context.store - The Vuex store.
+ * @param {string|null} context.id - The workspace id, or null for live.
+ * @param {Function} context.setCookie - Keeps a `document.cookie` assignment.
+ * @param {boolean} [context.secure] - Whether the page is served over HTTPS.
+ * @returns {Promise<void>} Settles once the caches are cleared.
+ */
+const readIn = async ({ store, id, setCookie, secure = false }) => {
+  setCookie(workspaceCookie(id, secure))
+  store.commit('setEditorWorkspace', isWorkspaceId(id) ? id : null)
+  await store.dispatch('druxt/clearCache')
+}
+
+module.exports = { COOKIE, HEADER, MAX_AGE, applyWorkspace, hasBearer, hasToken, isContentRequest, isWorkspaceId, readIn, readWorkspace, workspaceCookie }

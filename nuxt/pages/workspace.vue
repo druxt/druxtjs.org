@@ -11,7 +11,7 @@
     <template v-else-if="!workspace">
       <span class="wsr-chip live"><span class="wsr-dot" />Live site</span>
       <h1 class="wsr-h">You are reading the live site</h1>
-      <p class="wsr-sum">Choose a workspace to review what it changes. The site reloads in that workspace.</p>
+      <p class="wsr-sum">Choose a workspace to review what it changes. The site switches to that workspace.</p>
       <ul v-if="workspaces.length" class="wsr-choices" data-testid="workspace-choices">
         <li v-for="choice of workspaces" :key="choice.id">
           <button type="button" class="wsr-choice" @click="choose(choice.id)">
@@ -85,7 +85,7 @@
 </template>
 
 <script>
-import { workspaceCookie } from '~/lib/workspace'
+import { readIn } from '~/lib/workspace'
 import {
   NO_FILTERS,
   STATUSES,
@@ -189,10 +189,15 @@ export default {
       }
     },
 
-    /** Reads the site in a workspace, the way the editor bar does: a fresh load. */
-    choose(id) {
-      document.cookie = workspaceCookie(id, window.location.protocol === 'https:')
-      window.location.reload()
+    /** Reads the site in a workspace, the way the editor bar does, and lists its changes. */
+    async choose(id) {
+      await readIn({
+        store: this.$store,
+        id,
+        setCookie: (cookie) => (document.cookie = cookie),
+        secure: window.location.protocol === 'https:',
+      })
+      this.$fetch()
     },
 
     /** Applies the filters, in the query string so a return trip keeps them. */
