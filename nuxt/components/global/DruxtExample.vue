@@ -296,6 +296,7 @@ import {
   pickOption,
   parseExampleLink,
   probeBackend,
+  propsDataExpression,
   summariseEvent,
 } from '~/utils/live-examples'
 import { COPY_STATES, copyText } from '~/utils/copy-button'
@@ -453,9 +454,8 @@ export default {
 
     snippet: ({ name, renderProps, wrapper, wraps, inner }) => {
       if (wraps) {
-        const data = Object.entries({ ...renderProps, ...(wrapper ? {} : { wrapper: false }) })
-          .map(([k, v]) => `${k}: ${typeof v === 'string' ? `'${v}'` : v}`)
-        return `<Druxt module="${moduleOf(inner)}"${data.length ? ` :props-data="{ ${data.join(', ')} }"` : ''} />`
+        const data = { ...renderProps, ...(wrapper ? {} : { wrapper: false }) }
+        return `<Druxt module="${moduleOf(inner)}"${Object.keys(data).length ? ` :props-data="${propsDataExpression(data)}"` : ''} />`
       }
       const attrs = Object.entries(renderProps).map(([k, v]) =>
         typeof v === 'boolean' || typeof v === 'number' ? `:${k}="${v}"` : `${k}="${v}"`,
@@ -527,7 +527,7 @@ export default {
 
   watch: {
     component(value) {
-      this.name = value
+      this.name = value === 'DruxtModule' ? FIRST_MODULE : value
     },
     name() {
       if (this.wraps && !this.inner) this.inner = FIRST_MODULE

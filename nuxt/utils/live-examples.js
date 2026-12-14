@@ -657,3 +657,22 @@ const summarise = (payload) => {
  * @returns {string} The summary of the first, or '' when there are none.
  */
 export const summariseEvent = (args) => (args.length ? summarise(args[0]) : '')
+
+/** A value as a JavaScript literal: a string single-quoted and escaped, an object as JSON. */
+const literal = (value) => {
+  if (typeof value === 'string') return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}'`
+  if (value && typeof value === 'object') return JSON.stringify(value)
+  return String(value)
+}
+
+/**
+ * Druxt's `propsData` as the expression of a double-quoted `:props-data`
+ * attribute, for the markup a reader copies.
+ *
+ * @param {object} props - The module's props and their values.
+ * @returns {string} The object literal, encoded for the attribute.
+ */
+export const propsDataExpression = (props) =>
+  `{ ${Object.entries(props).map(([key, value]) => `${key}: ${literal(value)}`).join(', ')} }`
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
