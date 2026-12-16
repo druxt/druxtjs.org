@@ -14,6 +14,16 @@ in the prose lint does not rewrite the record. Vale reads the Unreleased
 section only. -->
 <!-- vale off -->
 
+## [0.23.2] - 2026-12-16
+
+### Security
+
+- The backend takes the Drupal core and contributed module security releases
+  of December 2026. Drupal core moves to 11.5.1 for SA-CORE-2026-019 and
+  SA-CORE-2026-020, JSON:API Resources to 1.10.0 for SA-CONTRIB-2026-0417,
+  and Coffee to 2.0.2. The libraries the backend runs on take the releases
+  that close their advisories.
+
 ## [0.23.1] - 2026-12-14
 
 ### Security
