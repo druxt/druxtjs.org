@@ -9,10 +9,10 @@ dependencies:
     - field.field.node.docs_issue.field_issue_search_text
     - field.field.node.docs_issue.field_weight
     - node.type.docs_issue
+    - workflows.workflow.editorial
   module:
     - content_moderation
     - layout_paragraphs
-    - maxlength
 id: node.docs_issue.default
 targetEntityType: node
 bundle: docs_issue

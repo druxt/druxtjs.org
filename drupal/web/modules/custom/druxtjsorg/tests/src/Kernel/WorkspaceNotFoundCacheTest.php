@@ -119,7 +119,10 @@ final class WorkspaceNotFoundCacheTest extends KernelTestBase {
     self::assertSame('MISS', $live->headers->get('X-Drupal-Dynamic-Cache'));
     self::assertSame('HIT', $this->request(NULL)->headers->get('X-Drupal-Dynamic-Cache'));
 
-    self::assertSame('MISS', $this->request('stage')->headers->get('X-Drupal-Dynamic-Cache'));
+    // Drupal 11.5 varies a workspace response by user, which Dynamic Page
+    // Cache won't store, so it reports UNCACHEABLE where 11.4 reported MISS.
+    // Either way the live 404 isn't served.
+    self::assertContains($this->request('stage')->headers->get('X-Drupal-Dynamic-Cache'), ['MISS', 'UNCACHEABLE (poor cacheability)']);
   }
 
   /**

@@ -165,9 +165,12 @@ final class ConsumerScopedResourcesTest extends KernelTestBase {
     $this->config('druxtjsorg.settings')
       ->set('consumer_resources', ['druxtjs_org' => ['user_role--user_role']])
       ->save();
+    // Core recognises a JSON:API route by its flag, as of 11.4.15 and
+    // 11.5.1, so a route that only names the JSON:API controller isn't one.
     $route = new Route('/jsonapi/menu/menu', [
       RouteObjectInterface::CONTROLLER_NAME => Routes::CONTROLLER_SERVICE_NAME . ':getCollection',
-      'resource_type' => 'menu--menu',
+      Routes::JSON_API_ROUTE_FLAG_KEY => TRUE,
+      Routes::RESOURCE_TYPE_KEY => 'menu--menu',
     ], [], [], '', [], ['GET']);
     $request = Request::create('/jsonapi/menu/menu');
     $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, $route);
