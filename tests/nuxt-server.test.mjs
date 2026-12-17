@@ -467,7 +467,8 @@ describe('createHandler', () => {
       await withServer(createHandler({ cache, live: live() }), async (base) => {
         for (const url of [
           '/how-to/troubleshooting?area=backend',
-          '/how-to/troubleshooting/cors?q=cors+policy',
+          '/how-to/troubleshooting/cors?filter[q]=cors+policy',
+          '/how-to/troubleshooting?filter%5Bq%5D=cors',
         ]) {
           const filtered = await request(`${base}${url}`)
           assert.equal(filtered.body, 'live', url)
@@ -486,9 +487,9 @@ describe('createHandler', () => {
     }
   })
 
-  test("lists the troubleshooting list's own query keys, as its views page names them", async () => {
-    const { AREA_KEY, ISSUES_PAGE, ISSUES_PATH } = await import('../nuxt/utils/issues.js')
-    const keys = [AREA_KEY, ...Object.values(ISSUES_PAGE.filters).map((filter) => filter.query)]
+  test("lists the troubleshooting list's own query keys: its area and its view's filters", async () => {
+    const { AREA_KEY, ISSUES_PATH, VIEW_FILTERS } = await import('../nuxt/utils/issues.js')
+    const keys = [AREA_KEY, ...VIEW_FILTERS.map((id) => `filter[${id}]`)]
     assert.deepEqual(Object.keys(LIVE_QUERY), [ISSUES_PATH])
     assert.deepEqual([...LIVE_QUERY[ISSUES_PATH]].sort(), keys.sort())
   })

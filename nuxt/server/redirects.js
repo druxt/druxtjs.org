@@ -77,6 +77,33 @@ const HOST_PATHS = {
 }
 
 /**
+ * The troubleshooting search's old query key and its new one. The search is
+ * the docs_issues view's exposed filter, which DruxtView keeps in the URL as
+ * `filter[q]`. A link shared while the key was `q` is sent on to it.
+ */
+const SEARCH_PATH = '/how-to/troubleshooting'
+const OLD_SEARCH_KEY = 'q'
+const SEARCH_KEY = 'filter[q]'
+
+/**
+ * The query string with an old search key renamed, or null when it has none.
+ *
+ * @param {string} path - The request path, without a trailing slash.
+ * @param {string} search - The query string, with its `?`.
+ * @returns {string|null} The new query string.
+ */
+const renamedSearch = (path, search) => {
+  if (path !== SEARCH_PATH && !path.startsWith(`${SEARCH_PATH}/`)) return null
+  const params = new URLSearchParams(search)
+  if (!params.has(OLD_SEARCH_KEY) || params.has(SEARCH_KEY)) return null
+  const value = params.get(OLD_SEARCH_KEY)
+  params.delete(OLD_SEARCH_KEY)
+  if (value.trim()) params.set(SEARCH_KEY, value)
+  const query = params.toString().replace(/%5B/gi, '[').replace(/%5D/gi, ']')
+  return query ? `?${query}` : ''
+}
+
+/**
  * The URL a request should be sent to instead, or null when it is served here.
  *
  * @param {string} host - The request's Host header.
@@ -96,6 +123,8 @@ const redirectFor = (host, pathname, search = '') => {
   }
   if (to) return (SUBDOMAINS.includes(site) ? HOME : '') + to + search
   if (SUBDOMAINS.includes(site)) return HOME + pathname + search
+  const renamed = renamedSearch(path, search)
+  if (renamed !== null) return path + renamed
   return null
 }
 

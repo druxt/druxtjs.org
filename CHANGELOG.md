@@ -52,6 +52,9 @@ Druxt 1.0.0.
 
 ### Changed
 
+- The site runs on the Druxt 0.26.0 development release, ahead of 0.26.0 itself. Its server cache keeps a response once for each value of the headers Drupal's `Vary` names. A signed-in editor's requests skip it even when an `async` interceptor adds the token. A view keeps its exposed filters, its page and its sort in the URL, so the troubleshooting search is `?filter[q]=`, as Drupal names the filter. A link with the old `?q=` is sent on to it.
+- A component's API page lists the events it emits, with when it emits each one and its payload, where it listed only props.
+- The deprecations pages of Druxt, DruxtEntity, DruxtMenu and DruxtRouter are generated from each package's deprecation records, from Druxt 0.26.0, where they were written by hand. Every link a deprecation warning prints opens its entry, and each entry gives the version it was deprecated in, the version that removes it and what to use instead.
 - An API page's description is the page's opening paragraphs, led by the package name, where it was one sentence that many pages shared. A deprecated component's description says what the component does before it says the component is deprecated.
 - The title of a class or a typedef in the API reference says which it is, such as `DruxtMenu class (druxt-menu)`. A class and the component named after it had the same title.
 
