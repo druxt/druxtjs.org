@@ -42,6 +42,8 @@
       </p>
     </div>
 
+    <p v-if="modulePicker" class="px-3.5 pb-2.5 -mt-1 text-[11.5px] text-base-content/70" data-testid="module-note">Every module component extends DruxtModule. Pick one to try it.</p>
+
     <!-- A reader's Drupal: its origin, checked for what it offers before it is used. -->
     <form v-if="live && customOpen" class="flex flex-wrap items-center gap-2 px-3.5 pb-2.5 text-sm" data-testid="custom-backend" @submit.prevent="useCustom">
       <input v-model="customInput" type="url" @input="customLinked = false" aria-label="The origin of your Drupal" placeholder="https://drupal.example" class="input input-sm input-bordered h-[30px] min-h-0 rounded-md w-full sm:w-[260px] font-mono text-base lg:text-[12.5px]" :disabled="customBusy" />
@@ -109,6 +111,22 @@
         </template>
       </div>
 
+      <!-- What the instance emitted, as it emitted it. -->
+      <div class="border-t border-base-300 px-[18px] py-2.5" data-testid="events">
+        <p class="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-base-content/70">
+          Events
+          <span class="normal-case tracking-normal font-normal text-[12px]">{{ events.length ? 'newest first' : 'none yet: input comes when it has its data' }}</span>
+          <button v-if="events.length" type="button" class="ml-auto normal-case tracking-normal font-normal text-[12px] text-primary-focus" @click="events = []">Clear</button>
+        </p>
+        <ol v-if="events.length" class="mt-1.5 max-h-[140px] overflow-y-auto font-mono text-[12px] space-y-0.5 list-none pl-0" aria-live="polite">
+          <li v-for="e in events" :key="e.id" class="flex gap-3">
+            <span class="text-base-content/50 shrink-0">{{ e.at }}</span>
+            <span class="text-primary-focus shrink-0">@{{ e.name }}</span>
+            <span class="text-base-content/70 truncate">{{ e.payload }}</span>
+          </li>
+        </ol>
+      </div>
+
       <!-- Props panel: the props table, live. -->
       <div class="border-t border-base-300 px-[18px] pt-3 pb-4">
         <!-- In a docs page the rows start folded, so the example reads as part of the page. -->
@@ -119,6 +137,20 @@
         <p v-else class="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-base-content/70">
           Props <span class="normal-case tracking-normal font-normal text-[12px] ml-2">live: every change re-renders above</span>
         </p>
+
+        <!-- Druxt's card: the module it renders, then that module's own rows. -->
+        <div v-if="propsOpen && wraps" class="druxt-props-row gap-x-4 gap-y-2 py-2.5 border-t border-base-300 mt-2">
+          <div>
+            <p class="font-mono text-[12.5px] font-medium">module</p>
+            <p class="text-[11.5px] text-base-content/70">string, the module component to render</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-sm">
+            <select v-model="inner" data-testid="prop-module" aria-label="module" class="select select-sm select-bordered h-[30px] min-h-0 rounded-md w-full sm:w-[200px] font-mono text-base lg:text-[12.5px]">
+              <option v-for="n in modules" :key="n" :value="n">{{ moduleOf(n) }}</option>
+            </select>
+            <span class="text-[12px] text-base-content/70">The rows below are its props, passed as <code>propsData</code>.</span>
+          </div>
+        </div>
 
         <!-- Dependent chain, one row. -->
         <div v-if="propsOpen && schema.chain" class="druxt-props-row gap-x-4 gap-y-2 py-2.5 border-t border-base-300 mt-2">
@@ -254,14 +286,18 @@ import {
   SOURCES,
   WRAPPER_PROP,
   backendPreference,
+  eventsOf,
   groupBackends,
   liveComponentsOf,
+  moduleOf,
   packageOf,
   pageFor,
   parseOrigin,
   pickOption,
   parseExampleLink,
   probeBackend,
+  propsDataExpression,
+  summariseEvent,
 } from '~/utils/live-examples'
 import { COPY_STATES, copyText } from '~/utils/copy-button'
 import { createRuntime } from '~/utils/druxt-runtime'
@@ -277,6 +313,11 @@ const SHARED_PROPS = [
 ]
 const SETTINGS_PROP = { name: 'settings', type: 'object', control: 'code', description: 'Module settings overriding the site defaults.' }
 const DECLARES_SETTINGS = ['DruxtEntity', 'DruxtEntityForm', 'DruxtView']
+
+// The module component a card that picks one starts on.
+const FIRST_MODULE = 'DruxtEntity'
+// The most events the log keeps.
+const EVENT_LIMIT = 20
 
 // Option lists are fetched once per backend and source and shared between
 // mounts, because the component remounts when the markdown around it re-renders.
@@ -305,7 +346,11 @@ export default {
 
   data() {
     return {
-      name: this.component || (parseExampleLink(this.link) || {}).component || liveComponentsOf(this.pkg)[0] || '',
+      name: (this.component === 'DruxtModule' ? FIRST_MODULE : this.component) || (parseExampleLink(this.link) || {}).component || liveComponentsOf(this.pkg)[0] || '',
+      // The module component Druxt renders, on Druxt's card.
+      inner: FIRST_MODULE,
+      // What the instance emitted, newest first.
+      events: [],
       backend: 'site',
       // A reader's own Drupal, once probed; and the form that asks for it.
       custom: null,
@@ -339,17 +384,25 @@ export default {
     /** The backend in a URL: its key, or a reader's origin. */
     backendId: ({ backend, custom }) => (backend === 'custom' && custom ? custom.baseUrl : backend),
     copyStates: () => COPY_STATES,
-    fixed: ({ component, link }) => !!component || !!link,
+    /** On DruxtModule's page: every module component, as they all extend it. */
+    modulePicker: ({ component }) => component === 'DruxtModule',
+    fixed: ({ component, link, modulePicker }) => (!!component && !modulePicker) || !!link,
     live: ({ name }) => !!COMPONENTS[name],
+    /** Druxt's card renders a module component through Druxt. */
+    wraps: ({ name }) => !!(COMPONENTS[name] || {}).wraps,
+    /** The component whose controls show: Druxt's module, or the component itself. */
+    target: ({ name, wraps, inner }) => (wraps ? inner : name),
+    /** The module components Druxt can render. */
+    modules: () => COMPONENT_NAMES.filter((n) => !(COMPONENTS[n] || {}).wraps),
     contextOnly: ({ name }) => CONTEXT_ONLY[name] || null,
     shipped: ({ name }) => SHIPPED_WRAPPERS[name] || null,
-    schema: ({ name }) => COMPONENTS[name] || { props: [], examples: [] },
+    schema: ({ target }) => COMPONENTS[target] || { props: [], examples: [] },
     fixedValues: ({ schema }) => schema.fixedValues || {},
     /** Where the card sits, for analytics. */
     placement: ({ component, pkg, link }) => (link ? 'docs' : component ? 'api' : pkg ? 'module' : 'playground'),
 
     /** Only components that render on their own; the others have their own pages. */
-    picker: ({ pkg }) => COMPONENT_NAMES.filter((n) => !pkg || packageOf(n) === pkg),
+    picker: ({ pkg, modulePicker, modules }) => (modulePicker ? modules : COMPONENT_NAMES.filter((n) => !pkg || packageOf(n) === pkg)),
 
     /** The picker's components by package, the way the Modules list orders them. */
     pickerGroups: ({ picker }) => {
@@ -359,24 +412,24 @@ export default {
     },
 
     /** The card's state as a playground URL query, for sharing and for the link below. */
-    shareQuery: ({ name, backendId, values, wrapper }) => {
-      const query = { component: name, backend: backendId }
+    shareQuery: ({ name, backendId, values, wrapper, wraps, inner }) => {
+      const query = { component: name, backend: backendId, ...(wraps ? { module: inner } : {}) }
       for (const [key, value] of Object.entries(values)) if (value !== undefined && value !== '' && key !== 'wrapper') query[key] = String(value)
       if (!wrapper) query.wrapper = 'false'
       return query
     },
 
     /** Each backend that cannot serve the component, with its reason: the descriptor's, or the probe's. */
-    unavailable: ({ backends, schema, name }) => Object.keys(backends)
-      .map((key) => [key, key === 'custom' ? (backends.custom.reasons || {})[name] : schema.backends && schema.backends[key] !== true && schema.backends[key]])
+    unavailable: ({ backends, schema, target }) => Object.keys(backends)
+      .map((key) => [key, key === 'custom' ? (backends.custom.reasons || {})[target] : schema.backends && schema.backends[key] !== true && schema.backends[key]])
       .filter(([, reason]) => reason)
       .map(([key, reason]) => `${backends[key].label}: ${reason}.`)
       .join(' '),
 
-    rows: ({ schema, name }) => [
+    rows: ({ schema, target }) => [
       ...(schema.props || []),
       ...SHARED_PROPS,
-      ...(DECLARES_SETTINGS.includes(name) ? [SETTINGS_PROP] : []),
+      ...(DECLARES_SETTINGS.includes(target) ? [SETTINGS_PROP] : []),
       WRAPPER_PROP,
     ],
 
@@ -399,7 +452,11 @@ export default {
       return true
     },
 
-    snippet: ({ name, renderProps, wrapper }) => {
+    snippet: ({ name, renderProps, wrapper, wraps, inner }) => {
+      if (wraps) {
+        const data = { ...renderProps, ...(wrapper ? {} : { wrapper: false }) }
+        return `<Druxt module="${moduleOf(inner)}"${Object.keys(data).length ? ` :props-data="${propsDataExpression(data)}"` : ''} />`
+      }
       const attrs = Object.entries(renderProps).map(([k, v]) =>
         typeof v === 'boolean' || typeof v === 'number' ? `:${k}="${v}"` : `${k}="${v}"`,
       )
@@ -433,7 +490,7 @@ export default {
       const b = this.backends[this.backend]
       // This site's Storybook lives at the environment's route; the demo's is fixed.
       const host = b.storybook || (this.backend === 'site' ? this.$config.storybookUrl : '')
-      if (!host || !this.name) return null
+      if (!host || !this.name || this.wraps) return null
       const slug = (...parts) => parts.filter(Boolean).join('/').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
       const option = (value) => this.backendOptions.find((o) => o.value === value) || {}
       const v = this.values
@@ -470,15 +527,21 @@ export default {
 
   watch: {
     component(value) {
-      this.name = value
+      this.name = value === 'DruxtModule' ? FIRST_MODULE : value
     },
     name() {
+      if (this.wraps && !this.inner) this.inner = FIRST_MODULE
       this.reset()
       if (this.name) this.track('example_component')
     },
     backend() {
       this.reset()
       this.track('example_backend')
+    },
+    inner() {
+      if (!this.wraps) return
+      this.reset()
+      this.track('example_module')
     },
   },
 
@@ -516,6 +579,7 @@ export default {
 
   methods: {
     pageFor,
+    moduleOf,
 
     /**
      * The playground's state in its URL, so a card can be shared: the
@@ -523,8 +587,9 @@ export default {
      * A docs page's example reads its link the same way.
      */
     readUrl(query) {
-      const { component, backend, wrapper, ...rest } = query
+      const { component, backend, wrapper, module, ...rest } = query
       if (component && COMPONENTS[component]) this.name = component
+      if (module && COMPONENTS[module] && !COMPONENTS[module].wraps) this.inner = module
       if (backend && BACKENDS[backend]) this.backend = backend
       // A reader's Drupal in a shared link: filled in, for the reader to load.
       if (backend && /^https?:\/\//.test(backend)) {
@@ -601,7 +666,7 @@ export default {
 
     /** Whether a backend can serve the component; the reason it cannot is the descriptor's. */
     available(backend) {
-      if (backend === 'custom') return !!this.custom && !(this.custom.reasons || {})[this.name]
+      if (backend === 'custom') return !!this.custom && !(this.custom.reasons || {})[this.target]
       const only = this.schema.backends
       return !only || only[backend] === true
     },
@@ -622,7 +687,10 @@ export default {
       let tries = 0
       const look = () => {
         if (key !== this.renderKey) return
-        const c = (((this.sandbox || {}).$children || [])[0] || {}).component
+        let instance = ((this.sandbox || {}).$children || [])[0] || {}
+        // Druxt's card: the module component Druxt rendered.
+        if (this.wraps) instance = (instance.$refs || {}).module || ((instance.$children || [])[0]) || {}
+        const c = instance.component
         if (c && (c.options || []).length) {
           this.resolution = { is: c.is, options: [...c.options] }
           const stage = this.$refs.stage
@@ -822,6 +890,7 @@ export default {
       this.unmount()
       if (!this.ready) return
       this.requests = []
+      this.events = []
       const b = this.backends[this.backend]
       const key = ++this.renderKey
       try {
@@ -835,7 +904,15 @@ export default {
         const runtime = createRuntime({ baseUrl: b.baseUrl || settings.baseUrl || window.location.origin, proxyRoot: b.proxyRoot, filesRoot: b.filesRoot, adapter, settings, state, mutations })
         runtime.axios.interceptors.request.use((config) => {
           const url = /^https?:/.test(config.url || '') ? config.url : [config.baseURL || '', config.url || ''].map((part, i) => (i ? part.replace(/^\/+/, '') : part.replace(/\/+$/, ''))).filter(Boolean).join('/')
-          this.requests.push(`${(config.method || 'get').toUpperCase()} /${url.replace(/^https?:\/\/[^/]+/, '').replace(/^\/+/, '')}`)
+          const method = (config.method || 'get').toUpperCase()
+          this.requests.push(`${method} /${url.replace(/^https?:\/\/[^/]+/, '').replace(/^\/+/, '')}`)
+          // A form's Submit reaches here: the card changes nothing on a backend,
+          // so the form gets an error, as from a Drupal that refused it.
+          if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+            const refusal = new Error('The Try it card sends no changes to Drupal.')
+            refusal.response = { status: 403, data: { errors: [{ status: '403', title: 'Forbidden', detail: refusal.message }] } }
+            throw refusal
+          }
           return config
         })
         // A reader's Drupal is not this site's to trust: its markup is cleaned
@@ -854,8 +931,12 @@ export default {
         // Everything this site injects, except $nuxt: left out, the prototype getter falls back to the real one.
         const injected = Object.fromEntries(Object.entries(this.$root.$options).filter(([k]) => k.startsWith('$') && k !== '$nuxt'))
         const name = this.name
-        const props = { ...this.renderProps, ...(this.wrapper ? {} : { wrapper: false }) }
+        const given = { ...this.renderProps, ...(this.wrapper ? {} : { wrapper: false }) }
+        // Druxt takes the module and its props; its own `wrapper` prop is another thing.
+        const props = this.wraps ? { module: moduleOf(this.inner), propsData: given } : given
         const card = this
+        // Druxt passes on only its module's `input`.
+        const on = Object.fromEntries((this.wraps ? ['input'] : eventsOf(name)).map((event) => [event, (...args) => card.logEvent(key, event, args)]))
         this.sandbox = new Vue({
           ...injected,
           $druxt: runtime.client,
@@ -868,7 +949,7 @@ export default {
             if (key === card.renderKey) card.error = err.message
             return false
           },
-          render: (h) => h(name, { props }),
+          render: (h) => h(name, { props, on }),
         })
         this.sandbox.$mount(el)
         this.readResolution(key)
@@ -879,12 +960,23 @@ export default {
       }
     },
 
-    /** Links and form buttons inside the preview do nothing: the page stays here, and nothing posts to a backend. */
+    /**
+     * Links inside the preview do nothing, so the page stays here. A form's
+     * buttons still emit their events, and the runtime refuses what Submit
+     * would send.
+     */
     inert(event) {
-      if (event.target.closest('a, button#submit, button#reset, input[type="submit"]')) {
+      const target = event.target.closest('a, input[type="submit"]')
+      if (target) {
         event.preventDefault()
         event.stopPropagation()
       }
+    },
+
+    /** One event the instance emitted, at the top of the log, with the arguments it was emitted with. */
+    logEvent(key, name, args) {
+      if (key !== this.renderKey) return
+      this.events = [{ id: `${Date.now()}:${this.events.length}:${name}`, name, at: new Date().toLocaleTimeString(), payload: summariseEvent(args) }, ...this.events].slice(0, EVENT_LIMIT)
     },
 
     /** Take the mounted instance down with its runtime. */

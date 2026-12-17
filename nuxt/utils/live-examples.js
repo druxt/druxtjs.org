@@ -507,6 +507,15 @@ export const COMPONENTS = {
     ],
   },
 
+  // Druxt renders any module component from `module` and `propsData`: the
+  // card picks a module, then shows that module's own controls.
+  Druxt: {
+    story: null,
+    args: [],
+    wraps: true,
+    props: [],
+  },
+
   DruxtSite: {
     story: 'druxt-site-druxtsite--default',
     args: [],
@@ -516,6 +525,19 @@ export const COMPONENTS = {
     ],
   },
 }
+
+/**
+ * The events each component emits, as its API page documents them. Every
+ * module component emits `input` with its data; a form also emits `submit`,
+ * `reset` and `error`.
+ */
+export const EVENTS = {
+  DruxtEntityForm: ['input', 'submit', 'reset', 'error'],
+}
+export const eventsOf = (name) => EVENTS[name] || ['input']
+
+/** The `module` Druxt takes for a module component: DruxtBlockRegion is `block-region`. */
+export const moduleOf = (name) => String(name || '').replace(/^Druxt/, '').replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()
 
 /** The wrapper prop, the last row on every component: through Druxt's wrapper, or the data only. */
 export const WRAPPER_PROP = {
@@ -545,8 +567,8 @@ export const CONTEXT_ONLY = {
   DruxtEntityFormButtons: { parent: 'DruxtEntityForm' },
   DruxtRouterEntity: { parent: 'DruxtRouter' },
   DruxtRouterView: { parent: 'DruxtRouter' },
-  Druxt: { reason: "Druxt's own machinery" },
-  DruxtModule: { reason: 'The base every module component extends' },
+  // The base every module component extends: its card offers them all.
+  DruxtModule: { picker: true },
   DruxtWrapper: { reason: 'What Druxt renders when nothing else matches' },
   DruxtDebug: { reason: 'Development output' },
   DruxtDevelTemplate: { reason: 'Development output' },
@@ -580,6 +602,7 @@ export const PACKAGES = {
   DruxtBreadcrumb: 'breadcrumb',
   DruxtRouter: 'router',
   DruxtSite: 'site',
+  Druxt: 'druxt',
 }
 
 /** The API page for a tier-1 component. */
@@ -601,3 +624,55 @@ export const knowsComponent = (name) => !!(COMPONENTS[name] || CONTEXT_ONLY[name
 
 // A docs page's example link, read the same way the corpus reads it.
 export { parseExampleLink } from '../lib/example-link.js'
+
+/**
+ * An event's payload in one short line: its type, and what it holds.
+ *
+ * @param {*} payload - The event's payload.
+ * @returns {string} The summary.
+ */
+const summarise = (payload) => {
+  if (payload === undefined) return 'undefined'
+  if (payload === null) return 'null'
+  if (Array.isArray(payload)) return `Array(${payload.length})`
+  if (typeof payload === 'object') {
+    // A JSON:API error document: its first error.
+    const [error] = Array.isArray(payload.errors) ? payload.errors : []
+    if (error) return [error.status, error.detail || error.title].filter(Boolean).join(' ')
+    const named = [payload.type, payload.id].filter((part) => typeof part === 'string')
+    if (named.length) return named.join(' ')
+    const keys = Object.keys(payload)
+    return `{ ${keys.slice(0, 4).join(', ')}${keys.length > 4 ? ', …' : ''} }`
+  }
+  const text = JSON.stringify(payload)
+  return text.length > 80 ? `${text.slice(0, 79)}…` : text
+}
+
+/**
+ * An event's arguments in one short line. An event emitted with none, such
+ * as DruxtEntityForm's reset, has no payload to show; one emitted with
+ * `undefined` or `null` shows that value.
+ *
+ * @param {Array} args - The arguments the event was emitted with.
+ * @returns {string} The summary of the first, or '' when there are none.
+ */
+export const summariseEvent = (args) => (args.length ? summarise(args[0]) : '')
+
+/** A value as a JavaScript literal: a string single-quoted and escaped, an object as JSON. */
+const literal = (value) => {
+  if (typeof value === 'string') return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}'`
+  if (value && typeof value === 'object') return JSON.stringify(value)
+  return String(value)
+}
+
+/**
+ * Druxt's `propsData` as the expression of a double-quoted `:props-data`
+ * attribute, for the markup a reader copies.
+ *
+ * @param {object} props - The module's props and their values.
+ * @returns {string} The object literal, encoded for the attribute.
+ */
+export const propsDataExpression = (props) =>
+  `{ ${Object.entries(props).map(([key, value]) => `${key}: ${literal(value)}`).join(', ')} }`
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')

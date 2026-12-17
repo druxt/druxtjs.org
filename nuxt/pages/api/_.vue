@@ -15,13 +15,17 @@
       </a>
     </AppPageHeader>
 
-    <AppProse :document="document" />
-
-    <!-- A component's page ends with the component itself, live. -->
-    <section v-if="example" class="mt-12">
-      <h2 id="try-it" class="text-xl font-semibold">Try it</h2>
-      <DruxtExample :component="example" />
-    </section>
+    <!-- A component's page has the component itself, live, after its
+         description, examples and member index, before each member. -->
+    <template v-if="example">
+      <AppProse :document="parts.lead" />
+      <section class="my-10">
+        <h2 id="try-it" class="text-xl font-semibold">Try it</h2>
+        <DruxtExample :component="example" />
+      </section>
+      <AppProse :document="parts.rest" />
+    </template>
+    <AppProse v-else :document="document" />
   </article>
 </template>
 
@@ -32,6 +36,20 @@ import { apiDescription, apiTitle } from '~/utils/api-meta'
 import { releaseNotes } from '~/lib/release-notes'
 import { knowsComponent } from '~/utils/live-examples'
 import { isPackageRoot } from '~/components/app/icon/module'
+import { splitAtMembers, tocAfterLead } from '~/utils/content'
+
+/**
+ * A document in two, either side of its member index, or of its lead when
+ * it has no index.
+ *
+ * @param {object} document - The content document.
+ * @returns {object} The two documents, as { lead, rest }, and the ids of the headings before the split.
+ */
+const splitDocument = (document) => {
+  const { lead, rest, ids } = splitAtMembers(document.body)
+  return { lead: { ...document, body: lead }, rest: { ...document, body: rest }, ids }
+}
+
 export default {
   name: 'AppApiDocument',
 
@@ -54,9 +72,15 @@ export default {
     }
 
     store.commit('addRecent', { text: document.title, to: route.path })
-    // The document's own headings, then the live card this page adds.
+    // The document's own headings, with the live card this page adds after
+    // those before the member index.
     const isComponent = /\/components$/.test(document.dir || '') && knowsComponent(document.slug)
-    store.commit('setToc', [...(document.toc || []), ...(isComponent ? [{ id: 'try-it', depth: 2, text: 'Try it' }] : [])])
+    store.commit(
+      'setToc',
+      isComponent
+        ? tocAfterLead(document.toc, splitDocument(document).ids, { id: 'try-it', depth: 2, text: 'Try it' })
+        : document.toc || []
+    )
 
     // Only what the head and the card need is kept, so the page's state
     // doesn't carry the whole changelog twice.
@@ -93,6 +117,9 @@ export default {
     inModuleHeader: ({ $route }) => isPackageRoot($route.path),
 
     source: ({ document, $config }) => apiSourceUrl(document.dir, document.slug, $config.druxtSourceRef),
+
+    /** The document either side of its member index, for the live card between them. */
+    parts: ({ document }) => splitDocument(document),
 
     /** The component this page documents, when it has a live card. */
     example: ({ document }) => (/\/components$/.test(document.dir || '') && knowsComponent(document.slug) ? document.slug : null),
