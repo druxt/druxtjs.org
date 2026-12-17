@@ -72,10 +72,14 @@ subdomains, are set in `.lagoon.yml`.
    creates the frontend's OAuth consumer when there is none, the consumer
    the frontend registers its preview target on (see
    [Preview targets](#preview-targets)), and Simple OAuth's keys, once, on
-   the files volume, and records the revision it deployed.
+   the files volume, and records the revision it deployed. A task that
+   fails records the revision it failed on instead, with the time.
 4. Once Drupal reports that revision, `nuxt` builds the app against it and
    starts serving. It then renders every page it can reach into its page
-   cache.
+   cache. When Drupal reports that the rollout of this revision failed after
+   the container started, `nuxt` stops waiting and builds against the
+   database as it is. Otherwise it waits at most 15 minutes, then builds
+   anyway.
 
 The app builds when it starts, not in the image, because it reads Drupal
 while it builds: druxt-schema reads the display settings, and the decoupled
