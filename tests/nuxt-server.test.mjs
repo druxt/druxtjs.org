@@ -6,7 +6,16 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { existsSync, mkdtempSync, rmSync, utimesSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { brotliDecompressSync, gunzipSync } from 'node:zlib'
@@ -35,6 +44,7 @@ const {
   waitForBackend,
 } = require('../nuxt/server/backend.js')
 const { PAGE, createStartingHandler } = require('../nuxt/server/starting.js')
+const { createSnapshots, readSnapshot, stripScripts } = require('../nuxt/server/snapshot.js')
 const { HINT } = require('../nuxt/lib/entity-operations.js')
 
 // Serve a request listener on a free port for the length of one callback.
@@ -1362,5 +1372,172 @@ describe('starting page', () => {
       assert.ok(html.includes(words), words)
     }
     assert.equal(/<(?:script|link|img)[^>]+(?:src|href)=/.test(html), false)
+  })
+})
+
+describe('snapshot of the last build', () => {
+  const PAGE_HTML = [
+    '<!doctype html><html><head>',
+    '<link rel="stylesheet" href="/_nuxt/css/site.css">',
+    '<link rel="preload" href="/_nuxt/app.js" as="script">',
+    '<script type="application/ld+json">{"@type":"WebSite"}</script>',
+    '</head><body><a href="/guide">Guide</a>',
+    '<script>window.__NUXT__={}</script><script src="/_nuxt/app.js" defer></script>',
+    '</body></html>',
+  ].join('')
+
+  // A page cache and a build's client assets, as a running build has them.
+  const source = () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'snapshot-source-'))
+    const pagesDir = path.join(dir, 'pages')
+    const clientDir = path.join(dir, 'client')
+    for (const route of ['', 'guide']) {
+      mkdirSync(path.join(pagesDir, route), { recursive: true })
+      writeFileSync(path.join(pagesDir, route, 'index.html'), PAGE_HTML)
+      writeFileSync(path.join(pagesDir, route, 'index.html.br'), 'compressed')
+    }
+    mkdirSync(path.join(clientDir, 'css'), { recursive: true })
+    writeFileSync(path.join(clientDir, 'css', 'site.css'), 'body{color:red}')
+    writeFileSync(path.join(clientDir, 'app.js'), 'run()')
+    return { dir, pagesDir, clientDir }
+  }
+
+  test('strips the scripts and keeps the structured data', () => {
+    const html = stripScripts(PAGE_HTML)
+    assert.equal(/<script(?![^>]*ld\+json)/.test(html), false)
+    assert.equal(html.includes('app.js'), false)
+    assert.ok(html.includes('application/ld+json'))
+    assert.ok(html.includes('/_nuxt/css/site.css'))
+    assert.ok(html.includes('<a href="/guide">Guide</a>'))
+  })
+
+  test('keeps the pages and the stylesheets, and only complete copies', async () => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    let clock = 1000
+    const snapshots = createSnapshots({ root, now: () => clock })
+    try {
+      assert.equal(readSnapshot({ root }), null, 'nothing to read before a snapshot')
+
+      const first = await snapshots.publish({ pagesDir, clientDir, revision: 'abc123' })
+      assert.equal(path.basename(first), '1000')
+      assert.deepEqual(JSON.parse(readFileSync(path.join(first, 'READY'), 'utf8')).pages, 2)
+      assert.equal(existsSync(path.join(first, '_nuxt', 'app.js')), false, 'no scripts')
+      assert.equal(
+        existsSync(path.join(first, 'pages', 'index.html.br')),
+        false,
+        'plain copies only'
+      )
+
+      // An unfinished copy is never read, whatever its name.
+      mkdirSync(path.join(root, '5000', 'pages'), { recursive: true })
+      writeFileSync(path.join(root, '5000', 'pages', 'index.html'), 'half')
+      const reader = readSnapshot({ root })
+      assert.equal(reader.dir, first)
+
+      assert.equal(reader.page('/').toString(), stripScripts(PAGE_HTML))
+      assert.ok(reader.page('/guide'))
+      assert.equal(reader.page('/missing'), null)
+      assert.equal(reader.page('/../../etc/passwd'), null)
+      assert.deepEqual(reader.asset('/_nuxt/css/site.css'), {
+        body: Buffer.from('body{color:red}'),
+        type: 'text/css; charset=utf-8',
+      })
+      assert.equal(reader.asset('/_nuxt/app.js'), null)
+      assert.equal(reader.asset('/_nuxt/../pages/index.html'), null)
+      assert.equal(reader.asset('/elsewhere/site.css'), null)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('keeps the newest two, and reads the newest', async () => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    let clock = 1000
+    const snapshots = createSnapshots({ root, now: () => clock })
+    try {
+      for (const at of [1000, 2000, 3000]) {
+        clock = at
+        await snapshots.publish({ pagesDir, clientDir })
+      }
+      assert.deepEqual(readdirSync(root).sort(), ['2000', '3000'])
+      assert.equal(path.basename(readSnapshot({ root }).dir), '3000')
+      // A root given relative to the working directory reads the same.
+      assert.ok(readSnapshot({ root: path.relative(process.cwd(), root) }).page('/guide'))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('keeps nothing before any page is rendered', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'snapshot-empty-'))
+    const lines = []
+    try {
+      const snapshots = createSnapshots({
+        root: path.join(dir, 'snapshots'),
+        log: (line) => lines.push(line),
+      })
+      assert.equal(
+        await snapshots.publish({
+          pagesDir: path.join(dir, 'none'),
+          clientDir: path.join(dir, 'none'),
+        }),
+        null
+      )
+      assert.equal(existsSync(path.join(dir, 'snapshots')), false)
+      assert.match(lines.join(), /no rendered pages/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('the starting phase serves the snapshot where it has a page', async () => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    try {
+      await createSnapshots({ root }).publish({ pagesDir, clientDir })
+      const state = { phase: 'building', since: '2026-12-17T00:00:00.000Z' }
+      const staticDir = path.join(dir, 'static')
+      mkdirSync(staticDir)
+      writeFileSync(path.join(staticDir, 'icon.png'), 'png')
+      writeFileSync(path.join(staticDir, 'notes.md'), 'not an asset')
+      const handler = createStartingHandler(state, {
+        headers: { Link: LLMS_LINK },
+        snapshot: readSnapshot({ root, staticDir }),
+      })
+      await withServer(handler, async (base) => {
+        const page = await request(`${base}/guide`)
+        assert.equal(page.status, 200)
+        assert.equal(page.headers['x-docs-cache'], 'SNAPSHOT')
+        assert.equal(page.headers['cache-control'], 'no-store')
+        assert.equal(page.headers.link, LLMS_LINK)
+        assert.equal(page.body.includes('app.js'), false)
+
+        const css = await request(`${base}/_nuxt/css/site.css`)
+        assert.equal(css.status, 200)
+        assert.equal(css.headers['content-type'], 'text/css; charset=utf-8')
+
+        // The image's own static files, which a page links to.
+        const icon = await request(`${base}/icon.png`)
+        assert.equal(icon.status, 200)
+        assert.equal(icon.headers['content-type'], 'image/png')
+
+        // What the snapshot lacks gets the starting page, as before.
+        for (const target of [
+          '/missing',
+          '/_nuxt/app.js',
+          '/notes.md',
+          '/../snapshots/1000/READY',
+        ]) {
+          assert.equal((await request(`${base}${target}`)).status, 503, target)
+        }
+        assert.equal((await request(`${base}/guide`, { method: 'POST' })).status, 503)
+        assert.equal((await request(`${base}/__status`)).status, 200)
+        assert.equal((await request(`${base}/guide`, { method: 'HEAD' })).body, '')
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
