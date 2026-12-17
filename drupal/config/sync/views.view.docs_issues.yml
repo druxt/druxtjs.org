@@ -3,9 +3,6 @@ langcode: en
 status: true
 dependencies:
   config:
-    - field.storage.node.field_issue_area
-    - field.storage.node.field_issue_search_text
-    - field.storage.node.field_weight
     - node.type.docs_issue
   module:
     - node
@@ -289,5 +286,6 @@ display:
         - 'languages:language_content'
         - 'languages:language_interface'
         - url
+        - 'user.node_grants:view'
         - user.permissions
       tags: {  }
