@@ -65,6 +65,20 @@ in the prose lint does not rewrite the record. Vale reads the Unreleased
 section only. -->
 <!-- vale off -->
 
+## [0.23.3] - 2026-12-17
+
+### Fixed
+
+- A deploy finishes on Drupal 11.5 again. Drush moves to 13.8.1, whose deploy
+  hook command works with the update registry 11.5 introduced. On 13.7.6 the
+  0.23.2 rollout stopped after its updates and configuration import, before
+  the deploy hooks and the steps that follow them.
+
+### Security
+
+- Guzzle moves to 7.19.1 for an advisory about a proxy request header on
+  command-line application servers.
+
 ## [0.23.2] - 2026-12-16
 
 ### Security
