@@ -29,6 +29,7 @@ const {
   backendReady,
   deployedRevision,
   deploymentReady,
+  readDeployment,
   resolveOrigin,
   serviceRoute,
   waitForBackend,
@@ -1026,6 +1027,92 @@ describe('backend', () => {
       index = [200, '{"links":{}}']
       deployment = [200, '{"revision":"anything"}']
       assert.equal(await deploymentReady(base, {}), true, 'no local revision')
+    })
+  })
+
+  test('reads the revision a rollout failed on', async () => {
+    let answer
+    const drupal = (req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(answer)
+    }
+    await withServer(drupal, async (base) => {
+      for (const [body, expected] of [
+        [
+          '{"revision":"old","failed":{"revision":"abc123","at":1700000000}}',
+          { revision: 'abc123', at: 1700000000 },
+        ],
+        ['{"revision":"old","failed":null}', null],
+        ['{"revision":"old"}', null],
+        ['{"revision":"old","failed":{"revision":"","at":1700000000}}', null],
+        ['{"revision":"old","failed":{"revision":"abc123"}}', null],
+        ['{"revision":"old","failed":{"revision":"abc123","at":"soon"}}', null],
+      ]) {
+        answer = body
+        assert.deepEqual((await readDeployment(base)).failed, expected, body)
+      }
+    })
+  })
+
+  test('stops waiting when the rollout of this revision fails', async () => {
+    let deployment
+    const drupal = (req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(deployment)
+    }
+    const since = Date.parse('2026-12-17T02:00:00Z')
+    const at = (iso) => Date.parse(iso) / 1000
+    await withServer(drupal, async (base) => {
+      const lines = []
+      const log = (line) => lines.push(line)
+
+      // This rollout failed after the pod started: build now, and say why.
+      deployment = JSON.stringify({
+        revision: 'older',
+        failed: { revision: 'abc123', at: at('2026-12-17T02:05:00Z') },
+      })
+      assert.equal(
+        await deploymentReady(base, { revision: 'abc123', since, log }),
+        true,
+        'this rollout failed'
+      )
+      assert.match(lines.join('\n'), /rollout of abc123 failed/)
+
+      // A failure an earlier attempt at the same revision left behind is not
+      // this rollout's, which may still be running its updates.
+      lines.length = 0
+      deployment = JSON.stringify({
+        revision: 'older',
+        failed: { revision: 'abc123', at: at('2026-12-17T01:45:00Z') },
+      })
+      assert.equal(
+        await deploymentReady(base, { revision: 'abc123', since, log }),
+        false,
+        'an earlier failure'
+      )
+      assert.deepEqual(lines, [])
+
+      // Another revision's failure says nothing about this one.
+      deployment = JSON.stringify({
+        revision: 'older',
+        failed: { revision: 'other', at: at('2026-12-17T02:05:00Z') },
+      })
+      assert.equal(
+        await deploymentReady(base, { revision: 'abc123', since, log }),
+        false,
+        'another revision failed'
+      )
+
+      // A recorded deployment of this revision still wins over a failure.
+      deployment = JSON.stringify({
+        revision: 'abc123',
+        failed: { revision: 'abc123', at: at('2026-12-17T01:45:00Z') },
+      })
+      assert.equal(
+        await deploymentReady(base, { revision: 'abc123', since, log }),
+        true,
+        'deployed after a failure'
+      )
     })
   })
 
