@@ -16,6 +16,7 @@ const {
   hasToken,
   isContentRequest,
   isWorkspaceId,
+  readIn,
   readWorkspace,
   workspaceCookie,
 } = require('../nuxt/lib/workspace.js')
@@ -132,4 +133,36 @@ test("an editor's token counts from the headers or from the auth strategy", () =
   ]) {
     assert.equal(hasToken({}, strategy), false, JSON.stringify(strategy))
   }
+})
+
+describe('reading the site in a workspace', () => {
+  const fakeStore = () => {
+    const calls = []
+    return {
+      calls,
+      commit: (type, payload) => calls.push(['commit', type, payload]),
+      dispatch: async (type) => calls.push(['dispatch', type]),
+    }
+  }
+
+  test('keeps the choice, then clears the caches so the page fetches again', async () => {
+    const store = fakeStore()
+    const cookies = []
+    await readIn({ store, id: 'stage', setCookie: (cookie) => cookies.push(cookie), secure: true })
+    assert.deepEqual(cookies, [workspaceCookie('stage', true)])
+    assert.deepEqual(store.calls, [
+      ['commit', 'setEditorWorkspace', 'stage'],
+      ['dispatch', 'druxt/clearCache'],
+    ])
+  })
+
+  test('reads live for null, or for an id that could not be one', async () => {
+    for (const id of [null, 'Not a workspace']) {
+      const store = fakeStore()
+      const cookies = []
+      await readIn({ store, id, setCookie: (cookie) => cookies.push(cookie) })
+      assert.match(cookies[0], /Max-Age=0/)
+      assert.deepEqual(store.calls[0], ['commit', 'setEditorWorkspace', null])
+    }
+  })
 })

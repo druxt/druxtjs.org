@@ -190,7 +190,7 @@ import { hasEditorHint, operationsUrl, operationsOf } from '~/lib/entity-operati
 import { gatewayFor } from '~/lib/editor-gateway'
 import { editHref, editLabel, pageSubject, subjectFromElement, subjectsOn } from '~/lib/editor-subject'
 import { hasDraft, viewing } from '~/lib/revisions'
-import { workspaceCookie } from '~/lib/workspace'
+import { readIn } from '~/lib/workspace'
 
 /** How long a subject survives the pointer leaving it, in milliseconds. */
 const LINGER = 260
@@ -535,16 +535,23 @@ export default {
     /**
      * Reads the site in a workspace, or live for null.
      *
-     * A reload, not a refetch: the store already holds pages read in the old
-     * workspace, and only a fresh render is sure to hold none of them.
+     * Druxt's caches are cleared, so each Druxt component on the page fetches
+     * again in the workspace, and the page's revisions are read again with
+     * them.
      *
      * @param {string|null} id - The workspace's machine name.
      */
-    chooseWorkspace(id) {
+    async chooseWorkspace(id) {
       this.gateway = false
       if (id === this.workspace) return
-      document.cookie = workspaceCookie(id, window.location.protocol === 'https:')
-      window.location.reload()
+      await readIn({
+        store: this.$store,
+        id,
+        setCookie: (cookie) => (document.cookie = cookie),
+        secure: window.location.protocol === 'https:',
+      })
+      const uuid = (this.current || {}).uuid
+      if (uuid && this.signedIn) this.loadRevisions(uuid)
     },
 
     /** The page's revisions, for the submenu and for the draft dot. */
