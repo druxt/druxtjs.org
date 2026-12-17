@@ -42,7 +42,8 @@ subdomains, are set in `.lagoon.yml`.
 1. Lagoon builds the images. The `nuxt` image clones the druxt.js commit
    pinned in `docs-source.json` and runs docgen, which writes the generated
    pages that `npm run docs:generate` writes locally.
-2. The containers start. Until the app is ready, `nuxt` answers every
+2. The containers start. Until the app is ready, `nuxt` answers a page the
+   previous build left a snapshot of with that snapshot, and every other
    request with the starting page, which says the step it is on.
 3. The post-rollout task, `lagoon/post-rollout.sh`, runs in `cli`. A
    non-production environment first replaces its database with a sanitised
@@ -107,6 +108,33 @@ worked out on the page from `since`, so the endpoint doesn't track it.
 With JavaScript off the page reloads itself every 15 seconds, and shows the
 phase the server knew when it was served.
 
+### The previous build's pages
+
+Lagoon retires the old `nuxt` container as soon as the new one listens on
+port 3000. The new one answers requests while it builds, and where it can,
+it answers with the old build's pages.
+
+A running build copies its stored pages to the `snapshots` volume, mounted
+at `/app/.snapshots`. It does this once it has rendered every page, and
+again every `DOCS_SNAPSHOT_INTERVAL`. The copy leaves out every script, since
+the API they call isn't served until the new build is up. It keeps the
+structured data and the stylesheets and images the pages load from
+`/_nuxt/`. The volume keeps the two newest copies.
+
+Until the new build serves, it answers from the newest copy:
+
+| Request                                    | Answer                                                 |
+| ------------------------------------------ | ------------------------------------------------------ |
+| A page the copy contains                   | The copy, with `X-Docs-Cache: SNAPSHOT` and `no-store` |
+| A stylesheet or image under `/_nuxt/`      | The copy's file                                        |
+| An image or icon from `nuxt/static/`       | The file, from the new image                           |
+| Anything else, `/__status` and every write | As before: the starting page, or the phase             |
+
+Links work as ordinary page loads, each answered from the copy. Search, the
+playground and anything else that runs in the browser waits for the new
+build. Without a volume, or before any build has left a copy, every request
+gets the starting page, as before.
+
 ## The page cache
 
 `nuxt/server/start.js` is the production server. `yarn start` in `nuxt/`
@@ -136,17 +164,19 @@ once. The
 generated pages refresh once their stored copy is older than the time to
 live: the next request gets the old copy and renders the new one.
 
-| Variable            | Default             | What it does                                              |
-| ------------------- | ------------------- | --------------------------------------------------------- |
-| `DRUXT_BASE_URL`    | `http://nginx:8080` | The Drupal URL the server requests                        |
-| `SITE_ORIGIN`       | The `nuxt` route    | The origin in canonical links and share cards             |
-| `DOCS_CACHE_TTL`    | `300`               | Seconds before a stored page renders again                |
-| `DOCS_CACHE`        | On                  | `0` renders every page live                               |
-| `DOCS_CACHE_DIR`    | `nuxt/.cache/pages` | Where the stored pages go                                 |
-| `DOCS_WARM`         | On                  | `0` skips rendering every page at start and after a clear |
-| `DOCS_WARM_DELAY`   | `5`                 | Seconds after a clear before the pages render again       |
-| `DOCS_WARM_TIMEOUT` | `120`               | Seconds the first render may hold the starting page       |
-| `START_FAIL_GRACE`  | `30`                | Seconds the failed page shows before the container exits  |
+| Variable                 | Default                        | What it does                                                 |
+| ------------------------ | ------------------------------ | ------------------------------------------------------------ |
+| `DRUXT_BASE_URL`         | `http://nginx:8080`            | The Drupal URL the server requests                           |
+| `SITE_ORIGIN`            | The `nuxt` route               | The origin in canonical links and share cards                |
+| `DOCS_CACHE_TTL`         | `300`                          | Seconds before a stored page renders again                   |
+| `DOCS_CACHE`             | On                             | `0` renders every page live                                  |
+| `DOCS_CACHE_DIR`         | `nuxt/.cache/pages`            | Where the stored pages go                                    |
+| `DOCS_WARM`              | On                             | `0` skips rendering every page at start and after a clear    |
+| `DOCS_WARM_DELAY`        | `5`                            | Seconds after a clear before the pages render again          |
+| `DOCS_WARM_TIMEOUT`      | `120`                          | Seconds the first render may hold the starting page          |
+| `START_FAIL_GRACE`       | `30`                           | Seconds the failed page shows before the container exits     |
+| `DOCS_SNAPSHOT_DIR`      | `/app/.snapshots` in the image | Where the copies for the next build go; empty turns them off |
+| `DOCS_SNAPSHOT_INTERVAL` | `900`                          | Seconds between copies                                       |
 
 The `nuxt` route the table's default names is picked from `LAGOON_ROUTES` at
 startup. The route for `druxtjs.org` comes first and `www.druxtjs.org`
@@ -410,10 +440,11 @@ way, with the platform's own backups beside them.
 
 ## Not done yet
 
-- The app builds each time the `nuxt` container starts, which takes a few
-  minutes behind the starting page. A deployment shows it for that long, and
-  so does a development environment waking from idle. A prebuilt image would
-  close it.
+- The app builds each time the `nuxt` container starts, which takes a minute
+  or more. A deployment serves the previous build's pages meanwhile, read
+  only, and the starting page for anything they don't hold. A development
+  environment waking from idle does the same. A prebuilt image would close
+  it.
 - A 404 is never stored, so a crawl of missing URLs renders each one live.
 - `docker-compose.yml` is written for Lagoon, and has not been run with
   `docker compose` yet.

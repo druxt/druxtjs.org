@@ -14,6 +14,7 @@ const { deploymentReady, resolveOrigin, waitForBackend } = require('./backend')
 const { createHandler, createPageCache, LLMS_LINK, renderForStore } = require('./page-cache')
 const { createArtefacts } = require('./artefacts')
 const { createDocsMcp, createMcpDiscovery } = require('./docs-mcp')
+const { createSnapshots, readSnapshot } = require('./snapshot')
 const { createStartingHandler } = require('./starting')
 const { createWarmer } = require('./warm')
 const { normalisePath } = require('../lib/site')
@@ -35,7 +36,13 @@ const setPhase = (phase) => {
 }
 
 // The describedby link from the first response: the starting page is one too.
-let handler = createStartingHandler(state, { headers: { Link: LLMS_LINK } })
+// The previous build's pages, on a volume that outlives its pod, served while
+// this build builds. Without a volume there is nothing to read, and the
+// starting page answers every request, as it did before.
+const snapshotRoot = env.DOCS_SNAPSHOT_DIR || ''
+const snapshot = snapshotRoot ? readSnapshot({ root: snapshotRoot, staticDir: path.join(rootDir, 'static') }) : null
+if (snapshot) log(`serving the previous build's pages from ${snapshot.dir} until this one is up`)
+let handler = createStartingHandler(state, { headers: { Link: LLMS_LINK }, snapshot })
 const server = http.createServer((req, res) => handler(req, res))
 // The loaded Nuxt app, closed before the process exits.
 let nuxtApp = null
@@ -194,6 +201,20 @@ const main = async () => {
 
   handler = watched
   log(`serving ${env.SITE_ORIGIN || `http://${host}:${port}`}`)
+
+  // Keep this build's pages for the next one, once warmed and then every so
+  // often, so the copy the next build serves is a recent one.
+  if (snapshotRoot && cache) {
+    const snapshots = createSnapshots({ root: snapshotRoot, log })
+    const keep = () =>
+      snapshots.publish({
+        pagesDir: env.DOCS_CACHE_DIR || path.join(rootDir, '.cache', 'pages'),
+        clientDir: path.join(rootDir, '.nuxt', 'dist', 'client'),
+        revision: env.LAGOON_GIT_SHA || null,
+      })
+    await keep()
+    setInterval(keep, (Number(env.DOCS_SNAPSHOT_INTERVAL) || 900) * 1000).unref()
+  }
 }
 
 // Nuxt closes first, so its modules finish their shutdown work, such as

@@ -47,6 +47,6 @@ COPY --from=api --chown=10000:0 /generated /app/content
 # The version the badge names: druxt at the commit the API reference is
 # generated from.
 COPY --from=api --chown=10000:0 /src/packages/druxt/package.json /app/.pinned-druxt.json
-ENV HOST=0.0.0.0 PORT=3000 DRUXT_BASE_URL=http://nginx:8080
+ENV HOST=0.0.0.0 PORT=3000 DRUXT_BASE_URL=http://nginx:8080 DOCS_SNAPSHOT_DIR=/app/.snapshots
 EXPOSE 3000
 CMD ["node", "server/start.js"]
