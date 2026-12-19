@@ -42,6 +42,18 @@
       <div v-if="pages.length" class="wrp-progress" data-testid="review-panel-progress" aria-live="polite">
         <span>{{ progress.reviewed }} of {{ progress.total }} reviewed</span>
         <span class="wrp-bar" aria-hidden="true"><span :style="{ width: `${percent}%` }" /></span>
+        <label class="wrp-diff">
+          <input
+            type="checkbox"
+            role="switch"
+            class="toggle toggle-sm toggle-primary"
+            :checked="diff"
+            :aria-checked="String(diff)"
+            data-testid="review-panel-diff"
+            @change="setDiff($event.target.checked)"
+          />
+          <span>Show changes against live</span>
+        </label>
       </div>
 
       <div class="wrp-body">
@@ -74,7 +86,7 @@
               <span class="wrp-text">
                 <NuxtLink
                   v-if="page.href"
-                  :to="page.href"
+                  :to="linkTo(page.href, diff)"
                   class="wrp-page"
                   :aria-current="isCurrent(page) ? 'page' : null"
                 >{{ page.title }}</NuxtLink>
@@ -99,6 +111,7 @@
 <script>
 import { loadChanges, panelOf } from '~/lib/workspace-review'
 import { progressOf, readTicks, stateOf, tick, untick, writeTicks } from '~/lib/review-ticks'
+import { linkTo, queryWith, readDiff, writeDiff } from '~/lib/review-diff'
 
 /** Where the browser keeps whether the panel was out, so a reload keeps it out. */
 const OPEN_KEY = 'druxt-review-panel'
@@ -118,6 +131,9 @@ const normalise = (path) => {
  * reviewing does not move a row. A tick holds the revision it was given
  * against, and a page edited again afterwards loses its tick and says so.
  * Ticks are kept in this browser, per workspace.
+ *
+ * The diff switch opens every page in the list with its changes against
+ * live showing, and keeps them showing as the editor moves down the list.
  */
 export default {
   name: 'AppWorkspaceReviewPanel',
@@ -129,6 +145,7 @@ export default {
     loading: false,
     loaded: false,
     failure: '',
+    diff: false,
   }),
 
   computed: {
@@ -147,6 +164,15 @@ export default {
         if (on) this.load()
       },
     },
+    // Arriving at a page in the list, by the panel or any other link, shows
+    // it the way the switch says. Only on a new page: a diff turned off on
+    // this one from the editor bar stays off.
+    '$route.path'() {
+      this.applyDiff()
+    },
+    pages() {
+      this.applyDiff()
+    },
     workspace() {
       this.pages = []
       this.loaded = false
@@ -157,6 +183,7 @@ export default {
 
   mounted() {
     if (this.workspace) this.ticks = readTicks(this.storage(), this.workspace)
+    this.diff = readDiff(this.storage())
     let wasOpen = false
     try {
       wasOpen = window.localStorage.getItem(OPEN_KEY) === '1'
@@ -199,6 +226,26 @@ export default {
 
     close() {
       this.$store.commit('setReviewPanel', false)
+    },
+
+    linkTo,
+
+    setDiff(on) {
+      this.diff = Boolean(on)
+      writeDiff(this.storage(), this.diff)
+      this.applyDiff()
+    },
+
+    /**
+     * Brings the page on screen into line with the switch, when it is one of
+     * the workspace's pages. The URL is the diff's record, so it changes in
+     * place, with no new history entry.
+     */
+    applyDiff() {
+      if (!this.open || !this.pages.some((page) => this.isCurrent(page))) return
+      const query = queryWith(this.$route.query, this.diff)
+      if (!query) return
+      this.$router.replace({ path: this.$route.path, query, hash: this.$route.hash }).catch(() => {})
     },
 
     /** Keeps the panel out across reloads, and makes room for it on a wide screen. */
@@ -368,6 +415,14 @@ export default {
   height: 100%;
   background: hsl(var(--p));
   transition: width var(--motion-base, 200ms) var(--motion-ease-out, ease-out);
+}
+.wrp-diff {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  color: hsl(var(--bc));
+  cursor: pointer;
 }
 .wrp-body {
   flex: 1;
