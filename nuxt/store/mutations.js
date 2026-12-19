@@ -57,6 +57,11 @@ export default {
     state.editor = { ...state.editor, workspace: workspace || null }
   },
 
+  /** Slides the workspace review panel out or back in. */
+  setReviewPanel(state, open) {
+    state.editor = { ...state.editor, reviewPanel: Boolean(open) }
+  },
+
   /** The page's normalised diff, or null. */
   setEditorDiff(state, diff) {
     state.editor = { ...state.editor, diff: diff || null }

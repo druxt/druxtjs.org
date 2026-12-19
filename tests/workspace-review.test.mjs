@@ -18,7 +18,9 @@ const {
   facetsOf,
   filtersFrom,
   initialsOf,
+  loadChanges,
   overviewPath,
+  panelOf,
   queryOf,
   reviewOf,
   summaryOf,
@@ -53,7 +55,7 @@ describe('a troubleshooting issue', () => {
     const query = changesQuery('stage', 'docs_issue')
     assert.equal(
       query['fields[node--docs_issue]'],
-      'title,path,changed,drupal_internal__nid,revision_uid,revision_log'
+      'title,path,changed,drupal_internal__nid,drupal_internal__vid,revision_uid,revision_log'
     )
     assert.equal(query['fields[node--doc_page]'], undefined)
   })
@@ -92,7 +94,8 @@ describe('the query', () => {
   test('asks for the pages whose revision was made in that workspace, with author and log', () => {
     assert.deepEqual(changesQuery('stage'), {
       'filter[workspace.meta.drupal_internal__target_id]': 'stage',
-      'fields[node--doc_page]': 'title,path,changed,drupal_internal__nid,revision_uid,revision_log',
+      'fields[node--doc_page]':
+        'title,path,changed,drupal_internal__nid,drupal_internal__vid,revision_uid,revision_log',
       'fields[user--user]': 'display_name',
       include: 'revision_uid',
       sort: '-changed',
@@ -133,9 +136,123 @@ describe('a row', () => {
     assert.equal(concepts.initials, 'SC')
   })
 
+  test('carries the revision it shows, so a review can tell a later edit from the one it saw', () => {
+    const [row] = changesFrom({
+      data: [{ id: 'r', attributes: { title: 'R', drupal_internal__vid: 812 } }],
+    })
+    assert.equal(row.vid, 812)
+  })
+
   test('reads an empty or missing answer as no changes', () => {
     assert.deepEqual(changesFrom({ data: [] }), [])
     assert.deepEqual(changesFrom(undefined), [])
+  })
+})
+
+describe('the review panel', () => {
+  const saved = '2026-12-18T00:37:00+00:00'
+  const rows = changesFrom({
+    data: [
+      page('cache', 'Caching', '/how-to/caching', '2026-12-09T04:19:02+00:00', 'u1'),
+      {
+        type: 'node--docs_issue',
+        id: 'blank',
+        attributes: {
+          title: 'A blank page',
+          path: { alias: '/how-to/troubleshooting/blank' },
+          changed: saved,
+        },
+      },
+      page('route', 'Routing', '/explanation/routing', '2026-12-08T11:02:18+00:00', 'u1'),
+      page('multi', 'Multilingual', '/how-to/multilingual', '2026-12-18T00:36:54+00:00', 'u1'),
+      page('first', 'Your first module', '/tutorials/first-custom-module', saved, 'u1'),
+    ],
+    included: document.included,
+  })
+
+  test('groups the pages by section in reading order, by title within each, leaving out empty sections', () => {
+    assert.deepEqual(
+      panelOf(rows).map(({ section, label, pages }) => [section, label, ids(pages)]),
+      [
+        ['tutorials', 'Tutorials', ['first']],
+        ['how-to', 'How-to guides', ['cache', 'multi']],
+        ['troubleshooting', 'Troubleshooting', ['blank']],
+        ['explanation', 'Concepts', ['route']],
+      ]
+    )
+  })
+
+  test('keeps that order whatever order the pages come in or when they were saved', () => {
+    const bumped = rows.map((row) =>
+      row.id === 'multi' ? { ...row, changed: '2027-01-01T00:00:00+00:00' } : row
+    )
+    const order = (list) => panelOf(list).flatMap(({ pages }) => ids(pages))
+    assert.deepEqual(order([...bumped].reverse()), order(rows))
+  })
+})
+
+describe('loading the changes', () => {
+  const answers = {
+    '/jsonapi/node/doc_page': {
+      data: [page('p', 'Caching', '/how-to/caching', '2026-12-09T04:19:02+00:00')],
+    },
+    '/jsonapi/node/docs_issue': {
+      data: [
+        {
+          type: 'node--docs_issue',
+          id: 'i',
+          attributes: { title: 'A blank page', path: { alias: '/how-to/troubleshooting/blank' } },
+        },
+      ],
+    },
+    '/druxt-docs/workspace/release/created': { data: ['i'] },
+  }
+
+  test('asks for the pages, the issues and what the workspace created, and makes rows of them', async () => {
+    const asked = []
+    const get = async (url, config = {}) => {
+      asked.push([url, config.params])
+      return { data: answers[url] }
+    }
+    const rows = await loadChanges(get, 'release')
+    assert.deepEqual(
+      asked.map(([url]) => url),
+      [
+        '/jsonapi/node/doc_page',
+        '/jsonapi/node/docs_issue',
+        '/druxt-docs/workspace/release/created',
+      ]
+    )
+    assert.deepEqual(asked[0][1], changesQuery('release'))
+    assert.deepEqual(asked[1][1], changesQuery('release', 'docs_issue'))
+    assert.deepEqual(
+      rows.map(({ id, status, section }) => [id, status, section]),
+      [
+        ['p', 'changed', 'how-to'],
+        ['i', 'new', 'troubleshooting'],
+      ]
+    )
+  })
+
+  test('names the request that failed, and the status Drupal answered', async () => {
+    const get = async (url) => {
+      if (url.includes('docs_issue'))
+        throw Object.assign(new Error('Forbidden'), { response: { status: 403 } })
+      return { data: answers[url] }
+    }
+    await assert.rejects(loadChanges(get, 'release'), {
+      failure: "The request to Drupal for this workspace's troubleshooting issues answered 403.",
+    })
+  })
+
+  test('says when Drupal did not answer at all', async () => {
+    const get = async (url) => {
+      if (url.includes('created')) throw new Error('Network Error')
+      return { data: answers[url] }
+    }
+    await assert.rejects(loadChanges(get, 'release'), {
+      failure: 'The request to Drupal for the pages this workspace created did not answer.',
+    })
   })
 })
 

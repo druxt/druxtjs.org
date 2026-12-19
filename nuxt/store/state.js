@@ -106,6 +106,8 @@ export default () => ({
     // The Drupal workspace the editor reads the site in, or null for live.
     // Kept in a cookie by plugins/workspace.js.
     workspace: null,
+    // Whether the review panel is out, beside every page read in a workspace.
+    reviewPanel: false,
   },
 
   // The sign-in dialog, opened from the header and by the auth middleware.

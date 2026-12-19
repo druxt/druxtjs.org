@@ -89,11 +89,9 @@ import { workspaceCookie } from '~/lib/workspace'
 import {
   NO_FILTERS,
   STATUSES,
-  changesFrom,
-  changesQuery,
-  createdPath,
   facetsOf,
   filtersFrom,
+  loadChanges,
   overviewPath,
   queryOf,
   reviewOf,
@@ -124,24 +122,12 @@ export default {
     if (!this.signedIn) return
     await this.loadWorkspaces()
     if (!this.workspace) return
-    const ask = async (what, request) => {
-      try {
-        return await request()
-      } catch (error) {
-        const status = (error.response || {}).status
-        this.failure = `The request to Drupal for ${what} ${status ? `answered ${status}` : 'did not answer'}.`
-        throw error
-      }
+    try {
+      this.pages = await loadChanges((url, config) => this.$druxt.axios.get(url, config), this.workspace)
+    } catch (error) {
+      this.failure = error.failure || ''
+      throw error
     }
-    const [list, issues, created] = await Promise.all([
-      ask("this workspace's pages", () => this.$druxt.axios.get('/jsonapi/node/doc_page', { params: changesQuery(this.workspace) })),
-      ask("this workspace's troubleshooting issues", () =>
-        this.$druxt.axios.get('/jsonapi/node/docs_issue', { params: changesQuery(this.workspace, 'docs_issue') })
-      ),
-      ask('the pages this workspace created', () => this.$druxt.axios.get(createdPath(this.workspace))),
-    ])
-    const isNew = (created.data || {}).data || []
-    this.pages = [...changesFrom(list.data, isNew), ...changesFrom(issues.data, isNew)]
   },
 
   fetchOnServer: false,

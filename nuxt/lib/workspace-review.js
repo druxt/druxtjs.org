@@ -82,7 +82,7 @@ const NO_FILTERS = Object.freeze({ text: '', status: '', section: '', author: ''
  */
 const changesQuery = (id, bundle = 'doc_page') => ({
   'filter[workspace.meta.drupal_internal__target_id]': id,
-  [`fields[node--${bundle}]`]: 'title,path,changed,drupal_internal__nid,revision_uid,revision_log',
+  [`fields[node--${bundle}]`]: 'title,path,changed,drupal_internal__nid,drupal_internal__vid,revision_uid,revision_log',
   'fields[user--user]': 'display_name',
   include: 'revision_uid',
   sort: '-changed',
@@ -127,6 +127,8 @@ const changesFrom = (document, created = []) => {
     return {
       id,
       nid,
+      // The revision shown, so a tick can tell a later edit from the one reviewed.
+      vid: attributes.drupal_internal__vid,
       title: attributes.title,
       path,
       // The site routes pages by alias; a page without one has nowhere to open.
@@ -210,6 +212,22 @@ const facetsOf = (pages, filters = NO_FILTERS) => {
  */
 const reviewOf = (pages, filters = NO_FILTERS) =>
   pages.filter((page) => passes(page, filters)).sort((SORTS[filters.sort] || SORTS.newest).compare)
+
+/**
+ * The review panel's list: the pages by section in reading order, by title
+ * within each. Nothing in it depends on when a page was saved, so an edit
+ * made while reviewing never moves a row.
+ *
+ * @param {Array<object>} pages - The rows.
+ * @returns {Array<{section: string, label: string, pages: object[]}>} The
+ *   sections holding a page, each with its rows.
+ */
+const panelOf = (pages) =>
+  SECTION_ORDER.map((section) => ({
+    section,
+    label: sectionLabelOf(section),
+    pages: pages.filter((page) => page.section === section).sort(byTitle),
+  })).filter(({ pages }) => pages.length)
 
 /**
  * How many filters, search aside, narrow the list.
@@ -303,6 +321,37 @@ const overviewPath = (id) => `/admin/config/workflow/workspaces/manage/${encodeU
  */
 const createdPath = (id) => `/druxt-docs/workspace/${encodeURIComponent(id)}/created`
 
+/**
+ * A workspace's changed pages and troubleshooting issues, as rows.
+ *
+ * Three requests: the pages, the issues, and which of them the workspace
+ * created. A request that fails rejects with `failure`, a sentence naming it
+ * and what Drupal answered, for the review to show.
+
+ *
+ * @param {Function} get - The Druxt client's `get`, `(url, config) => Promise<{data}>`.
+ * @param {string} workspace - The workspace's machine name.
+ * @returns {Promise<Array<object>>} The rows, pages first.
+ */
+const loadChanges = async (get, workspace) => {
+  const ask = async (what, url, params) => {
+    try {
+      return await get(url, params ? { params } : undefined)
+    } catch (error) {
+      const status = (error.response || {}).status
+      error.failure = `The request to Drupal for ${what} ${status ? `answered ${status}` : 'did not answer'}.`
+      throw error
+    }
+  }
+  const [list, issues, created] = await Promise.all([
+    ask("this workspace's pages", '/jsonapi/node/doc_page', changesQuery(workspace)),
+    ask("this workspace's troubleshooting issues", '/jsonapi/node/docs_issue', changesQuery(workspace, 'docs_issue')),
+    ask('the pages this workspace created', createdPath(workspace)),
+  ])
+  const isNew = (created.data || {}).data || []
+  return [...changesFrom(list.data, isNew), ...changesFrom(issues.data, isNew)]
+}
+
 module.exports = {
   CHANGES_LIMIT,
   NO_FILTERS,
@@ -316,7 +365,9 @@ module.exports = {
   facetsOf,
   filtersFrom,
   initialsOf,
+  loadChanges,
   overviewPath,
+  panelOf,
   queryOf,
   reviewOf,
   summaryOf,

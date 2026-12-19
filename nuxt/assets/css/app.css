@@ -1314,6 +1314,16 @@ body.has-editor-bar .site-footer {
   text-overflow: ellipsis;
   white-space: nowrap;
   flex: none;
+  cursor: pointer;
+}
+/* It opens the review panel, so it answers the pointer like a button. */
+.editor-bar-workspace:hover,
+.editor-bar-workspace:focus-visible {
+  border-color: #7cc4ff;
+}
+.editor-bar-workspace[aria-pressed='true'] {
+  background: #7cc4ff;
+  color: hsl(var(--bc));
 }
 .editor-bar-sep {
   width: 1px;

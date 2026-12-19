@@ -70,6 +70,9 @@
 
     <!-- For a signed-in editor: the revision pill and the diff drawn on the page. -->
     <AppEditorBar />
+    <client-only>
+      <AppWorkspaceReviewPanel />
+    </client-only>
     <AppPageDiff />
   </div>
 </template>

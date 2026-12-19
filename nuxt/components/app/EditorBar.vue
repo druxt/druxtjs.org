@@ -33,13 +33,16 @@
     </button>
 
     <!-- The workspace the site is being read in, on every page, so an editor
-         never mistakes it for live. -->
-    <span
+         never mistakes it for live. Pressing it slides the review panel out. -->
+    <button
       v-if="workspace"
+      type="button"
       class="editor-bar-workspace"
-      :title="`Workspace: ${workspaceLabel}`"
+      :aria-pressed="String(reviewPanel)"
+      :title="`Workspace: ${workspaceLabel}. ${reviewPanel ? 'Close' : 'Open'} the review panel`"
       data-testid="editor-bar-workspace"
-    >{{ workspaceLabel }}</span>
+      @click="$store.commit('setReviewPanel', !reviewPanel)"
+    >{{ workspaceLabel }}</button>
 
     <template v-if="!idle">
       <!-- The revision being read takes the bar over, and the controls stay put. -->
@@ -179,6 +182,17 @@
         >
           <span class="truncate">Review changes in {{ workspaceLabel }}</span>
         </NuxtLink>
+        <button
+          v-if="workspace"
+          type="button"
+          class="editor-bar-choice"
+          role="menuitemcheckbox"
+          :aria-checked="String(reviewPanel)"
+          data-testid="editor-bar-review-panel"
+          @click="toggleReviewPanel"
+        >
+          <span class="truncate">{{ reviewPanel ? 'Close' : 'Open' }} the review panel</span>
+        </button>
       </template>
     </div>
   </div>
@@ -265,6 +279,7 @@ export default {
     editor: ({ $store }) => $store.state.editor,
     signedIn: ({ $auth }) => Boolean($auth && $auth.loggedIn),
     workspace: ({ editor }) => editor.workspace,
+    reviewPanel: ({ editor }) => Boolean(editor.reviewPanel),
     /** The page's blocks, in reading order, for stepping between them. */
     blocks: ({ choices, page }) => choices.filter(({ uuid }) => !page || uuid !== page.uuid),
     position: ({ blocks, active }) => blocks.findIndex(({ uuid }) => uuid === (active || {}).uuid),
@@ -460,6 +475,12 @@ export default {
   },
 
   methods: {
+    /** Slides the review panel out or in, and closes the menu it was chosen from. */
+    toggleReviewPanel() {
+      this.$store.commit('setReviewPanel', !this.reviewPanel)
+      this.gateway = false
+    },
+
     /**
      * Whether Drupal has told this browser the account may edit.
      *
