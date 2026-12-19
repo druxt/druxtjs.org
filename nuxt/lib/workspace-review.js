@@ -11,18 +11,35 @@ const { isAiRevision } = require('./authoring')
 /** The most changed pages the review lists before pointing at Drupal's overview. */
 const CHANGES_LIMIT = 50
 
+/**
+ * Two rows by title, numbers read as numbers so "Page 2" comes before
+ * "Page 10", then by id, so no two rows ever tie.
+ *
+ * @param {object} a - A row.
+ * @param {object} b - Another row.
+ * @returns {number} The order.
+ */
+const byTitle = (a, b) =>
+  String(a.title).localeCompare(String(b.title), undefined, { numeric: true }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+
+/**
+ * Two rows by the time they were saved, ties by title.
+ *
+ * By the time, not the string: Drupal writes `changed` with the site's
+ * offset, and two offsets sort as text in the wrong order. Pages saved in the
+ * same second, which a script or a bulk publish leaves, fall back to the
+ * title, or they would come back in whatever order Drupal answered in.
+ *
+ * @param {number} direction - 1 for newest first, -1 for oldest first.
+ * @returns {Function} The comparison.
+ */
+const byTime = (direction) => (a, b) => direction * ((Date.parse(b.changed) || 0) - (Date.parse(a.changed) || 0)) || byTitle(a, b)
+
 /** The orders the review offers, by key. The first is the default. */
 const SORTS = {
-  // By the time, not the string: Drupal writes `changed` with the site's
-  // offset, and two offsets sort as text in the wrong order.
-  newest: { label: 'Newest first', short: 'Newest', compare: (a, b) => (Date.parse(b.changed) || 0) - (Date.parse(a.changed) || 0) },
-  oldest: { label: 'Oldest first', short: 'Oldest', compare: (a, b) => (Date.parse(a.changed) || 0) - (Date.parse(b.changed) || 0) },
-  title: {
-    label: 'Title',
-    short: 'Title',
-    // Numeric, so "Page 2" comes before "Page 10".
-    compare: (a, b) => String(a.title).localeCompare(String(b.title), undefined, { numeric: true }),
-  },
+  newest: { label: 'Newest first', short: 'Newest', compare: byTime(1) },
+  oldest: { label: 'Oldest first', short: 'Oldest', compare: byTime(-1) },
+  title: { label: 'Title', short: 'Title', compare: byTitle },
 }
 
 /** Whether a page is new to live or a change to a page live has. */

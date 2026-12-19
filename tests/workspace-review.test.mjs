@@ -170,6 +170,22 @@ describe('the filters', () => {
     assert.deepEqual(ids(reviewOf(mixed, { ...NO_FILTERS, sort: 'oldest' })), ['a', 'b'])
   })
 
+  test('order pages saved in the same second the same way whichever order Drupal answers in', () => {
+    const saved = '2026-12-18T00:37:00+00:00'
+    const rows = [
+      page('y', 'Builds fail', '/how-to/troubleshooting/builds-fail', saved, 'u1'),
+      page('x', 'A blank page', '/how-to/troubleshooting/blank', saved, 'u1'),
+      page('z', 'Builds fail', '/how-to/troubleshooting/builds-fail-2', saved, 'u1'),
+    ]
+    const once = changesFrom({ data: rows, included: document.included })
+    const again = changesFrom({ data: [...rows].reverse(), included: document.included })
+    for (const sort of ['newest', 'oldest']) {
+      const filters = { ...NO_FILTERS, sort }
+      assert.deepEqual(ids(reviewOf(once, filters)), ['x', 'y', 'z'])
+      assert.deepEqual(ids(reviewOf(again, filters)), ['x', 'y', 'z'])
+    }
+  })
+
   test('orders titles with their numbers read as numbers', () => {
     const numbered = changesFrom(
       {
