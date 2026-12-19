@@ -327,16 +327,25 @@ const createdPath = (id) => `/druxt-docs/workspace/${encodeURIComponent(id)}/cre
  * Three requests: the pages, the issues, and which of them the workspace
  * created. A request that fails rejects with `failure`, a sentence naming it
  * and what Drupal answered, for the review to show.
-
+ *
+ * A server error is asked once more first. Workspaces Extra records the
+ * editor's recent workspaces on every request, under a lock, and answers 500
+ * to whichever of several requests made at once loses it.
  *
  * @param {Function} get - The Druxt client's `get`, `(url, config) => Promise<{data}>`.
  * @param {string} workspace - The workspace's machine name.
  * @returns {Promise<Array<object>>} The rows, pages first.
  */
 const loadChanges = async (get, workspace) => {
+  const request = (url, params) => get(url, params ? { params } : undefined)
   const ask = async (what, url, params) => {
     try {
-      return await get(url, params ? { params } : undefined)
+      try {
+        return await request(url, params)
+      } catch (error) {
+        if (((error.response || {}).status || 0) < 500) throw error
+        return await request(url, params)
+      }
     } catch (error) {
       const status = (error.response || {}).status
       error.failure = `The request to Drupal for ${what} ${status ? `answered ${status}` : 'did not answer'}.`

@@ -245,6 +245,44 @@ describe('loading the changes', () => {
     })
   })
 
+  test('asks once more when Drupal answers with a server error, and gives up after that', async () => {
+    // Workspaces Extra's temporary store lock answers 500 to one of several
+    // requests an editor makes at once; the second try finds it free.
+    let tries = 0
+    const flaky = async (url) => {
+      if (url.includes('docs_issue') && (tries += 1) === 1) {
+        throw Object.assign(new Error('Server Error'), { response: { status: 500 } })
+      }
+      return { data: answers[url] }
+    }
+    assert.equal((await loadChanges(flaky, 'release')).length, 2)
+    assert.equal(tries, 2)
+
+    let failing = 0
+    const down = async (url) => {
+      if (url.includes('docs_issue')) {
+        failing += 1
+        throw Object.assign(new Error('Server Error'), { response: { status: 503 } })
+      }
+      return { data: answers[url] }
+    }
+    await assert.rejects(loadChanges(down, 'release'), { failure: /answered 503/ })
+    assert.equal(failing, 2)
+  })
+
+  test('does not ask again when Drupal refuses', async () => {
+    let tries = 0
+    const get = async (url) => {
+      if (url.includes('docs_issue')) {
+        tries += 1
+        throw Object.assign(new Error('Forbidden'), { response: { status: 403 } })
+      }
+      return { data: answers[url] }
+    }
+    await assert.rejects(loadChanges(get, 'release'))
+    assert.equal(tries, 1)
+  })
+
   test('says when Drupal did not answer at all', async () => {
     const get = async (url) => {
       if (url.includes('created')) throw new Error('Network Error')
