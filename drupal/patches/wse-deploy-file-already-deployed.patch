@@ -1,0 +1,16 @@
+--- a/modules/wse_deploy/src/WorkspaceImporter.php
++++ b/modules/wse_deploy/src/WorkspaceImporter.php
+@@ -274,6 +274,13 @@
+         /** @var \Drupal\file\FileInterface $file */
+         $file = $this->deserialize($data, 'file', 'file');
+ 
++        // A workspace can be deployed more than once. A file that an earlier
++        // deploy brought is already in place, and its export is not sent
++        // again.
++        if ($this->entityRepository->loadEntityByUuid('file', $file->uuid())) {
++          continue;
++        }
++
+         // Move the actual file in place before saving the file entity.
+         $import_file_location = $path . '/files/' . $file->uuid() . '.' . pathinfo($file->getFilename(), PATHINFO_EXTENSION);
+         $destination_dir = $this->fileSystem->dirname($file->getFileUri());

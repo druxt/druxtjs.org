@@ -297,6 +297,11 @@ agree, which they do on one platform. Under `drupal/patches`:
 - `wse-deploy-accept-key.patch`: `wse_deploy.hash.accept_key` verifies a
   deploy signed by the environment before this one. Unset, an environment
   accepts what it signs itself, which is the single-key pair.
+- `wse-deploy-file-already-deployed.patch`: a second deploy of a workspace
+  skips a file the first deploy already brought. Unpatched, the import
+  refuses to move a file over one that exists, so a workspace that adds an
+  image deploys once and fails with "Invalid export for entity" from then
+  on.
 
 The site also keeps paragraphs tracked by Workspaces
 (`WorkspaceEntityTypeHooks`), which Workspaces Extra would otherwise mark
