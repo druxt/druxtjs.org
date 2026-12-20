@@ -21,8 +21,11 @@ const TITLE_SUFFIX = ' - DruxtJS'
 /** Twitter account credited on share cards. */
 const TWITTER_HANDLE = '@DruxtJS'
 
+/** The front page's title: what Druxt is, in the words people search with. */
+const SITE_TITLE = 'Druxt: Fully Decoupled Drupal with Nuxt.js'
+
 const SITE_DESCRIPTION
-  = 'Druxt is a framework for building fully decoupled Drupal and Nuxt.js applications and sites.'
+  = 'Build a fully decoupled Drupal site with Nuxt.js. Druxt renders Drupal content, Views, menus and blocks as Vue components over JSON:API. Open source.'
 
 /**
  * The documentation sections.
@@ -98,7 +101,7 @@ const SECTIONS = {
   },
   api: {
     label: 'API',
-    description: 'Component, mixin and store reference generated from the package source by druxt-docgen.',
+    description: 'Generated API reference for every Druxt package: components, mixins, stores, Nuxt module options and release notes.',
     priority: 0.4,
     changefreq: 'yearly',
   },
@@ -268,11 +271,40 @@ const PAGES = [
  */
 const packageName = (dir) => (dir === 'druxt' ? 'druxt' : `druxt-${dir}`)
 
+/**
+ * A page's title for a search result or a share card, where the document's
+ * own title is too bare to tell two pages apart: a module's guide and its API
+ * index are both titled for the module, and the API index is 'Packages'.
+ *
+ * @param {string} title - The document's title.
+ * @param {string} path - The route path.
+ * @returns {string} The title to put in the head.
+ */
+const pageTitle = (title, path) => {
+  const normalised = normalisePath(path)
+  if (normalised === '/api') return 'API reference'
+  const api = /^\/api\/packages\/([^/]+)$/.exec(normalised)
+  if (api) return `${packageName(api[1])} API reference`
+  if (title && /^\/modules\/[^/]+$/.test(normalised)) return `${title} module`
+  return title
+}
+
+/**
+ * Whether a page's title stands without the site's suffix. A troubleshooting
+ * issue is titled with the error someone searches for, and the suffix pushes
+ * it past what a search result shows.
+ *
+ * @param {string} path - The route path.
+ * @returns {boolean} True for an issue page.
+ */
+const bareTitle = (path) => /^\/how-to\/troubleshooting\/[^/]+$/.test(normalisePath(path))
+
 module.exports = {
   PAGES,
   PLAYGROUND_DESCRIPTION,
   SITE_ORIGIN,
   SITE_NAME,
+  SITE_TITLE,
   TITLE_SUFFIX,
   SITE_DESCRIPTION,
   TWITTER_HANDLE,
@@ -282,5 +314,7 @@ module.exports = {
   ogImageUrl,
   sectionFor,
   titleFromPath,
+  pageTitle,
+  bareTitle,
   docTypeFor,
   docTypeExpression, packageName }

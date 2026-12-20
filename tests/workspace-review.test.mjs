@@ -58,7 +58,7 @@ describe('a troubleshooting issue', () => {
     assert.equal(query['fields[node--doc_page]'], undefined)
   })
 
-  test('opens at its own URL and offers no diff, which a page does', () => {
+  test('opens at its own URL with a diff of its own, under Troubleshooting', () => {
     const [issue, page] = changesFrom(
       {
         data: [
@@ -80,10 +80,11 @@ describe('a troubleshooting issue', () => {
       ['i']
     )
     assert.equal(issue.href, '/how-to/troubleshooting/builds-fail')
-    assert.equal(issue.section, 'how-to')
+    assert.equal(issue.section, 'troubleshooting')
+    assert.equal(issue.sectionLabel, 'Troubleshooting')
     assert.equal(issue.status, 'new')
-    assert.equal(issue.canDiff, false)
-    assert.equal(page.canDiff, true)
+    assert.equal(page.section, 'how-to')
+    assert.equal(page.sectionLabel, 'How-to guides')
   })
 })
 
@@ -204,7 +205,7 @@ describe('the filters', () => {
     const facets = facetsOf(pages)
     assert.deepEqual(
       facets.sections.map(({ value }) => value),
-      ['', 'tutorials', 'how-to', 'explanation', 'modules', 'api', 'other']
+      ['', 'tutorials', 'how-to', 'troubleshooting', 'explanation', 'modules', 'api', 'other']
     )
     assert.deepEqual(
       facets.authors.map(({ value }) => value),

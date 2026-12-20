@@ -111,3 +111,17 @@ describe('queryFor', () => {
     }
   })
 })
+
+describe('the diff a page asks Drupal for', () => {
+  it("names the page's own node type", async () => {
+    const { diffResource } = await import('../nuxt/lib/revisions.js')
+    assert.equal(diffResource('node--doc_page'), 'node/doc_page')
+    assert.equal(diffResource('node--docs_issue'), 'node/docs_issue')
+  })
+
+  it('is a documentation page when the type is not known yet', async () => {
+    const { diffResource } = await import('../nuxt/lib/revisions.js')
+    assert.equal(diffResource(), 'node/doc_page')
+    assert.equal(diffResource(null), 'node/doc_page')
+  })
+})

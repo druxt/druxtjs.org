@@ -23,8 +23,9 @@ with three tabs. All three show the unsaved changes. The screen is the
 The Frontend tab shows the page at `/druxt/node/preview`, which the
 `@druxt-contrib/node-preview` module, a dev release from npm, adds to the
 site. The page reads the JSON:API Node Preview document's path from the URL
-fragment, fetches it through the Druxt client with the editor's session, so
-the workspace header goes with it, seeds the store and renders the node
+fragment and fetches it through the Druxt client with the editor's session.
+The request includes the workspace header when the editor has chosen a
+workspace. The page then seeds the store and renders the node
 through `DruxtNodePreviewDocPage`, the wrapper in
 `components/druxt/node-preview/` that gives it the page header and prose shell
 a saved page has. While a preview is active the page's paragraphs are the
@@ -84,7 +85,7 @@ Without a target, the tab says so.
 
 ## Draft authoring and preview
 
-A page can hold a draft. The editorial workflow on `doc_page` keeps the
+A page can have a draft. The editorial workflow on `doc_page` keeps the
 published revision live while a later revision is a draft, and a signed-in
 editor sees the draft on the page's own URL.
 
@@ -109,10 +110,10 @@ own form sends the credentials to the frontend's server, which exchanges them
 for a token, so there is no browser redirect. The same credentials open a
 Drupal session first (`passwordSession`), because the editing screens are
 Drupal's own forms proxied onto this origin. A sign-in asks for every role
-scope, and Drupal grants only the roles the account holds. The site
+scope, and Drupal grants only the roles the account has. The site
 configures one endpoint: `logoutToken`.
 
-On the Drupal side, contrib modules provide the rest:
+Contrib modules in Drupal provide the rest:
 
 | Module                        | Route                       | Used for                                                          |
 | ----------------------------- | --------------------------- | ----------------------------------------------------------------- |
@@ -120,7 +121,7 @@ On the Drupal side, contrib modules provide the rest:
 | `simple_oauth_revoke`         | `POST /oauth/revoke`        | Revoking the access and refresh tokens when an editor signs out   |
 | `logout_token`                | `GET /session/logout/token` | Ending a Drupal session left open in the browser before a sign-in |
 
-`nuxt/patches/druxt-auth-0.5.1.patch` carries `druxt-auth` changes that are
+`nuxt/patches/druxt-auth-0.5.1.patch` has `druxt-auth` changes that are
 not released yet:
 
 - Revoking both tokens at sign-out.
@@ -138,14 +139,14 @@ axios instance. A "Sign in" control sits in the site header.
 ### Staging in a workspace
 
 Core Workspaces holds a set of changes off live until the workspace is
-published, and publishing moves the whole set at once. That is how a release
-of several pages, and embargoed content, waits. Editors may create, view and
+published, and publishing moves the whole set at once. A release of several pages,
+and embargoed content, waits in a workspace. Editors may create, view and
 edit any workspace, and publish one (`administer workspaces`, which core
 requires for publishing).
 
-Workspaces Extra (`wse`, with `wse_scheduler`) adds what core leaves out: a
-workspace is open until published and closed after, a closed one can be
-rolled back, content can move between workspaces, and an editor can set a
+Workspaces Extra (`wse`, with `wse_scheduler`) adds what core leaves out. A
+workspace is open until published and closed after. A closed one can be
+rolled back. Content can move between workspaces. An editor can also set a
 workspace to publish at a time (`schedule workspace releases`), which is how
 a release waits for its date. Drupal's toolbar switcher lists the recent
 workspaces only. A closed workspace is no choice, since Drupal answers from
@@ -157,7 +158,7 @@ and the bar accept either.
 A request chooses its workspace with the `X-Druxt-Workspace` header. The
 `druxtjsorg` module applies it only when the account is signed in and may
 view that workspace, and the workspace is open. The choice lasts the one request and leaves the
-account's session alone. A reader's header is ignored. A write that names a
+account's session alone. A reader's header is ignored. A write that specifies a
 workspace it cannot have is refused with 403 rather than saved to live.
 JSON:API needed these changes to be safe in a workspace:
 
@@ -169,31 +170,31 @@ JSON:API needed these changes to be safe in a workspace:
 | `LiveWorkingCopy`           | On live, the newest revision was a workspace's, so editors saw staged content as live's draft    |
 
 Inside a workspace a page is saved published: it goes live with the
-workspace. Core refuses to publish a workspace that holds a draft. A page
+workspace. Core refuses to publish a workspace that has a draft in it. A page
 created in a workspace exists on live only as an unpublished placeholder,
 which readers cannot see by id, path or collection.
 
 A signed-in editor chooses a workspace under **Workspaces** in the
-editor bar's Drupal menu. The choice is kept in the `druxt-workspace` cookie,
-the bar names it on every page, and the frontend adds the header to the
+editor bar's Drupal menu. The choice is kept in the `druxt-workspace` cookie
+and shown in the bar on every page. The frontend adds the header to the
 editor's content requests on the server render and in the browser. A
-request without the editor's token never carries it, and the stored-page
+request without the editor's token never includes it, and the stored-page
 cache is bypassed for a signed-in editor as before. The page diff compares
 the workspace's revision with live.
 
 **Review changes** in the same menu opens `/workspace`, which lists the
 pages the workspace has changed, newest first, each linking to the page with
-its diff against live on. It reads JSON:API alone: with the workspace
-active, pages filtered on `workspace`, the workspace their revision was made
-in, are the ones it changed. The list links on to Drupal's own overview of
+its diff against live on. It reads JSON:API alone. With the workspace
+active, the pages it changed are those whose `workspace`, the workspace their
+revision was made in, matches. The list links on to Drupal's own overview of
 the workspace, where it is published.
 
 Core lists every paragraph of a changed page in that overview as a row of
-its own, which buries the pages. The `druxtjsorg` module keeps only the
-entities that stand on their own, and marks the columns a phone can drop.
+its own, and the pages are hard to find among them. The `druxtjsorg` module
+keeps only the top-level entities, and marks the columns a phone can drop.
 
-Drupal reads the same cookie for a signed-in editor, below the header, so its
-own screens open in the workspace the frontend shows. Switching in Drupal's
+Drupal reads the same cookie for a signed-in editor, below the header. Its
+own screens then open in the workspace the frontend shows. Switching in Drupal's
 toolbar writes the cookie back, and switching to live clears it.
 
 A block's Edit opens the page's form with `?paragraph=<uuid>`, and the
@@ -223,8 +224,8 @@ then serves it.
 Workspaces Deploy (`wse_deploy`, part of Workspaces Extra) moves one
 workspace's content from one environment's Drupal to another's: the changed
 pages, paragraphs, media and menu links, with the files they reference. The
-target receives them into a workspace of the same name, where they are
-previewed with a reviewer link and published, or reverted, like any other.
+target receives them into a workspace of the same name. There a reviewer
+link previews them, and they are published or reverted like any other.
 Configuration is not part of it: that deploys with the code, and both sides
 must run the same.
 
@@ -243,10 +244,10 @@ staging environment, never directly. Each hop is signed with a key the
 receiving end accepts, and the two hops use different keys, so a local
 machine cannot deploy to production.
 
-| Hop                   | Signs with      | Accepted by                  |
-| --------------------- | --------------- | ---------------------------- |
-| Local to staging      | the local key   | staging                      |
-| Staging to production | the staging key | production, and nothing else |
+| Hop                   | Signs with      | Accepted by     |
+| --------------------- | --------------- | --------------- |
+| Local to staging      | the local key   | staging         |
+| Staging to production | the staging key | production only |
 
 On Lagoon that is three variables, read by `settings.lagoon.php`:
 
@@ -271,11 +272,12 @@ The import matches entities by UUID, so the two sides must share history.
 Every Lagoon environment is a copy of production, and a local backend starts
 from the same sanitised copy, which keeps every content UUID. A page the
 workspace creates arrives with the internal id it was given at its origin,
-and so does its alias, which names the page by that id. The target must not have used that id for something else in the meantime, so production creates
-no content of its own: everything new reaches it through the chain. A
+and so does its alias, which refers to the page by that id. Production doesn't create content of its own, because the target must not
+have used that id for something else in the meantime. Everything new arrives
+through the chain. A
 workspace deployed a second time, after a fix on staging, updates the one
 already on the target. Sanitising
-replaces the passwords, so an editor signs in to staging through a one-time
+replaces the passwords. An editor signs in to staging through a one-time
 login link (`drush user:login` over `lagoon ssh`) rather than with a
 production password, which never leaves production.
 
@@ -284,14 +286,14 @@ production password, which never leaves production.
 A token expires ten seconds after it is made, so the two clocks have to
 agree, which they do on one platform. Under `drupal/patches`:
 
-- `wse-deploy-route-parameters.patch`: the import controller reads the
-  upload type, the status and the workspace id from the route, where the
-  HTTP export sends them. Without it every deploy fails with a 500 on the
+- `wse-deploy-route-parameters.patch`: the HTTP export sends the workspace
+  id in the route, with the upload's type and status. The import controller
+  now reads them there. Without it every deploy fails with a 500 on the
   first upload.
 - `wse-deploy-key-signs-alone.patch`: a configured key signs on its own.
   Unpatched, the module signs with the key and the hash salt together, so a
   pair would share a salt, and a one-time login link made on a preview copy
-  would sign in on production. Every environment keeps its own salt.
+  would sign in on production. Each environment has a salt of its own.
 - `wse-deploy-accept-key.patch`: `wse_deploy.hash.accept_key` verifies a
   deploy signed by the environment before this one. Unset, an environment
   accepts what it signs itself, which is the single-key pair.
@@ -306,17 +308,18 @@ never reaches the target and its page fails to import there.
 A section landing (`field_is_landing`) lists its pages through a **Pages in
 this section** paragraph (`docs_section_list`), placed in the body like any
 other block, which renders the `docs_section` view through JSON:API Views
-with the paragraph's section term as the argument. The view holds the
-published `doc_page` nodes of the section in `field_weight` then title order,
-so a page appears as soon as it is published with a section. Nothing lists
-pages by hand any more.
+with the paragraph's section term as the argument. The view lists the
+published `doc_page` nodes of the section in `field_weight` then title order.
+A page appears as soon as it is published with a section, and editors no
+longer write the lists by hand.
 
 The paragraph's **Style** picks the view's display, and each display renders
 its pages in a view mode of its own:
 
 - **Cards, grouped by topic** (`default`): each page in its `teaser` view
-  mode, under the heading of its **Topic** term (`field_topic`, from the
-  `documentation_topic` vocabulary), in the terms' weight order. A page with
+  mode. Pages are grouped under the heading of their **Topic** term
+  (`field_topic`, from the `documentation_topic` vocabulary), in the terms'
+  weight order. A page with
   no topic lists first, under no heading.
 - **Numbered sequence** (`sequence`): each page in its `step` view mode,
   counted in the view's order. The tutorials use it.
@@ -329,8 +332,8 @@ A page's **Where to go next** is the `field_next` link field on the page, in
 the editor's order. A link to a page on this site is shown as that page is
 now, title and description included, so a rename or a move follows. A link to
 a generated page, the API reference say, is a path with the text the editor
-gave it. The first link is the page's **Next**, drawn large at the end of the page;
-the rest follow under **Also**. A page with no links takes the next page in
+gave it. The first link is the page's **Next**, drawn large at the end of the page.
+The rest follow under **Also**. A page with no links takes the next page in
 the docs menu as its Next, so none ends without a way on.
 
 The field is on the page's full display, and
@@ -342,15 +345,16 @@ page where the field is empty, are the docs menu's: `DruxtMenu` with the
 
 The breadcrumb is `DruxtBreadcrumb`, drawn by
 `nuxt/components/druxt/breadcrumb/Default.vue`. A generated page has no
-Drupal route, so the layout passes the component a trail from
+Drupal route. For one, the layout passes the component a trail from
 `nuxt/utils/crumbs.js` as its value.
 
 The release that made this moved every hand-written list once, in
-`druxtjsorg_deploy_next_steps()`: each page's section into its field, and
-each landing's list out of its text, with the "Pages in this section" block
-in the list's place and the prose that followed the list after the block.
+`druxtjsorg_deploy_next_steps()`. It moved each page's section into its
+field, and each landing's list out of its text. The "Pages in this section"
+block took the list's place, with the prose that followed the list after the
+block.
 `druxtjsorg_deploy_topics()` created the topic terms and gave the how-to
-guides and the concepts theirs. Running either hook again changes nothing.
+guides and the concepts theirs. Running either hook again leaves the content as it is.
 
 ## Export configuration after changing it
 
@@ -401,7 +405,7 @@ Headless and provides it for Nuxt 4. `nuxt/modules/canvas-headless` is the same
 adapter for Nuxt 2, around `@drupal-canvas/headless`, the framework-free core
 of Canvas's SDK. It is experimental, as the Drupal module is.
 
-It is off by default. `CANVAS_SITE_URL`, the address the frontend reaches
+It is off by default. `CANVAS_SITE_URL`, the address the frontend requests
 Drupal at, turns it on. The frontend needs Node 24 for it, which the hosted
 image runs and `nuxt/package.json` names among its engines.
 
@@ -444,8 +448,8 @@ docs MCP server: `nuxt/lib/drupal-corpus.js` reads its headings and text.
 
 Canvas's editor opens a page at its alias, and the front page at `/`. In a
 draft session the page's wrapper draws the editor's draft there, from
-Canvas's content API and without the site around it, so the editor selects
-its components.
+Canvas's content API and without the site around it. The editor can then
+select the page's components.
 
 Canvas's formatted text allows paragraphs, lists, links and emphasis. It
 has no headings and no inline code, so a section's heading is an input of
@@ -453,15 +457,16 @@ its own.
 
 To move a documentation page to Canvas, build the Canvas page, unpublish
 the documentation page and clear its URL alias, then give the Canvas page
-the alias. Both cannot hold the alias at once, and an unpublished page keeps
+the alias. An alias belongs to one page at a time, and an unpublished page keeps
 its alias until it is cleared.
 
 The playground and the MCP server's page are Canvas pages the frontend has
-no copy of, so a rollout creates them: the `canvas_site_pages` deploy hook
-builds each one once, from `SitePages` in the `druxtjsorg` module. A
-documentation page that holds the path gives it up and is archived. A page
-that exists is left as it is, and so is a path whose page a workspace is
-editing, which is logged.
+no copy of. A rollout creates them. The `canvas_site_pages` deploy hook
+builds each one once, from `SitePages` in the `druxtjsorg` module. When a
+documentation page already has the path, the hook moves the path to the
+Canvas page and archives the documentation page. It leaves an existing
+Canvas page as it is. It also skips a path whose page a workspace is
+editing, and logs that it did.
 
 Outside a draft session every Canvas page, the front page included, renders
 through `@druxt-contrib/canvas` from JSON:API, with this on or off. In a
@@ -470,16 +475,16 @@ a draft and can be selected.
 
 A page built from Drupal's components shows in the editor as bare markup,
 because only the site's components are drawn there as the site draws them.
-So a rollout with `CANVAS_SITE_URL` set moves every Canvas page to the
-site's components once, through the `canvas_site_components` deploy hook. A
+A rollout with `CANVAS_SITE_URL` set moves every Canvas page to the
+site's components once, through the `canvas_site_components` deploy hook. Each
 component moves only when the site's one of the same name is at the same
-version, and the page's unsaved draft is dropped. A page a workspace is
-editing moves inside that workspace instead, and the live page follows
+version, and the page's unsaved draft is dropped. Pages a workspace is
+editing move inside that workspace instead, and the live page follows
 when the workspace publishes. A page that does not validate is left as it
 is and logged, and the rollout goes on. Turning this off afterwards leaves
 the page as it is, rendered from JSON:API.
 
-Framed by the editor, the page stands alone, without the site's header and
-footer, so an editor arranges the page and not the site around it. Anywhere
+Framed by the editor, the page shows without the site's header and footer.
+An editor arranges the page and not the site around it. Anywhere
 else it has the site's layout. `?layout=site` or `?layout=page` on the
 page's address picks either.

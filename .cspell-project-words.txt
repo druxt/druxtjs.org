@@ -108,3 +108,8 @@ modelcontextprotocol
 mrtr
 xmcp
 rerequests
+DCIM
+DSCN
+WCAG
+ignorecase
+srcset

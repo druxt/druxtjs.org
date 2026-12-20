@@ -12,11 +12,17 @@ dependencies:
     - node.type.docs_issue
   module:
     - layout_paragraphs
+    - user
 id: node.docs_issue.full
 targetEntityType: node
 bundle: docs_issue
 mode: full
 content:
+  content_moderation_control:
+    settings: {  }
+    third_party_settings: {  }
+    weight: -20
+    region: content
   field_content:
     type: layout_paragraphs
     label: hidden

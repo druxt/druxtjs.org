@@ -17,4 +17,4 @@ and then breaks the next push to the target branch.
 - [ ] `npm test` and the guardrail tests in `tests/` pass
 - [ ] `vendor/bin/phpunit` passes in `drupal/`, if PHP changed
 - [ ] Configuration exported with `drush config:export`, if the site's configuration changed
-- [ ] Nothing that resolves only on a private network reached a tracked file
+- [ ] No tracked file names anything that resolves only on a private network

@@ -9,6 +9,73 @@ Druxt 1.0.0.
 
 ## [Unreleased]
 
+<!-- A released entry keeps the words it was reviewed with, so a newer rule
+in the prose lint does not rewrite the record. Vale reads the Unreleased
+section only. -->
+<!-- vale off -->
+
+## [0.23.3] - 2026-12-17
+
+### Fixed
+
+- A deploy finishes on Drupal 11.5 again. Drush moves to 13.8.1, whose deploy
+  hook command works with the update registry 11.5 introduced. On 13.7.6 the
+  0.23.2 rollout stopped after its updates and configuration import, before
+  the deploy hooks and the steps that follow them.
+
+### Security
+
+- Guzzle moves to 7.19.1 for an advisory about a proxy request header on
+  command-line application servers.
+
+## [0.23.2] - 2026-12-16
+
+### Security
+
+- The backend takes the Drupal core and contributed module security releases
+  of December 2026. Drupal core moves to 11.5.1 for SA-CORE-2026-019 and
+  SA-CORE-2026-020, JSON:API Resources to 1.10.0 for SA-CONTRIB-2026-0417,
+  and Coffee to 2.0.2. The libraries the backend runs on take the releases
+  that close their advisories.
+
+## [0.23.1] - 2026-12-14
+
+### Security
+
+- The Try it card treats a reader's own Drupal as untrusted. Its content is
+  sanitised before it renders, and a link with a Drupal address in it fills
+  in the card's form rather than loading that Drupal.
+
+### Fixed
+
+- The backend builds again. JSON:API Node Preview's include fix was merged
+  upstream, so the backend takes it from its two upstream commits, where it
+  took it from the merge request.
+
+## [0.23.0] - 2026-12-09
+
+### Changed
+
+- The front page's title and description name Drupal and Nuxt, and its share title matches.
+- A module's guide and its API index have titles of their own, such as `Breadcrumb module` and `druxt-breadcrumb API reference`. The API index is titled `API reference` and describes what it lists.
+- A troubleshooting issue's title has no site suffix, which pushed the longer ones past what a search result shows.
+- The prose lint has ten more rules, copied into the site's own style from
+  the Std, write-good and A11y packages for Vale. They flag a Latin
+  abbreviation and a sentence that opens with "There is" or "So". They also
+  check an image's alt text, a link's text and the order of heading levels.
+- The prose lint checks the docs' terms, such as JSON:API, Vue DevTools and
+  wrapper component, against the list in `docs/terminology.md`.
+
+### Fixed
+
+- The sign-in callback page at `/callback` is kept out of search indexes and has a title of its own.
+
+- A troubleshooting issue has a diff in a workspace's review, and on its own
+  page. The page asked Drupal for a documentation page's diff whatever it
+  was showing, which Drupal answered with "not found" for an issue, and the
+  review left the Diff link off an issue's row. The review also lists issues
+  under Troubleshooting, where it had them among the how-to guides.
+
 ## [0.22.0] - 2026-12-08
 
 ### Added

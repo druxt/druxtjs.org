@@ -25,7 +25,7 @@ cd drupal
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `WEBSERVER_HOST` | `127.0.0.1` | PHP server bind host |
+| `WEBSERVER_HOST` | `127.0.0.1` | Address the PHP server binds to |
 | `WEBSERVER_PORT` | auto-discovered (8888+) | PHP server port |
 | `WEBSERVER_WAIT_TIMEOUT` | `20` | Seconds `start` waits for the server to answer |
 | `DB_FILE` | `/tmp/cms-druxtjs-org-drupal.sqlite` | SQLite database path |

@@ -40,7 +40,7 @@
 import { normaliseDiff } from '~/lib/diff'
 import { anchorsOf } from '~/lib/diff-anchors'
 import { findAnchor } from '~/lib/anchors'
-import { viewing } from '~/lib/revisions'
+import { diffResource, viewing } from '~/lib/revisions'
 
 /** The margin mark each block status gets. */
 const MARKED = ['changed', 'added', 'moved']
@@ -139,9 +139,11 @@ export default {
       const key = this.key
       try {
         const headers = { Accept: 'application/vnd.api+json' }
+        // A troubleshooting issue is a page too, of a node type of its own.
+        const resource = diffResource(this.editor.page && this.editor.page.type)
         const { data } = this.previewUuid
-          ? await this.$druxt.axios.get(`/jsonapi/diff-preview/node/doc_page/${this.previewUuid}`, { headers })
-          : await this.$druxt.axios.get(`/jsonapi/diff/node/doc_page/${this.editor.page.uuid}`, {
+          ? await this.$druxt.axios.get(`/jsonapi/diff-preview/${resource}/${this.previewUuid}`, { headers })
+          : await this.$druxt.axios.get(`/jsonapi/diff/${resource}/${this.editor.page.uuid}`, {
             params: { leftVersion: this.leftVersion, rightVersion: this.rightVersion },
             headers,
           })

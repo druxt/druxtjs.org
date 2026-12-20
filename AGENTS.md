@@ -6,18 +6,18 @@ Nuxt application.
 
 ## Rules
 
-- **This repository is public.** Nothing that resolves only on a private
-  network may reach a tracked file: no internal URLs, hostnames, repository
+- **This repository is public.** A tracked file never names anything that
+  resolves only on a private network: no internal URLs, hostnames, repository
   names or issue links, in any file, comments, patch descriptions and lock
-  files included. `npm run lint:private` enforces the URL-shaped half of this
-  and runs in the pipeline. It cannot catch an internal name written as prose,
+  files included. `npm run lint:private` enforces the half of this written as
+  URLs and runs in the pipeline. It cannot catch an internal name written as prose,
   so that part is on you.
 - **Conventional Commits**, and the same for merge request and pull request
-  titles. A squash merge makes the title the commit subject, so a prose title
+  titles. Squash merges make the title the commit subject. A prose title then
   breaks the next push to the target branch.
-- **No AI tool is credited.** No co-author trailer naming an assistant, no
-  generated-with footer, no session link, in commits, merge request
-  descriptions or tracked files. The commit-msg hook rejects it locally, and
+- **No AI tool is credited.** Commits, merge request descriptions and tracked
+  files leave out co-author trailers for an assistant, generated-with footers
+  and session links. The commit-msg hook rejects it locally, and
   `npm run lint:attribution` and the pipeline check the rest.
 - **Prose is linted with Vale.** The ai-tells style covers the markdown a
   change touches, its commit messages and the merge request description. Run
@@ -25,7 +25,7 @@ Nuxt application.
 - **Export configuration with the change that needed it.** Run
   `vendor/bin/drush config:export` in `drupal/` and commit
   `drupal/config/sync/`.
-- **The database holds the content.** Markdown is never imported. A
+- **The content is stored in the database.** Markdown is never imported. A
   non-production environment takes a sanitised copy of production's database
   on every rollout and applies the branch's updates to it, so it holds real
   content on new code. An environment with no database to copy starts empty.
@@ -33,8 +33,8 @@ Nuxt application.
 - **A maintainer keeps their login through the sanitise.** An address at
   `DOCS_MAINTAINER_DOMAIN` survives, and `DOCS_MAINTAINER_NAME` gets the
   password in `DOCS_MAINTAINER_PASSWORD` back, both set as Lagoon variables.
-  A password that reaches a non-production environment this way is not one
-  to reuse anywhere else. [docs/hosting.md](docs/hosting.md) covers it.
+  A password set on a non-production environment this way is not one to
+  reuse anywhere else. [docs/hosting.md](docs/hosting.md) covers it.
 - **The pin is the API reference's version, not the site's content.** docgen
   reads the pinned `druxt.js` to generate the `api/`, `components/` and module
   pages, which have no Drupal representation. The authored pages come from the
@@ -46,8 +46,8 @@ Nuxt application.
   at a drupal.org merge request or GitHub pull request `.diff` URL, and installs
   the patched package from source (`preferred-install`), so a diff that touches
   files the dist archive leaves out still applies. `drupal/canvas` is the
-  exception: its repository has no built editor, so it installs from the
-  archive, and its patches touch only files the archive has. Commit
+  exception. Its repository has no built editor, so it installs from the
+  archive. Its patches touch only files the archive has. Commit
   `drupal/patches.lock.json` with it. composer-patches prints every patch
   description during `composer install`, so a description is public text too.
   A core patch is the exception: it is vendored into `drupal/patches/` with
@@ -84,7 +84,7 @@ theme and the admin theme, with Gin Login for the sign-in page and core
 Navigation for the sidebar. `druxtjsorg` adds a small stylesheet for phones
 (`css/admin.css`). Druxt renders the public site.
 
-The `druxtjs` theme holds only the frontend's regions and its 10 blocks, and
+The `druxtjs` theme has only the frontend's regions and its 10 blocks, and
 Drupal renders it only in the block region demo. The frontend reads the
 theme's regions and settings from
 `/jsonapi/decoupled/settings?consumerId=druxtjs_org`. decoupled_settings is
@@ -95,16 +95,16 @@ patched to expose the regions and to let a consumer select its theme, and
 ## Draft authoring
 
 `content_moderation` runs an editorial workflow on `doc_page`, so a page can
-carry a draft while its published revision stays live. A signed-in editor
+have a draft while its published revision is still the live one. A signed-in editor
 (the `editor` or `contributor` role, over `druxt-auth` PKCE against the
 `druxtjs_org` consumer) sees the draft on the page's own URL. JSON:API writes
 are enabled (`jsonapi.settings` `read_only: false`), so a signed-in client can
 write a page and its paragraphs as a draft on live or into a workspace. The
-site is a JSON:API client and doesn't carry a writer of its own. Content goes
+site is a JSON:API client and has no writer of its own. Content goes
 through a Druxt client. Workspaces stage a set of changes off live, chosen per
 request with the `X-Druxt-Workspace` header, which `druxtjsorg` honours only
 for a signed-in account that may view that workspace: the `editor` role has
-`view any workspace`, `contributor` does not, and a write naming a workspace
+`view any workspace`, `contributor` does not, and a write that specifies a workspace
 the account cannot see is refused rather than sent to live.
 [docs/backend.md](docs/backend.md#staging-in-a-workspace) covers both.
 

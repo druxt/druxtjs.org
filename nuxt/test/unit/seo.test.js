@@ -108,7 +108,7 @@ describe('descriptionFor', () => {
     // 98 generated API pages have no prose to excerpt; saying what the section
     // is beats repeating the homepage description on all of them.
     expect(descriptionFor({ path: '/api/packages/druxt' }))
-      .toContain('generated from the package source')
+      .toContain('Generated API reference')
   })
 
   it('falls back to the site description off-section', () => {
@@ -164,7 +164,7 @@ describe('seoHead', () => {
     const home = seoHead({ title: null, path: '/', type: 'website' })
 
     expect(home.title).toBeUndefined()
-    expect(content(home, 'og:title')).toBe('DruxtJS')
+    expect(content(home, 'og:title')).toBe('Druxt: Fully Decoupled Drupal with Nuxt.js')
   })
 
   it('serves the generated card for section pages and falls back to the site card', () => {
