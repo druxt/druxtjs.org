@@ -1,5 +1,5 @@
 {
-    "_hash": "c08e0b01b3782fbfdc46806d643abb298d217529fca0cb6e940ef6b92a9a9683",
+    "_hash": "7c8fc38774ab3c257344afd5c7335f0c14134d03da6090252839ceb245c9a1a3",
     "patches": {
         "drupal/core": [
             {
@@ -107,6 +107,16 @@
                 "description": "Workspaces Deploy: an accept key verifies a deploy signed by the environment before this one",
                 "url": "patches/wse-deploy-accept-key.patch",
                 "sha256": "00e87b43ed9541556ef8a2cb9d6ce48ec0df92c1212526235550400410f2479e",
+                "depth": 1,
+                "extra": {
+                    "provenance": "root"
+                }
+            },
+            {
+                "package": "drupal/wse",
+                "description": "Workspaces Deploy: a second deploy of a workspace skips a file the first deploy already brought",
+                "url": "patches/wse-deploy-file-already-deployed.patch",
+                "sha256": "1648c90757ee6fb85b76e94b6c9aad1e8c0b2b4395ef70ae3f7233d3d880ecbd",
                 "depth": 1,
                 "extra": {
                     "provenance": "root"
