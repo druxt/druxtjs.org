@@ -24,6 +24,8 @@ const port = Number(env.PORT) || 3000
 const host = env.HOST || '0.0.0.0'
 const baseUrl = env.DRUXT_BASE_URL || 'http://nginx:8080'
 const log = (message) => process.stdout.write(`start: ${message}\n`)
+// When this process started, which is after Lagoon started this pod.
+const processStarted = Date.now()
 
 // What the starting page reports until the app takes the port.
 const state = { phase: 'waiting', since: new Date().toISOString() }
@@ -56,11 +58,17 @@ const main = async () => {
   // never reads the previous release's display configuration. Without a
   // revision of its own, and against a backend with no such endpoint, this
   // falls back to the check it replaces.
+  //
+  // A rollout that fails says so, and only a failure from after this pod
+  // started ends the wait. The rollout's tasks run after Lagoon has started
+  // this pod, so a failure of this rollout is minutes later; the minute of
+  // slack allows for the clocks of the two pods disagreeing.
   const revision = env.LAGOON_GIT_SHA
+  const since = processStarted - 60000
   if (revision) log(`waiting for Drupal to finish deploying ${revision}`)
   const ready = await waitForBackend(baseUrl, {
     log,
-    ready: (url) => deploymentReady(url, { revision }),
+    ready: (url) => deploymentReady(url, { revision, since, log }),
   })
   log(ready ? `Drupal is ready at ${baseUrl}` : `building against ${baseUrl} without waiting further`)
   setPhase('building')

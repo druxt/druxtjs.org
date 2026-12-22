@@ -29,6 +29,7 @@ const {
   backendReady,
   deployedRevision,
   deploymentReady,
+  readDeployment,
   resolveOrigin,
   serviceRoute,
   waitForBackend,
@@ -427,6 +428,29 @@ describe('createHandler', () => {
     }
   })
 
+  // Canvas's editor frames a page to show it alone, which the stored page,
+  // with the site around it, is not.
+  test('renders a framed page live, and keeps no copy of it', async () => {
+    const dir = tempDir()
+    try {
+      const cache = createPageCache({
+        dir,
+        ttl: 60000,
+        render: async () => ({ html: '<p>stored</p>' }),
+      })
+      await cache.store('/mcp')
+      await withServer(createHandler({ cache, live: live() }), async (base) => {
+        const inFrame = await request(`${base}/mcp`, { headers: { 'sec-fetch-dest': 'iframe' } })
+        assert.equal(inFrame.body, 'live')
+        assert.equal(inFrame.headers['x-docs-cache'], undefined)
+        const document = await request(`${base}/mcp`, { headers: { 'sec-fetch-dest': 'document' } })
+        assert.equal(document.body, '<p>stored</p>')
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   // The troubleshooting list keeps its area and search in the URL, so a
   // shared filtered list is its own page. Stored, every search anyone typed
   // would be a page on disk, so it is rendered live and not kept.
@@ -443,7 +467,8 @@ describe('createHandler', () => {
       await withServer(createHandler({ cache, live: live() }), async (base) => {
         for (const url of [
           '/how-to/troubleshooting?area=backend',
-          '/how-to/troubleshooting/cors?q=cors+policy',
+          '/how-to/troubleshooting/cors?filter[q]=cors+policy',
+          '/how-to/troubleshooting?filter%5Bq%5D=cors',
         ]) {
           const filtered = await request(`${base}${url}`)
           assert.equal(filtered.body, 'live', url)
@@ -462,9 +487,9 @@ describe('createHandler', () => {
     }
   })
 
-  test("lists the troubleshooting list's own query keys, as its views page names them", async () => {
-    const { AREA_KEY, ISSUES_PAGE, ISSUES_PATH } = await import('../nuxt/utils/issues.js')
-    const keys = [AREA_KEY, ...Object.values(ISSUES_PAGE.filters).map((filter) => filter.query)]
+  test("lists the troubleshooting list's own query keys: its area and its view's filters", async () => {
+    const { AREA_KEY, ISSUES_PATH, VIEW_FILTERS } = await import('../nuxt/utils/issues.js')
+    const keys = [AREA_KEY, ...VIEW_FILTERS.map((id) => `filter[${id}]`)]
     assert.deepEqual(Object.keys(LIVE_QUERY), [ISSUES_PATH])
     assert.deepEqual([...LIVE_QUERY[ISSUES_PATH]].sort(), keys.sort())
   })
@@ -1003,6 +1028,92 @@ describe('backend', () => {
       index = [200, '{"links":{}}']
       deployment = [200, '{"revision":"anything"}']
       assert.equal(await deploymentReady(base, {}), true, 'no local revision')
+    })
+  })
+
+  test('reads the revision a rollout failed on', async () => {
+    let answer
+    const drupal = (req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(answer)
+    }
+    await withServer(drupal, async (base) => {
+      for (const [body, expected] of [
+        [
+          '{"revision":"old","failed":{"revision":"abc123","at":1700000000}}',
+          { revision: 'abc123', at: 1700000000 },
+        ],
+        ['{"revision":"old","failed":null}', null],
+        ['{"revision":"old"}', null],
+        ['{"revision":"old","failed":{"revision":"","at":1700000000}}', null],
+        ['{"revision":"old","failed":{"revision":"abc123"}}', null],
+        ['{"revision":"old","failed":{"revision":"abc123","at":"soon"}}', null],
+      ]) {
+        answer = body
+        assert.deepEqual((await readDeployment(base)).failed, expected, body)
+      }
+    })
+  })
+
+  test('stops waiting when the rollout of this revision fails', async () => {
+    let deployment
+    const drupal = (req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(deployment)
+    }
+    const since = Date.parse('2026-12-17T02:00:00Z')
+    const at = (iso) => Date.parse(iso) / 1000
+    await withServer(drupal, async (base) => {
+      const lines = []
+      const log = (line) => lines.push(line)
+
+      // This rollout failed after the pod started: build now, and say why.
+      deployment = JSON.stringify({
+        revision: 'older',
+        failed: { revision: 'abc123', at: at('2026-12-17T02:05:00Z') },
+      })
+      assert.equal(
+        await deploymentReady(base, { revision: 'abc123', since, log }),
+        true,
+        'this rollout failed'
+      )
+      assert.match(lines.join('\n'), /rollout of abc123 failed/)
+
+      // A failure an earlier attempt at the same revision left behind is not
+      // this rollout's, which may still be running its updates.
+      lines.length = 0
+      deployment = JSON.stringify({
+        revision: 'older',
+        failed: { revision: 'abc123', at: at('2026-12-17T01:45:00Z') },
+      })
+      assert.equal(
+        await deploymentReady(base, { revision: 'abc123', since, log }),
+        false,
+        'an earlier failure'
+      )
+      assert.deepEqual(lines, [])
+
+      // Another revision's failure says nothing about this one.
+      deployment = JSON.stringify({
+        revision: 'older',
+        failed: { revision: 'other', at: at('2026-12-17T02:05:00Z') },
+      })
+      assert.equal(
+        await deploymentReady(base, { revision: 'abc123', since, log }),
+        false,
+        'another revision failed'
+      )
+
+      // A recorded deployment of this revision still wins over a failure.
+      deployment = JSON.stringify({
+        revision: 'abc123',
+        failed: { revision: 'abc123', at: at('2026-12-17T01:45:00Z') },
+      })
+      assert.equal(
+        await deploymentReady(base, { revision: 'abc123', since, log }),
+        true,
+        'deployed after a failure'
+      )
     })
   })
 

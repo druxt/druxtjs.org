@@ -6,13 +6,17 @@
     <!-- Every module README opens with a screenshot; it becomes the hero. -->
     <AppFigure v-if="hero" :src="hero.src" :alt="hero.alt" class="mb-8" />
 
-    <AppProse v-if="document" :document="document" />
-
-    <!-- The module's own components, live, on its root page. -->
-    <section v-if="pkg && inModuleHeader && liveComponents.length" class="mt-12">
-      <h2 id="try-it" class="text-xl font-semibold">Try it</h2>
-      <DruxtExample :pkg="pkg" />
-    </section>
+    <!-- The module's own components, live, on its root page, after its
+         description and before the rest of the README. -->
+    <template v-if="document && live">
+      <AppProse :document="parts.lead" />
+      <section class="my-10">
+        <h2 id="try-it" class="text-xl font-semibold">Try it</h2>
+        <DruxtExample :pkg="pkg" />
+      </section>
+      <AppProse :document="parts.rest" />
+    </template>
+    <AppProse v-else-if="document" :document="document" />
 
     <AppApiIndex v-if="pkg" :pkg="pkg" class="mt-12" />
   </div>
@@ -20,7 +24,7 @@
 
 <script>
 import { seoHead } from '~/utils/seo'
-import { documentDescription, extractHero } from '~/utils/content'
+import { documentDescription, extractHero, splitLead, tocAfterLead } from '~/utils/content'
 import { liveComponentsOf } from '~/utils/live-examples'
 import { isPackageRoot } from '~/components/app/icon/module'
 
@@ -53,15 +57,15 @@ export default {
     const { hero, body } = extractHero(document)
 
     store.commit('addRecent', { text: document.title, to: route.path })
-    // The document's own headings, then the sections this page adds under them.
+    // The document's own headings, with the live card after the lead's and
+    // the API reference after them all.
     const [, , pkg] = route.path.split('/')
-    const added = pkg && isPackageRoot(route.path)
-      ? [
-          ...(liveComponentsOf(pkg).length ? [{ id: 'try-it', depth: 2, text: 'Try it' }] : []),
-          { id: 'api-reference', depth: 2, text: 'API reference' },
-        ]
-      : []
-    store.commit('setToc', [...(document.toc || []), ...added])
+    const root = pkg && isPackageRoot(route.path)
+    let toc = document.toc || []
+    if (root && liveComponentsOf(pkg).length) {
+      toc = tocAfterLead(toc, splitLead(body).ids, { id: 'try-it', depth: 2, text: 'Try it' })
+    }
+    store.commit('setToc', root ? [...toc, { id: 'api-reference', depth: 2, text: 'API reference' }] : toc)
 
     return { document: { ...document, body }, hero, slug }
   },
@@ -80,6 +84,15 @@ export default {
 
     /** The package's components that render on their own. */
     liveComponents: ({ pkg }) => liveComponentsOf(pkg),
+
+    /** Whether this is a package's root page with a live card. */
+    live: ({ pkg, inModuleHeader, liveComponents }) => Boolean(pkg && inModuleHeader && liveComponents.length),
+
+    /** The README either side of its lead, for the live card between them. */
+    parts: ({ document }) => {
+      const { lead, rest } = splitLead(document.body)
+      return { lead: { ...document, body: lead }, rest: { ...document, body: rest } }
+    },
   },
 }
 </script>

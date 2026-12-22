@@ -158,6 +158,12 @@ describe("Canvas Headless and the page's layout", async () => {
     assert.equal(layout({ query: {}, req: { headers: {} } }), 'default')
   })
 
+  test('a page rendered on the server with no request, as the page cache renders, has the site around it', () => {
+    // Nuxt's renderRoute passes no request, and the server has no window.
+    assert.equal(typeof window, 'undefined')
+    assert.equal(layout({ query: {} }), 'default')
+  })
+
   test('the layout parameter picks either', () => {
     assert.equal(
       layout({ ...framed('https://site.test/canvas/preview/x'), query: { layout: 'page' } }),

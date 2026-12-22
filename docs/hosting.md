@@ -72,10 +72,14 @@ subdomains, are set in `.lagoon.yml`.
    creates the frontend's OAuth consumer when there is none, the consumer
    the frontend registers its preview target on (see
    [Preview targets](#preview-targets)), and Simple OAuth's keys, once, on
-   the files volume, and records the revision it deployed.
+   the files volume, and records the revision it deployed. A task that
+   fails records the revision it failed on instead, with the time.
 4. Once Drupal reports that revision, `nuxt` builds the app against it and
    starts serving. It then renders every page it can reach into its page
-   cache.
+   cache. When Drupal reports that the rollout of this revision failed after
+   the container started, `nuxt` stops waiting and builds against the
+   database as it is. Otherwise it waits at most 15 minutes, then builds
+   anyway.
 
 The app builds when it starts, not in the image, because it reads Drupal
 while it builds: druxt-schema reads the display settings, and the decoupled
@@ -167,7 +171,25 @@ Every response sends `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy`
 that turns off the camera, microphone and location, plus HSTS when the request
 came over HTTPS. The site sends no `X-Frame-Options`, because Drupal's preview
-frames the site. Every environment except production also sends
+frames the site.
+
+The front page alone is also sent `Cross-Origin-Opener-Policy: same-origin`
+and `Cross-Origin-Embedder-Policy: credentialless`, stored copy or live
+render. Its demo runs in a StackBlitz frame, and StackBlitz runs one only in
+a page that is cross-origin isolated. `credentialless` lets a cross-origin
+image or script with no `Cross-Origin-Resource-Policy` header still load,
+without cookies. `nuxt/server/isolation.js` holds the rule.
+
+The demo is the Browser demo Canvas component, `try-demo`. Its repository
+and branch are inputs, the Umami demo when left empty. Start runs the
+demo in the page, and Full window lifts it over the page. Only the front page is isolated. On any other
+page, Start shows the failed state at once, with a link that opens the demo
+on StackBlitz in a new tab. A reader who came to that page from the front
+page without a full load is still in an isolated document, and the demo
+starts there. To run a demo in the page somewhere else, add
+its path to `ISOLATED_PATHS`.
+
+Every environment except production also sends
 `X-Robots-Tag: noindex, nofollow`. The header is also sent on any
 `*.amazee.io` host, which production no longer has, so that rule now only
 covers an environment that acquires one.

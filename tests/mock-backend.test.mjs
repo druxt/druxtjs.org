@@ -144,6 +144,46 @@ describe('the mock backend', () => {
     assert.equal(m.backendPreference(m.BACKENDS.site, 'DruxtMenu', 'name'), undefined)
   })
 
+  test("starts Druxt's card on an entity each mock holds, as DruxtEntity's own card does", async () => {
+    // The chain as the card walks it: each step's preference if offered, else the first option.
+    const walk = async (card) => {
+      const values = {}
+      for (const step of m.COMPONENTS.DruxtEntity.chain.steps) {
+        const deps = Object.fromEntries((step.needs || []).map((n) => [n, values[n]]))
+        const list = await m.SOURCES[step.source](
+          m.BACKENDS[card.backend].api,
+          deps,
+          m.BACKENDS[card.backend]
+        )
+        values[step.name] = m.pickOption(list, m.preferenceOf(card, step))
+        if (!values[step.name]) break
+      }
+      return values
+    }
+    for (const backend of Object.keys(m.BACKENDS).filter((k) => m.BACKENDS[k].mock)) {
+      const own = await walk({ backend, name: 'DruxtEntity', target: 'DruxtEntity' })
+      const druxt = await walk({ backend, name: 'Druxt', target: 'DruxtEntity' })
+      assert.ok(own.uuid, `${backend}: DruxtEntity starts on no entity, ${JSON.stringify(own)}`)
+      assert.deepEqual(druxt, own, `${backend}: Druxt's card starts elsewhere`)
+    }
+  })
+
+  test("gives Druxt's card each module's preferences on every backend", () => {
+    for (const backend of Object.keys(m.BACKENDS)) {
+      for (const target of m.COMPONENT_NAMES.filter((n) => !m.COMPONENTS[n].wraps)) {
+        const schema = m.COMPONENTS[target]
+        for (const prop of [...((schema.chain || {}).steps || []), ...schema.props]) {
+          const card = { backend, $config: {} }
+          assert.deepEqual(
+            m.preferenceOf({ ...card, name: 'Druxt', target }, prop),
+            m.preferenceOf({ ...card, name: target, target }, prop),
+            `${backend} ${target} ${prop.name}`
+          )
+        }
+      }
+    }
+  })
+
   test('keeps DruxtRouter to content, off Canvas pages it would render blank', async () => {
     const router = m.COMPONENTS.DruxtRouter
     assert.equal(router.props.find((p) => p.name === 'path').source, 'contentPaths')

@@ -11,6 +11,7 @@ const { isMcpRequest } = require('./docs-mcp')
 const { redirectFor } = require('./redirects')
 const { hasAuthCookie } = require('druxt-auth')
 const { hasEditorHint } = require('../lib/entity-operations')
+const { isolationHeaders } = require('./isolation')
 const fs = require('fs')
 const path = require('path')
 const zlib = require('zlib')
@@ -228,13 +229,14 @@ const crawl = async ({ seeds, store, concurrency = 2, limit = 5000 }) => {
 /**
  * Query keys that make a page another page, by the path they belong to.
  *
- * The troubleshooting list keeps its area and search in the URL, as
- * utils/issues.js's views page names them, so a shared filtered list shows
+ * The troubleshooting list keeps its area in the URL, and DruxtView keeps
+ * the view's exposed filters there as `filter[identifier]`, the filters
+ * utils/issues.js names. So a shared filtered list shows
  * what was shared. A link made before each issue had a page of its own can
  * carry them on an issue's URL too, so this covers the paths below it.
  */
 const LIVE_QUERY = {
-  '/how-to/troubleshooting': ['area', 'q'],
+  '/how-to/troubleshooting': ['area', 'filter[area]', 'filter[q]'],
 }
 
 /**
@@ -243,6 +245,16 @@ const LIVE_QUERY = {
  * request that picks one is rendered for it.
  */
 const LAYOUTS = ['page', 'site']
+
+/**
+ * Whether a page is framed. A framed page may stand alone, without the site
+ * around it, as modules/canvas-headless/layout.js decides from the request,
+ * and the stored page always has the site around it.
+ *
+ * @param {object} headers - The request's headers.
+ * @returns {boolean} True to render it live.
+ */
+const framed = (headers) => headers['sec-fetch-dest'] === 'iframe'
 
 /**
  * Whether a request's query string names a page the store does not hold.
@@ -294,6 +306,9 @@ const createHandler =
       return res.end('Bad Request')
     }
     const { pathname, search, searchParams } = url
+    // The front page is cross-origin isolated, stored copy or live render,
+    // for the demo it runs in a StackBlitz frame.
+    for (const [name, value] of Object.entries(isolationHeaders(pathname))) res.setHeader(name, value)
     // An old URL, or a package subdomain: sent on before anything is served.
     const elsewhere = redirectFor(req.headers.host, pathname, search)
     if (elsewhere) {
@@ -332,7 +347,10 @@ const createHandler =
     // Only `live=1` and a page's own query keys render past the store: any
     // other query string, a campaign tag say, is the same page and gets the
     // stored copy.
-    if (!cache || /(^\?|&)live=1(&|$)/.test(search) || liveQuery(pathname, searchParams)) return live(req, res)
+    // A framed page is rendered for its frame.
+    if (!cache || /(^\?|&)live=1(&|$)/.test(search) || liveQuery(pathname, searchParams) || framed(req.headers)) {
+      return live(req, res)
+    }
 
     const page = await cache.read(pathname, String(req.headers['accept-encoding'] || ''))
     if (!page) {

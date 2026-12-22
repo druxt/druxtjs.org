@@ -1695,12 +1695,17 @@ del.v-diff-del {
   padding: 0 2px;
 }
 /* Words cut from the end of a block have no word after them to sit before, so
-   they are struck at the end of it, as their own paragraph. */
-del.v-diff-del--trailing {
+   they are struck at the end of it, as their own paragraph. A whole block that
+   was removed is struck the same way, before the block that followed it. */
+del.v-diff-del--trailing,
+del.v-diff-del--block {
   display: block;
   margin-top: 0.75rem;
   padding: 0.5rem 0.625rem;
   line-height: 1.6;
+}
+del.v-diff-del--block {
+  margin-bottom: 0.75rem;
 }
 [data-theme='dark'] ins.v-diff-ins {
   background: #12342b;

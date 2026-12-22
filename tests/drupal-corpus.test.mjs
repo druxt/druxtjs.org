@@ -198,6 +198,20 @@ describe('paragraphMarkdown', () => {
 })
 
 describe('fetchDrupalDocs', () => {
+  test('a page carries the date Drupal last saved it', async () => {
+    const saved = {
+      ...page('/how-to/proxy'),
+      attributes: { ...page('/how-to/proxy').attributes, changed: '2026-12-08T10:53:04+00:00' },
+    }
+    const docs = await fetchDrupalDocs('http://drupal', {
+      fetch: pagesOnly(async () => ({ data: [saved, page('/how-to/caching')] })),
+    })
+    assert.deepEqual(docs.map((doc) => [doc.route, doc.changed]).sort(), [
+      ['/how-to/caching', null],
+      ['/how-to/proxy', '2026-12-08T10:53:04+00:00'],
+    ])
+  })
+
   test('reads a paragraph the collection omitted, in its place, and survives one it cannot', async () => {
     const reference = (id) => ({ type: 'paragraph--docs_text', id })
     const text = (id, value) => ({
@@ -248,6 +262,7 @@ describe('fetchDrupalDocs', () => {
         description: 'About /how-to/proxy',
         weight: 3,
         section: 'how-to',
+        changed: null,
         content: 'Body.',
       },
     ])
@@ -616,6 +631,7 @@ describe('Canvas pages', () => {
       description: 'A read-only server.',
       weight: 0,
       section: 'mcp',
+      changed: null,
       content:
         'A read-only server.\n\n## Use it\n\nAsk **your agent**, or read [a guide](/how-to).\n\n- One & two\n- Three',
     })
