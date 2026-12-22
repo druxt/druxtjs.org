@@ -229,13 +229,14 @@ const crawl = async ({ seeds, store, concurrency = 2, limit = 5000 }) => {
 /**
  * Query keys that make a page another page, by the path they belong to.
  *
- * The troubleshooting list keeps its area and search in the URL, as
- * utils/issues.js's views page names them, so a shared filtered list shows
+ * The troubleshooting list keeps its area in the URL, and DruxtView keeps
+ * the view's exposed filters there as `filter[identifier]`, the filters
+ * utils/issues.js names. So a shared filtered list shows
  * what was shared. A link made before each issue had a page of its own can
  * carry them on an issue's URL too, so this covers the paths below it.
  */
 const LIVE_QUERY = {
-  '/how-to/troubleshooting': ['area', 'q'],
+  '/how-to/troubleshooting': ['area', 'filter[area]', 'filter[q]'],
 }
 
 /**

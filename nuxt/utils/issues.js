@@ -27,13 +27,61 @@ export const ISSUES_PATH = '/how-to/troubleshooting'
  */
 export const onIssuesPage = (path) => path === ISSUES_PATH || String(path).startsWith(`${ISSUES_PATH}/`)
 
-/** The views page the list keeps in the URL: the search, which the view runs. */
-export const ISSUES_PAGE = {
-  pattern: ISSUES_PATH,
-  viewId: 'docs_issues',
-  displayId: 'default',
-  filters: { q: { query: 'q' } },
-  history: 'replace',
+/** The view that lists the issues, and runs the search. */
+export const ISSUES_VIEW = { viewId: 'docs_issues', displayId: 'default' }
+
+/** The view's exposed filters, by identifier. The tests keep them equal to the view's. */
+export const VIEW_FILTERS = ['area', 'q']
+
+/** The view's exposed filter for the words of a search, by its identifier. */
+export const SEARCH_FILTER = 'q'
+
+/**
+ * The search's URL query key. DruxtView keeps each exposed filter in the
+ * URL under `filter[identifier]`, as Drupal names it.
+ */
+export const SEARCH_KEY = `filter[${SEARCH_FILTER}]`
+
+/**
+ * The words a route searches for, or an empty string.
+ *
+ * Vue Router reads `filter[q]` as a flat key, and a query parsed with qs has
+ * it nested, so both are read.
+ *
+ * @param {object} query - The route's query.
+ * @returns {string} The search.
+ */
+export const searchFromQuery = (query = {}) => {
+  const nested = query.filter && typeof query.filter === 'object' ? query.filter[SEARCH_FILTER] : undefined
+  const value = query[SEARCH_KEY] !== undefined ? query[SEARCH_KEY] : nested
+  return String((Array.isArray(value) ? value[0] : value) || '')
+}
+
+/**
+ * The route that searches the list for some words, keeping the rest of the
+ * query: the area, and anything else in the URL.
+ *
+ * @param {object} query - The route's query.
+ * @param {string} words - The search, which may be empty.
+ * @returns {object} The new query.
+ */
+export const queryWithSearch = (query = {}, words = '') => {
+  const next = { ...query }
+  delete next[SEARCH_KEY]
+  // The search's old key. The server renames it to SEARCH_KEY, so a cleared
+  // search that left it behind would come back on the next load.
+  delete next.q
+  if (next.filter && typeof next.filter === 'object') {
+    const filter = { ...next.filter }
+    delete filter[SEARCH_FILTER]
+    if (Object.keys(filter).length) next.filter = filter
+    else delete next.filter
+  }
+  const q = String(words).trim()
+  if (q) next[SEARCH_KEY] = q
+  // A new search starts at the first page of results.
+  delete next.page
+  return next
 }
 
 /**
@@ -43,14 +91,39 @@ export const ISSUES_PAGE = {
 export const AREA_KEY = 'area'
 
 /**
+ * The area as the view's exposed filter, in a URL DruxtView wrote. The view
+ * filters on it before the list does, so a link that keeps it hides issues.
+ */
+const AREA_FILTER_KEY = `filter[${AREA_KEY}]`
+
+/**
  * The area a route names, or an empty string for all of them.
  *
  * @param {object} query - The route's query.
  * @returns {string} One of AREAS' values, or an empty string.
  */
 export const areaFromQuery = (query = {}) => {
-  const value = String(query[AREA_KEY] || '')
+  const nested = query.filter && typeof query.filter === 'object' ? query.filter[AREA_KEY] : undefined
+  const value = String(query[AREA_KEY] || query[AREA_FILTER_KEY] || nested || '')
   return AREAS.some((area) => area.value === value) ? value : ''
+}
+
+/**
+ * A query without the view's own area filter, flat or nested.
+ *
+ * @param {object} query - The route's query.
+ * @returns {object} A copy without it.
+ */
+const withoutAreaFilter = (query) => {
+  const next = { ...query }
+  delete next[AREA_FILTER_KEY]
+  if (next.filter && typeof next.filter === 'object') {
+    const filter = { ...next.filter }
+    delete filter[AREA_KEY]
+    if (Object.keys(filter).length) next.filter = filter
+    else delete next.filter
+  }
+  return next
 }
 
 /**
@@ -64,7 +137,7 @@ export const areaFromQuery = (query = {}) => {
  */
 export const chipsOf = (issues, active, route) => {
   const to = (value) => {
-    const query = { ...(route.query || {}) }
+    const query = withoutAreaFilter(route.query || {})
     if (value) query[AREA_KEY] = value
     else delete query[AREA_KEY]
     return { path: ISSUES_PATH, query }
