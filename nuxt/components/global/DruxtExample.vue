@@ -285,7 +285,6 @@ import {
   SHIPPED_WRAPPERS,
   SOURCES,
   WRAPPER_PROP,
-  backendPreference,
   eventsOf,
   groupBackends,
   liveComponentsOf,
@@ -294,6 +293,7 @@ import {
   pageFor,
   parseOrigin,
   pickOption,
+  preferenceOf,
   parseExampleLink,
   probeBackend,
   propsDataExpression,
@@ -782,10 +782,7 @@ export default {
 
     /** What a select prefers on its own: `prefer` (a value, or a function of the card), else its documented default. */
     preferred(prop) {
-      if (this.initial[prop.name] !== undefined) return this.initial[prop.name]
-      const own = backendPreference(this.backends[this.backend], this.name, prop.name)
-      const want = own !== undefined ? own : prop.prefer !== undefined ? prop.prefer : prop.default
-      return typeof want === 'function' ? want(this) : want
+      return preferenceOf(this, prop)
     },
 
     /** The value a step should take on its own: what it prefers if offered, else the first option. */

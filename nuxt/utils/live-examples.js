@@ -344,6 +344,25 @@ export const SOURCES = {
  */
 export const backendPreference = (backend, component, name) => (((backend || {}).prefer || {})[component] || {})[name]
 
+/**
+ * What one of a card's selects prefers on its own: a value from a shared
+ * URL, else the backend's preference, else the select's own `prefer` (a
+ * value, or a function of the card), else its documented default. The
+ * backend's preference is the one for the component whose controls show,
+ * so Druxt's card takes its module's.
+ *
+ * @param {object} card - The card: its backends, backend, target and initial values.
+ * @param {object} prop - The select, a prop or a chain step.
+ * @returns {*} A value, a pattern its label matches, or undefined.
+ */
+export const preferenceOf = (card, prop) => {
+  const initial = (card.initial || {})[prop.name]
+  if (initial !== undefined) return initial
+  const own = backendPreference((card.backends || BACKENDS)[card.backend], card.target || card.name, prop.name)
+  const want = own !== undefined ? own : prop.prefer !== undefined ? prop.prefer : prop.default
+  return typeof want === 'function' ? want(card) : want
+}
+
 // A Drupal CMS site template lays its pages out with Canvas, and places
 // blocks only in its admin themes, which nothing here renders.
 const CANVAS_LAYOUT = 'lays its pages out with Canvas, so it has blocks only for its admin themes'
