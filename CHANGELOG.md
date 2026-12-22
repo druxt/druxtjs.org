@@ -9,6 +9,13 @@ Druxt 1.0.0.
 
 ## [Unreleased]
 
+<!-- A released entry keeps the words it was reviewed with, so a newer rule
+in the prose lint does not rewrite the record. Vale reads the Unreleased
+section only. -->
+<!-- vale off -->
+
+## [0.24.0] - 2026-12-22
+
 ### Added
 
 - A component's live example, Try it, sits before the reference on its API page, after the description, examples and list of members. On its module's page it follows the opening description. It used to come after the whole reference.
@@ -66,11 +73,6 @@ Druxt 1.0.0.
 - A deploy whose post-rollout task fails no longer leaves the site on its starting page for 15 minutes. The task records the failure, and the frontend builds as soon as Drupal reports it.
 - A module's tab bar sticks right under the site header. A strip of the page showed through between them as the page scrolled.
 - A page's diff against live strikes the words a change removed beside the words that replaced them. A removal that crossed a line break in the source was struck at the end of the block, and a change inside a link, inline code or a possessive left its new words unmarked.
-
-<!-- A released entry keeps the words it was reviewed with, so a newer rule
-in the prose lint does not rewrite the record. Vale reads the Unreleased
-section only. -->
-<!-- vale off -->
 
 ## [0.23.3] - 2026-12-17
 
