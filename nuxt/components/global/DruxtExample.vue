@@ -287,6 +287,8 @@ import {
   WRAPPER_PROP,
   eventsOf,
   groupBackends,
+  isComponent,
+  isModule,
   liveComponentsOf,
   moduleOf,
   packageOf,
@@ -393,7 +395,7 @@ export default {
     /** The component whose controls show: Druxt's module, or the component itself. */
     target: ({ name, wraps, inner }) => (wraps ? inner : name),
     /** The module components Druxt can render. */
-    modules: () => COMPONENT_NAMES.filter((n) => !(COMPONENTS[n] || {}).wraps),
+    modules: () => COMPONENT_NAMES.filter(isModule),
     contextOnly: ({ name }) => CONTEXT_ONLY[name] || null,
     shipped: ({ name }) => SHIPPED_WRAPPERS[name] || null,
     schema: ({ target }) => COMPONENTS[target] || { props: [], examples: [] },
@@ -588,8 +590,8 @@ export default {
      */
     readUrl(query) {
       const { component, backend, wrapper, module, ...rest } = query
-      if (component && COMPONENTS[component]) this.name = component
-      if (module && COMPONENTS[module] && !COMPONENTS[module].wraps) this.inner = module
+      if (isComponent(component)) this.name = component
+      if (isModule(module)) this.inner = module
       if (backend && BACKENDS[backend]) this.backend = backend
       // A reader's Drupal in a shared link: filled in, for the reader to load.
       if (backend && /^https?:\/\//.test(backend)) {

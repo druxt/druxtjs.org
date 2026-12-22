@@ -473,10 +473,36 @@ describe("Druxt's propsData in the copied markup", () => {
     )
   })
 
+  test('escapes a carriage return and the other line ends a string cannot hold', () => {
+    assert.equal(
+      m.propsDataExpression({ arguments: 'first\rsecond\u2028third\u2029fourth' }),
+      "{ arguments: 'first\\rsecond\\u2028third\\u2029fourth' }"
+    )
+  })
+
   test('encodes what would end the attribute', () => {
     assert.equal(
       m.propsDataExpression({ title: 'say "hi" & go' }),
       "{ title: 'say &quot;hi&quot; &amp; go' }"
     )
+  })
+})
+
+describe('a component or module named in a link', () => {
+  test('is one the card offers', () => {
+    assert.equal(m.isComponent('DruxtEntity'), true)
+    assert.equal(m.isModule('DruxtEntity'), true)
+  })
+
+  test('is not a name every object inherits', () => {
+    for (const name of ['toString', 'constructor', 'hasOwnProperty', '__proto__']) {
+      assert.equal(m.isComponent(name), false, name)
+      assert.equal(m.isModule(name), false, name)
+    }
+  })
+
+  test('is not a module when it wraps one', () => {
+    assert.equal(m.isComponent('Druxt'), true)
+    assert.equal(m.isModule('Druxt'), false)
   })
 })

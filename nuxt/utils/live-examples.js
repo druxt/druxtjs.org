@@ -570,6 +570,23 @@ export const WRAPPER_PROP = {
 export const COMPONENT_NAMES = Object.keys(COMPONENTS)
 
 /**
+ * Whether the card offers a component by this name. A link names one in its
+ * query, and a name every object inherits, such as `toString`, is not one.
+ *
+ * @param {string} name - The component's name.
+ * @returns {boolean} Whether it is one of COMPONENTS' own.
+ */
+export const isComponent = (name) => COMPONENT_NAMES.includes(name)
+
+/**
+ * Whether a component is a module Druxt's card can render in place of itself.
+ *
+ * @param {string} name - The component's name.
+ * @returns {boolean} Whether the card offers it and it wraps no other.
+ */
+export const isModule = (name) => isComponent(name) && !COMPONENTS[name].wraps
+
+/**
  * The other two tiers of the 45 components druxt.js ships.
  *
  * Tier 2 renders only inside a parent: its required props are objects a
@@ -679,7 +696,16 @@ export const summariseEvent = (args) => (args.length ? summarise(args[0]) : '')
 
 /** A value as a JavaScript literal: a string single-quoted and escaped, an object as JSON. */
 const literal = (value) => {
-  if (typeof value === 'string') return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}'`
+  if (typeof value === 'string') {
+    const escaped = value
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/\n/g, '\\n')
+      .replace(/\r/g, '\\r')
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029')
+    return `'${escaped}'`
+  }
   if (value && typeof value === 'object') return JSON.stringify(value)
   return String(value)
 }
