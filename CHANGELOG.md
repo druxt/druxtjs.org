@@ -52,6 +52,7 @@ Druxt 1.0.0.
 
 ### Changed
 
+- Choosing a workspace, or live, and signing out no longer reload the page. Druxt's caches are cleared and each part of the page fetches again, in the workspace or as a reader.
 - The site runs on Druxt 0.26.0, every package at its release. The API reference and the package changelogs are generated from the 0.26.0 release commit. Its server cache keeps a response once for each value of the headers Drupal's `Vary` names. A signed-in editor's requests skip it even when an `async` interceptor adds the token. A view keeps its exposed filters, its page and its sort in the URL, so the troubleshooting search is `?filter[q]=`, as Drupal names the filter. A link with the old `?q=` is sent on to it.
 - A component's API page lists the events it emits, with when it emits each one and its payload, where it listed only props.
 - The deprecations pages of Druxt, DruxtEntity, DruxtMenu and DruxtRouter are generated from each package's deprecation records, from Druxt 0.26.0, where they were written by hand. Every link a deprecation warning prints opens its entry, and each entry gives the version it was deprecated in and what to use instead, with the version that removes it where one is set.

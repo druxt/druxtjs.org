@@ -11,7 +11,7 @@
     <template v-else-if="!workspace">
       <span class="wsr-chip live"><span class="wsr-dot" />Live site</span>
       <h1 class="wsr-h">You are reading the live site</h1>
-      <p class="wsr-sum">Choose a workspace to review what it changes. The site reloads in that workspace.</p>
+      <p class="wsr-sum">Choose a workspace to review what it changes. The site switches to that workspace.</p>
       <ul v-if="workspaces.length" class="wsr-choices" data-testid="workspace-choices">
         <li v-for="choice of workspaces" :key="choice.id">
           <button type="button" class="wsr-choice" @click="choose(choice.id)">
@@ -85,7 +85,7 @@
 </template>
 
 <script>
-import { workspaceCookie } from '~/lib/workspace'
+import { readIn } from '~/lib/workspace'
 import {
   NO_FILTERS,
   STATUSES,
@@ -120,10 +120,12 @@ export default {
   }),
 
   async fetch() {
+    const workspace = this.workspace
+    this.listedFor = workspace
     this.failure = ''
     if (!this.signedIn) return
     await this.loadWorkspaces()
-    if (!this.workspace) return
+    if (!workspace) return
     const ask = async (what, request) => {
       try {
         return await request()
@@ -134,12 +136,15 @@ export default {
       }
     }
     const [list, issues, created] = await Promise.all([
-      ask("this workspace's pages", () => this.$druxt.axios.get('/jsonapi/node/doc_page', { params: changesQuery(this.workspace) })),
+      ask("this workspace's pages", () => this.$druxt.axios.get('/jsonapi/node/doc_page', { params: changesQuery(workspace) })),
       ask("this workspace's troubleshooting issues", () =>
-        this.$druxt.axios.get('/jsonapi/node/docs_issue', { params: changesQuery(this.workspace, 'docs_issue') })
+        this.$druxt.axios.get('/jsonapi/node/docs_issue', { params: changesQuery(workspace, 'docs_issue') })
       ),
-      ask('the pages this workspace created', () => this.$druxt.axios.get(createdPath(this.workspace))),
+      ask('the pages this workspace created', () => this.$druxt.axios.get(createdPath(workspace))),
     ])
+    // The editor can switch again while Drupal answers, and the list is then
+    // the next fetch's to fill.
+    if (workspace !== this.workspace) return
     const isNew = (created.data || {}).data || []
     this.pages = [...changesFrom(list.data, isNew), ...changesFrom(issues.data, isNew)]
   },
@@ -173,6 +178,17 @@ export default {
     },
   },
 
+  watch: {
+    // The editor bar changes the workspace without a reload, and clearing
+    // Druxt's caches does not reach this page's own fetch. So the list follows
+    // the store, whatever chose the workspace. Nuxt hands back a fetch already
+    // under way, which asked for the workspace before, so one more follows it.
+    async workspace() {
+      await this.$fetch()
+      if (this.listedFor !== this.workspace) await this.$fetch()
+    },
+  },
+
   methods: {
     /** The workspaces this editor may read the site in, by machine name and label. */
     async loadWorkspaces() {
@@ -189,10 +205,14 @@ export default {
       }
     },
 
-    /** Reads the site in a workspace, the way the editor bar does: a fresh load. */
-    choose(id) {
-      document.cookie = workspaceCookie(id, window.location.protocol === 'https:')
-      window.location.reload()
+    /** Reads the site in a workspace, the way the editor bar does. The watcher lists its changes. */
+    async choose(id) {
+      await readIn({
+        store: this.$store,
+        id,
+        setCookie: (cookie) => (document.cookie = cookie),
+        secure: window.location.protocol === 'https:',
+      })
     },
 
     /** Applies the filters, in the query string so a return trip keeps them. */

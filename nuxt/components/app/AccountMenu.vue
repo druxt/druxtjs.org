@@ -99,12 +99,17 @@ export default {
   },
 
   methods: {
-    /** druxt-auth ends the session and spends the tokens; the full load empties the DruxtStore. */
+    /**
+     * druxt-auth ends the session and spends the tokens. Druxt's caches are
+     * cleared, so each Druxt component fetches again as a reader, and the
+     * front page shows.
+     */
     async signOut() {
       try {
         await this.$auth.logout()
       } finally {
-        window.location.assign('/')
+        await this.$store.dispatch('druxt/clearCache')
+        this.$router.push('/').catch(() => {})
       }
     },
 

@@ -6,6 +6,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
 
 const require = createRequire(import.meta.url)
 const {
@@ -256,5 +257,117 @@ describe('when a revision was made', () => {
     assert.equal(whenOf(new Date(2026, 9, 4, 16, 20).toISOString(), now), 'Yesterday, 16:20')
     assert.equal(whenOf(new Date(2026, 9, 1, 14, 30).toISOString(), now), '1 Oct 2026, 14:30')
     assert.equal(whenOf('not a date', now), '')
+  })
+})
+
+describe('the review page', () => {
+  const nuxt = createRequire(new URL('../nuxt/package.json', import.meta.url))
+  const Vue = nuxt('vue')
+  const { parseComponent } = nuxt('vue-template-compiler')
+  Vue.config.productionTip = false
+  Vue.config.devtools = false
+
+  /** The page's options, with its `~/` imports pointed at nuxt/. */
+  const loadPage = async () => {
+    const sfc = parseComponent(
+      readFileSync(new URL('../nuxt/pages/workspace.vue', import.meta.url), 'utf8')
+    )
+    const script = sfc.script.content.replace(
+      /'~\/([^']+?)(\.js)?'/g,
+      (match, path) => `'${new URL(`../nuxt/${path}.js`, import.meta.url)}'`
+    )
+    const { default: options } = await import(
+      `data:text/javascript;charset=utf-8,${encodeURIComponent(script)}`
+    )
+    return options
+  }
+
+  /**
+   * The page, signed in, in a store whose workspace the editor bar can change.
+   * Drupal answers only when told to, and `$fetch` hands back a fetch already
+   * under way, as Nuxt's does.
+   */
+  const createPage = async (workspace) => {
+    const options = await loadPage()
+    const state = Vue.observable({ editor: { workspace } })
+    const store = {
+      state,
+      commit: (type, payload) => {
+        if (type === 'setEditorWorkspace') state.editor.workspace = payload
+      },
+      dispatch: async () => {},
+    }
+    const asked = []
+    const held = []
+    const get = (url, { params = {} } = {}) => {
+      if (url === '/jsonapi/workspace/workspace') return Promise.resolve({ data: { data: [] } })
+      const id = params['filter[workspace.meta.drupal_internal__target_id]']
+      if (url === '/jsonapi/node/doc_page') asked.push(id)
+      const data =
+        url === '/jsonapi/node/doc_page'
+          ? [{ id, type: 'node--doc_page', attributes: { title: id } }]
+          : []
+      return new Promise((resolve) => held.push(() => resolve({ data: { data } })))
+    }
+    const vm = new (Vue.extend(options))({
+      beforeCreate() {
+        this.$store = store
+        this.$auth = { loggedIn: true }
+        this.$druxt = { axios: { get } }
+        this.$fetch = function () {
+          if (!this._fetchPromise) {
+            this._fetchPromise = Promise.resolve()
+              .then(() => options.fetch.call(this))
+              .catch(() => {})
+              .then(() => delete this._fetchPromise)
+          }
+          return this._fetchPromise
+        }
+      },
+    })
+    /** Lets Drupal answer everything asked, until nothing more is asked. */
+    const settle = async () => {
+      do {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        held.splice(0).forEach((answer) => answer())
+      } while (held.length || vm._fetchPromise)
+    }
+    return { vm, store, asked, settle }
+  }
+
+  const titles = (vm) => vm.pages.map(({ title }) => title)
+
+  test('lists the changes again when the editor bar changes the workspace', async () => {
+    const { vm, store, asked, settle } = await createPage('stage')
+    for (const id of ['docs', null, 'stage']) {
+      store.commit('setEditorWorkspace', id)
+      await settle()
+      if (id) assert.deepEqual(titles(vm), [id])
+    }
+    assert.deepEqual(asked, ['docs', 'stage'])
+  })
+
+  test('lists the latest workspace when it changes again while Drupal answers', async () => {
+    const { vm, store, settle } = await createPage('stage')
+    store.commit('setEditorWorkspace', 'docs')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    store.commit('setEditorWorkspace', 'release')
+    await settle()
+    assert.deepEqual(titles(vm), ['release'])
+  })
+
+  test('lists the changes once when a workspace is chosen on the page', async () => {
+    globalThis.document = { cookie: '' }
+    globalThis.window = { location: { protocol: 'http:' } }
+    try {
+      const { vm, asked, settle } = await createPage(null)
+      await vm.choose('stage')
+      await settle()
+      assert.deepEqual(asked, ['stage'])
+      assert.deepEqual(titles(vm), ['stage'])
+    } finally {
+      delete globalThis.document
+      delete globalThis.window
+    }
   })
 })
