@@ -68,6 +68,9 @@ export const searchFromQuery = (query = {}) => {
 export const queryWithSearch = (query = {}, words = '') => {
   const next = { ...query }
   delete next[SEARCH_KEY]
+  // The search's old key. The server renames it to SEARCH_KEY, so a cleared
+  // search that left it behind would come back on the next load.
+  delete next.q
   if (next.filter && typeof next.filter === 'object') {
     const filter = { ...next.filter }
     delete filter[SEARCH_FILTER]
@@ -88,14 +91,39 @@ export const queryWithSearch = (query = {}, words = '') => {
 export const AREA_KEY = 'area'
 
 /**
+ * The area as the view's exposed filter, in a URL DruxtView wrote. The view
+ * filters on it before the list does, so a link that keeps it hides issues.
+ */
+const AREA_FILTER_KEY = `filter[${AREA_KEY}]`
+
+/**
  * The area a route names, or an empty string for all of them.
  *
  * @param {object} query - The route's query.
  * @returns {string} One of AREAS' values, or an empty string.
  */
 export const areaFromQuery = (query = {}) => {
-  const value = String(query[AREA_KEY] || '')
+  const nested = query.filter && typeof query.filter === 'object' ? query.filter[AREA_KEY] : undefined
+  const value = String(query[AREA_KEY] || query[AREA_FILTER_KEY] || nested || '')
   return AREAS.some((area) => area.value === value) ? value : ''
+}
+
+/**
+ * A query without the view's own area filter, flat or nested.
+ *
+ * @param {object} query - The route's query.
+ * @returns {object} A copy without it.
+ */
+const withoutAreaFilter = (query) => {
+  const next = { ...query }
+  delete next[AREA_FILTER_KEY]
+  if (next.filter && typeof next.filter === 'object') {
+    const filter = { ...next.filter }
+    delete filter[AREA_KEY]
+    if (Object.keys(filter).length) next.filter = filter
+    else delete next.filter
+  }
+  return next
 }
 
 /**
@@ -109,7 +137,7 @@ export const areaFromQuery = (query = {}) => {
  */
 export const chipsOf = (issues, active, route) => {
   const to = (value) => {
-    const query = { ...(route.query || {}) }
+    const query = withoutAreaFilter(route.query || {})
     if (value) query[AREA_KEY] = value
     else delete query[AREA_KEY]
     return { path: ISSUES_PATH, query }

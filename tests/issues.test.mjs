@@ -81,6 +81,13 @@ describe('queryWithSearch', () => {
     })
     assert.deepEqual(queryWithSearch({ filter: { q: 'cors' } }, 'proxy'), { 'filter[q]': 'proxy' })
   })
+
+  test('drops the old search key, which the server would turn back into a search', () => {
+    assert.deepEqual(queryWithSearch({ q: 'old', 'filter[q]': 'cors' }, ''), {})
+    assert.deepEqual(queryWithSearch({ q: 'old', 'filter[q]': 'cors' }, 'proxy'), {
+      'filter[q]': 'proxy',
+    })
+  })
 })
 
 describe('slugOf', () => {
@@ -199,6 +206,13 @@ describe('areaFromQuery', () => {
     assert.equal(areaFromQuery({ area: 'nope' }), '')
     assert.equal(areaFromQuery({}), '')
   })
+
+  test("reads the view's own filter key, flat or nested, after the area key", () => {
+    assert.equal(areaFromQuery({ 'filter[area]': 'backend' }), 'backend')
+    assert.equal(areaFromQuery({ filter: { area: 'backend' } }), 'backend')
+    assert.equal(areaFromQuery({ area: 'install', 'filter[area]': 'backend' }), 'install')
+    assert.equal(areaFromQuery({ 'filter[area]': 'nope' }), '')
+  })
 })
 
 describe('chipsOf', () => {
@@ -233,6 +247,24 @@ describe('chipsOf', () => {
         ],
       ]
     )
+  })
+
+  test("drops the view's own area filter, which would hide issues the chip shows", () => {
+    const shared = {
+      path: '/how-to/troubleshooting',
+      query: { 'filter[area]': 'stale' },
+      params: {},
+    }
+    assert.deepEqual(
+      chipsOf(issues, 'stale', shared).map(({ to }) => to.query),
+      [{}, { area: 'install' }, { area: 'stale' }]
+    )
+    const nested = {
+      path: '/how-to/troubleshooting',
+      query: { filter: { area: 'stale', q: 'x' } },
+      params: {},
+    }
+    assert.deepEqual(chipsOf(issues, '', nested)[0].to.query, { filter: { q: 'x' } })
   })
 
   test("never links an issue's own page, which is not the list", () => {
