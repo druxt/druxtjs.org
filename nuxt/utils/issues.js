@@ -27,13 +27,54 @@ export const ISSUES_PATH = '/how-to/troubleshooting'
  */
 export const onIssuesPage = (path) => path === ISSUES_PATH || String(path).startsWith(`${ISSUES_PATH}/`)
 
-/** The views page the list keeps in the URL: the search, which the view runs. */
+/**
+ * The view the list shows, and the filter it keeps in the URL: the search,
+ * which the view runs, under the query key `q`.
+ */
 export const ISSUES_PAGE = {
   pattern: ISSUES_PATH,
   viewId: 'docs_issues',
   displayId: 'default',
   filters: { q: { query: 'q' } },
-  history: 'replace',
+}
+
+/** The query key the search is kept under. */
+const SEARCH_KEY = ISSUES_PAGE.filters.q.query
+
+/**
+ * The view's model for a route's query: the search as the view's `q`
+ * filter. The list has no pager or sort.
+ *
+ * @param {object} query - The route's query.
+ * @returns {{ filter: object, page: null, sort: null }} The model the view is bound to.
+ */
+export const issuesModel = (query = {}) => {
+  // DruxtView reads its own spelling of the filter when it opens, kept out
+  // of the URL or not, so the box reads it too.
+  const raw = query[SEARCH_KEY] || query[`filter[${SEARCH_KEY}]`]
+  const q = String((Array.isArray(raw) ? raw[0] : raw) || '')
+  return { filter: q ? { q } : {}, page: null, sort: null }
+}
+
+/**
+ * Where a search the view reports goes: this page, with the search as `q`
+ * and the rest of the query, such as the area, kept. The view's own
+ * spellings of its filter, page and sort stay out, because the view is kept
+ * out of the URL and the list writes it.
+ *
+ * @param {object} route - The current route, `{ query }`.
+ * @param {object} model - The view's model, `{ filter }`.
+ * @returns {{ path: string, query: object }} The location to replace the route with.
+ */
+export const issuesLocation = (route, model) => {
+  const query = {}
+  for (const [key, value] of Object.entries((route || {}).query || {})) {
+    if (key === SEARCH_KEY || key === 'page' || key === 'sort' || key.startsWith('filter[')) continue
+    query[key] = value
+  }
+  const q = String((((model || {}).filter || {}).q) || '')
+  if (q) query[SEARCH_KEY] = q
+  return { path: ISSUES_PATH, query }
 }
 
 /**

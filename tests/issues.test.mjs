@@ -13,7 +13,10 @@ const {
   chipsOf,
   ISSUE_TYPE,
   ISSUES_PAGE,
+  ISSUES_PATH,
   groupByArea,
+  issuesLocation,
+  issuesModel,
   issueOf,
   segmentsOf,
   slugFromHash,
@@ -249,5 +252,52 @@ describe('a hash that is not valid percent-encoding', () => {
     assert.equal(decodeHash('#%E0%A4%A'), '')
     assert.equal(decodeHash('#cors%20error'), 'cors error')
     assert.equal(slugFromHash('#%E0%A4%A', [{ slug: 'cors', title: 'CORS' }]), '')
+  })
+})
+
+describe('issuesModel', () => {
+  test("is the view's model for the search the URL holds", () => {
+    assert.deepEqual(issuesModel({ q: 'cors' }), { filter: { q: 'cors' }, page: null, sort: null })
+  })
+
+  test('has no filter without a search, or with an empty one', () => {
+    assert.deepEqual(issuesModel({}), { filter: {}, page: null, sort: null })
+    assert.deepEqual(issuesModel({ q: '' }), { filter: {}, page: null, sort: null })
+    assert.deepEqual(issuesModel({ area: 'backend' }), { filter: {}, page: null, sort: null })
+  })
+
+  test("reads the view's own spelling, filter[q], when the URL has no q", () => {
+    // DruxtView reads that spelling when it opens, so the box shows what the list filters by.
+    assert.deepEqual(issuesModel({ 'filter[q]': 'cors' }).filter, { q: 'cors' })
+    assert.deepEqual(issuesModel({ q: 'axios', 'filter[q]': 'cors' }).filter, { q: 'axios' })
+  })
+
+  test('reads the first search when the URL repeats it', () => {
+    assert.deepEqual(issuesModel({ q: ['cors', 'other'] }).filter, { q: 'cors' })
+  })
+})
+
+describe('issuesLocation', () => {
+  test('puts the search in the URL as q, beside the area and anything else', () => {
+    const route = { query: { area: 'backend', utm_source: 'x' } }
+    assert.deepEqual(issuesLocation(route, { filter: { q: 'cors' } }), {
+      path: ISSUES_PATH,
+      query: { area: 'backend', utm_source: 'x', q: 'cors' },
+    })
+  })
+
+  test('drops q when the search is cleared', () => {
+    assert.deepEqual(issuesLocation({ query: { q: 'cors', area: 'backend' } }, { filter: {} }), {
+      path: ISSUES_PATH,
+      query: { area: 'backend' },
+    })
+    assert.deepEqual(issuesLocation({ query: { q: 'cors' } }, { filter: { q: '' } }).query, {})
+  })
+
+  test("keeps the view's own keys out of the URL", () => {
+    const route = { query: { 'filter[q]': 'old', page: '2', sort: 'title' } }
+    assert.deepEqual(issuesLocation(route, { filter: { q: 'cors' }, page: 3, sort: 'x' }).query, {
+      q: 'cors',
+    })
   })
 })
