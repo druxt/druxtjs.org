@@ -479,9 +479,10 @@ const fetchDrupalDocs = async (baseUrl, { fetch = getJson, log = () => {} } = {}
 /**
  * The authored pages and the generated ones as one corpus.
  *
- * A route in both belongs to Drupal: the module pages exist as authored
- * pages and as generated READMEs, and what the site serves is the authored
- * one, so that is what the indexes describe.
+ * A route in both is described by the copy the site serves. That is Drupal's
+ * for an authored page. For a module page it is the file, since
+ * `pages/modules` reads the content tree alone, and the file is generated from
+ * the release the site runs.
  *
  * @param {Array<object>} drupalDocs - Documents from Drupal.
  * @param {Array<object>} generatedDocs - Documents from the content tree.
@@ -490,7 +491,10 @@ const fetchDrupalDocs = async (baseUrl, { fetch = getJson, log = () => {} } = {}
 const mergeCorpus = (drupalDocs, generatedDocs) => {
   const byRoute = new Map()
   for (const doc of generatedDocs || []) byRoute.set(doc.route, doc)
-  for (const doc of drupalDocs || []) byRoute.set(doc.route, doc)
+  for (const doc of drupalDocs || []) {
+    if (/^\/modules(\/|$)/.test(doc.route) && byRoute.has(doc.route)) continue
+    byRoute.set(doc.route, doc)
+  }
   return [...byRoute.values()].sort((a, b) => a.route.localeCompare(b.route))
 }
 

@@ -407,10 +407,27 @@ describe('fetchDrupalDocs', () => {
 describe('mergeCorpus', () => {
   test('gives a route that exists in both to Drupal', () => {
     const merged = mergeCorpus(
-      [{ route: '/modules/druxt', title: 'From Drupal' }],
-      [{ route: '/modules/druxt', title: 'From the file' }]
+      [{ route: '/how-to/proxy', title: 'From Drupal' }],
+      [{ route: '/how-to/proxy', title: 'From the file' }]
     )
     assert.equal(merged.length, 1)
+    assert.equal(merged[0].title, 'From Drupal')
+  })
+
+  test('gives a module page that exists in both to the file the site serves', () => {
+    const routes = ['/modules', '/modules/druxt', '/modules/druxt/deprecations']
+    const merged = mergeCorpus(
+      routes.map((route) => ({ route, title: 'From Drupal' })),
+      routes.map((route) => ({ route, title: 'From the file' }))
+    )
+    assert.deepEqual(
+      merged.map((doc) => [doc.route, doc.title]),
+      routes.map((route) => [route, 'From the file'])
+    )
+  })
+
+  test('keeps an authored module page that has no file', () => {
+    const merged = mergeCorpus([{ route: '/modules/extra', title: 'From Drupal' }], [])
     assert.equal(merged[0].title, 'From Drupal')
   })
 
