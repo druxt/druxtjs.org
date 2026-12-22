@@ -491,8 +491,9 @@ const fetchDrupalDocs = async (baseUrl, { fetch = getJson, log = () => {} } = {}
 const mergeCorpus = (drupalDocs, generatedDocs) => {
   const byRoute = new Map()
   for (const doc of generatedDocs || []) byRoute.set(doc.route, doc)
+  const generated = new Set(byRoute.keys())
   for (const doc of drupalDocs || []) {
-    if (/^\/modules(\/|$)/.test(doc.route) && byRoute.has(doc.route)) continue
+    if (/^\/modules(\/|$)/.test(doc.route) && generated.has(doc.route)) continue
     byRoute.set(doc.route, doc)
   }
   return [...byRoute.values()].sort((a, b) => a.route.localeCompare(b.route))

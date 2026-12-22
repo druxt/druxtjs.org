@@ -426,6 +426,20 @@ describe('mergeCorpus', () => {
     )
   })
 
+  test('takes the last of two authored copies of a module page with no file', () => {
+    const merged = mergeCorpus(
+      [
+        { route: '/modules/extra', title: 'First' },
+        { route: '/modules/extra', title: 'Last' },
+      ],
+      []
+    )
+    assert.deepEqual(
+      merged.map((doc) => doc.title),
+      ['Last']
+    )
+  })
+
   test('keeps an authored module page that has no file', () => {
     const merged = mergeCorpus([{ route: '/modules/extra', title: 'From Drupal' }], [])
     assert.equal(merged[0].title, 'From Drupal')

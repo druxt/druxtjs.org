@@ -1,16 +1,91 @@
 --- a/modules/wse_deploy/src/WorkspaceImporter.php
 +++ b/modules/wse_deploy/src/WorkspaceImporter.php
-@@ -274,6 +274,13 @@
+@@ -12,6 +12,8 @@
+ use Drupal\Core\File\FileSystemInterface;
+ use Drupal\Core\Session\AccountInterface;
+ use Drupal\Core\Session\AccountSwitcherInterface;
++use Drupal\file\FileInterface;
++use Drupal\file\FileUsage\FileUsageInterface;
+ use Drupal\jsonapi\JsonApiResource\JsonApiDocumentTopLevel;
+ use Drupal\jsonapi\ResourceType\ResourceTypeRepositoryInterface;
+ use Drupal\jsonapi\Serializer\Serializer;
+@@ -112,6 +114,13 @@
+   protected LoggerInterface $logger;
+ 
+   /**
++   * The file usage service.
++   *
++   * @var \Drupal\file\FileUsage\FileUsageInterface
++   */
++  protected FileUsageInterface $fileUsage;
++
++  /**
+    * WorkspaceImporter constructor.
+    */
+   public function __construct(
+@@ -127,6 +136,7 @@
+     AccountSwitcherInterface $account_switcher,
+     AccountInterface $current_user,
+     LoggerInterface $logger,
++    FileUsageInterface $file_usage,
+   ) {
+     $this->database = $connection;
+     $this->entityTypeManager = $entity_type_manager;
+@@ -140,6 +150,7 @@
+     $this->accountSwitcher = $account_switcher;
+     $this->currentUser = $current_user;
+     $this->logger = $logger;
++    $this->fileUsage = $file_usage;
+   }
+ 
+   /**
+@@ -274,6 +285,17 @@
          /** @var \Drupal\file\FileInterface $file */
          $file = $this->deserialize($data, 'file', 'file');
  
-+        // A workspace can be deployed more than once. A file that an earlier
-+        // deploy brought is already in place, and its export is not sent
-+        // again.
-+        if ($this->entityRepository->loadEntityByUuid('file', $file->uuid())) {
-+          continue;
++        // A workspace can be deployed more than once, and its files can
++        // include ones the target already had. Leave a file that is in place.
++        $stored_file = $this->entityRepository->loadEntityByUuid('file', $file->uuid());
++        if ($stored_file instanceof FileInterface) {
++          if (file_exists($stored_file->getFileUri())) {
++            continue;
++          }
++          // Its contents are missing, so put them back where it expects them.
++          $file->setFileUri($stored_file->getFileUri());
 +        }
 +
          // Move the actual file in place before saving the file entity.
          $import_file_location = $path . '/files/' . $file->uuid() . '.' . pathinfo($file->getFilename(), PATHINFO_EXTENSION);
          $destination_dir = $this->fileSystem->dirname($file->getFileUri());
+@@ -517,7 +539,7 @@
+       // Revert the workspace.
+       $this->workspaceReverter->revert($workspace);
+ 
+-      // Delete its files.
++      // Delete the files that nothing uses.
+       $files_data_path = $import_path . '/data/files.json';
+       if (!is_file($files_data_path)) {
+         $this->throwError('JSON export files not found: @path', ['@path' => $files_data_path]);
+@@ -527,7 +549,11 @@
+       foreach ($files_data['data'] as $data) {
+         $entities = $this->entityTypeManager->getStorage('file')->loadByProperties(['uuid' => $data['id']]);
+         $file = reset($entities);
+-        $file->delete();
++        // The export lists every file the workspace refers to, including ones
++        // that live content uses. Deleting one of those would break it.
++        if ($file instanceof FileInterface && !$this->fileUsage->listUsage($file)) {
++          $file->delete();
++        }
+       }
+     }
+     catch (\Exception $e) {
+--- a/modules/wse_deploy/wse_deploy.services.yml
++++ b/modules/wse_deploy/wse_deploy.services.yml
+@@ -33,6 +33,7 @@
+       - '@account_switcher'
+       - '@current_user'
+       - '@logger.channel.wse_deploy'
++      - '@file.usage'
+ 
+   Drupal\wse_deploy\WorkspaceImporter: '@wse_deploy.workspace_importer'
+ 

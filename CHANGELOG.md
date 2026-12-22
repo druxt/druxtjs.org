@@ -20,6 +20,7 @@ section only. -->
 
 - The MCP server, `llms.txt` and `llms-full.txt` give a module page as the site shows it, generated from the Druxt release. They gave Drupal's older copy, so the deprecations pages had nothing on Druxt 0.26.0.
 - A workspace that adds a file, such as an image, can be deployed more than once. Every deploy after the first failed before any content was imported.
+- Reverting a deployed workspace keeps the files that other content uses. It deleted every file the workspace referred to, including images on live pages.
 
 ## [0.24.0] - 2026-12-22
 
