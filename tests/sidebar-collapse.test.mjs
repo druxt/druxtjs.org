@@ -161,11 +161,28 @@ describe('the sidebar', () => {
   test('has one button that says what it will do', () => {
     assert.equal(template.match(/\bsidebar-toggle\b/g)?.length, 1)
     assert.match(toggle, /type="button"/)
-    assert.match(toggle, /:aria-expanded="collapsed \? 'false' : 'true'"/)
+    assert.match(toggle, /:aria-expanded="expanded"/)
     assert.match(toggle, /:aria-label="toggleLabel"/)
     assert.match(toggle, /:title="toggleLabel"/)
     assert.match(sidebar, /'Expand navigation'/)
     assert.match(sidebar, /'Collapse navigation'/)
+  })
+
+  test('the button states no mode until the component has read it', () => {
+    // The server sends the sidebar expanded to every reader, and the styles
+    // may already draw it collapsed. Until the component mounts and reads the
+    // mode, the button does not say expanded, and its name fits both modes.
+    assert.match(sidebar, /\bread: false,/)
+    assert.match(
+      sidebar,
+      /expanded: \(\{ read, collapsed \}\) => \(read \? String\(!collapsed\) : null\)/
+    )
+    assert.match(sidebar, /if \(!read\) return 'Collapse or expand navigation'/)
+    const mounted = sidebar.slice(sidebar.indexOf('mounted()'))
+    assert.match(
+      mounted,
+      /this\.collapsed = readSidebar\(document\.documentElement\)\s+this\.read = true/
+    )
   })
 
   test('the button names the element it controls', () => {

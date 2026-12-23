@@ -33,7 +33,7 @@
             v-if="docs"
             type="button"
             class="sidebar-toggle hidden lg:flex -ml-1.5 flex-shrink-0 items-center justify-center w-9 h-9 rounded-btn text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors"
-            :aria-expanded="collapsed ? 'false' : 'true'"
+            :aria-expanded="expanded"
             aria-controls="sidebar-navigation"
             :aria-label="toggleLabel"
             :title="toggleLabel"
@@ -114,11 +114,19 @@ export default {
     // script in nuxt.config.js has set the reader's mode on the root element
     // by the time this mounts.
     collapsed: false,
+    // Whether this component has read that mode yet.
+    read: false,
   }),
 
   computed: {
-    /** The button is named for what it will do. */
-    toggleLabel: ({ collapsed }) => (collapsed ? 'Expand navigation' : 'Collapse navigation'),
+    /** The button is named for what it will do, once the mode is read. */
+    toggleLabel({ read, collapsed }) {
+      if (!read) return 'Collapse or expand navigation'
+      return collapsed ? 'Expand navigation' : 'Collapse navigation'
+    },
+
+    /** The button's `aria-expanded`: none until the mode is read, since the styles may draw the strip before then. */
+    expanded: ({ read, collapsed }) => (read ? String(!collapsed) : null),
 
     // Excludes the page you are on, which would always be the first entry.
     recent: ({ $store, $route }) => $store.state.recent
@@ -129,6 +137,7 @@ export default {
   mounted() {
     this.shortcut = searchShortcut()
     this.collapsed = readSidebar(document.documentElement)
+    this.read = true
     // The attribute is the mode, whatever sets it: vue-meta runs the inline
     // script again on a navigation, and a page may set a default of its own.
     this.modeObserver = new MutationObserver(() => {
