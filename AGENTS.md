@@ -119,7 +119,8 @@ the account cannot see is refused rather than sent to live.
 | `drupal/web/modules/custom/druxt_docs/` | The table of contents, previews and hooks for the content model         |
 | `drupal/web/themes/custom/druxtjs/`     | The frontend's regions and blocks                                       |
 | `docs-source.json`                      | The druxt.js commit docgen generates the API reference from             |
-| `scripts/`                              | The docs fetch and generation, the JS tables generator, the host lint   |
+| `examples-source.json`                  | The address of the examples registry the Examples list reads            |
+| `scripts/`                              | The docs and examples fetches, docs generation, JS tables, host lint    |
 | `tests/`                                | Node tests, and bash guardrail tests for `.devtools` and the scripts    |
 | `docs/`                                 | Notes on the backend: previews, configuration and page history          |
 | `.devcontainer/`                        | The dev container, for VS Code, Codespaces and DevPod                   |
@@ -134,6 +135,7 @@ npm run setup                 # assemble, provision, fetch the pinned druxt.js, 
 npm run dev                   # Nuxt dev server against that Drupal
 npm run login                 # one-time login link
 npm run docs:generate         # Modules, API and Components pages, built in .docs-source
+npm run examples:fetch        # the examples registry, written into nuxt/content
 npm run lint                  # every linter except prose
 npm run lint:prose            # Vale, after `npm run lint:prose:install`
 npm test                      # node tests

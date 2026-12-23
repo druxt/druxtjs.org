@@ -45,7 +45,7 @@ final class HomeDemo {
       'text' => 'The Umami demo is a whole Druxt site on a mock Drupal. Start it and it runs in this tab.',
       'detail' => 'The example apps page has more reference apps, each on the same Umami demo content.',
       'link_text' => 'Explore the example apps',
-      'link_url' => '/how-to/example-apps',
+      'link_url' => '/examples',
       'repository' => 'druxt/druxt-drupal-mock-umami',
       'branch' => '0.x',
     ];

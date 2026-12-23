@@ -120,6 +120,16 @@ describe('reading the registry', () => {
     )
   })
 
+  test('the test registry is written as the registry is: a compat branch as a line of its own', () => {
+    const { lines } = registry()
+    assert.deepEqual(
+      lines.map(({ druxt }) => druxt),
+      ['0.x', '2.0.x', '2.0.x-compat', '1.0.x']
+    )
+    for (const { druxt, examples } of lines)
+      for (const listed of examples) assert.equal(listed.druxt, druxt, listed.name)
+  })
+
   test('the newest line describes the example', () => {
     const magazine = m.collect(registry()).examples.find(({ name }) => name === 'sample-magazine')
     assert.equal(magazine.title, 'Sample magazine')
@@ -145,6 +155,64 @@ describe('reading the registry', () => {
     assert.deepEqual(rows(m.collect(lineOf('1.0.x', example({ druxt: 'latest' })))), [
       'sample-shop@1.0.x',
     ])
+  })
+
+  test('a compat branch listed as a line of its own reads as one listed inside its line', () => {
+    const native = example({ druxt: '2.0.x', ui: 'tailwind' })
+    const compat = example({ druxt: '2.0.x-compat', ui: 'bootstrap' })
+    const older = example({ druxt: '1.0.x', ui: 'bootstrap' })
+    // As the registry writes it: the compat branch straight after its line.
+    const apart = {
+      lines: [
+        { druxt: '2.0.x', examples: [native] },
+        { druxt: '2.0.x-compat', examples: [compat] },
+        { druxt: '1.0.x', examples: [older] },
+      ],
+    }
+    const inside = {
+      lines: [
+        { druxt: '2.0.x', examples: [native, compat] },
+        { druxt: '1.0.x', examples: [older] },
+      ],
+    }
+    const data = m.collect(apart)
+    assert.deepEqual(data, m.collect(inside))
+    assert.deepEqual(
+      data.examples[0].rows.map(({ key, line, compat }) => [key, line, compat]),
+      [
+        ['sample-shop@2.0.x', '2.0.x', false],
+        ['sample-shop@2.0.x-compat', '2.0.x', true],
+        ['sample-shop@1.0.x', '1.0.x', false],
+      ]
+    )
+    // The compat branch is no line of its own to filter by.
+    assert.deepEqual(data.lines, ['2.0.x', '1.0.x'])
+    // Whatever order the lines are written in.
+    assert.deepEqual(m.collect({ lines: [...apart.lines].reverse() }), data)
+  })
+
+  test('an example in a compat branch that names no line of its own is on that branch', () => {
+    const [{ rows }] = m.collect(lineOf('2.0.x-compat', example({ druxt: undefined }))).examples
+    assert.deepEqual(
+      rows.map(({ key, line, compat }) => [key, line, compat]),
+      [['sample-shop@2.0.x-compat', '2.0.x', true]]
+    )
+  })
+
+  test('a field the list does not read, such as the directory, changes nothing', () => {
+    assert.deepEqual(
+      m.collect(lineOf('0.x', example({ directory: 'shop', preset: 'sample', drupal: false }))),
+      m.collect(lineOf('0.x', example()))
+    )
+  })
+
+  test('a row has its licence as the registry writes it, and none when it gives none', () => {
+    const licence = (license) =>
+      m.collect(lineOf('0.x', example({ license }))).examples[0].rows[0].license
+    assert.equal(licence('MIT'), 'MIT')
+    assert.equal(licence(' MIT AND GPL-2.0-or-later '), 'MIT AND GPL-2.0-or-later')
+    for (const none of [undefined, null, '', '  ', 7, ['MIT'], { spdx: 'MIT' }])
+      assert.equal(licence(none), '', JSON.stringify(none))
   })
 
   test('a feature that needs a real Drupal is marked, listed among the features or not', () => {
@@ -196,6 +264,7 @@ describe('reading the registry', () => {
       renderer: '',
       rendererVersion: '',
       ui: '',
+      license: '',
       features: [],
       links: {},
       stackblitz: null,
@@ -353,11 +422,14 @@ describe('the names a reader sees', () => {
   test('a value the registry names is shown by that name', () => {
     assert.equal(m.labelOf(labels, 'ui', 'tailwind'), 'Tailwind CSS')
     assert.equal(m.labelOf(labels, 'features', 'sign-in'), 'Sign in')
+    assert.equal(m.labelOf(labels, 'renderer', 'nuxt'), 'Nuxt')
+    assert.equal(m.labelOf(labels, 'renderer', 'node'), 'Node.js')
   })
 
   test('a value it does not name is shown as it is written', () => {
     assert.equal(m.labelOf(labels, 'ui', 'sample-ui'), 'sample-ui')
-    assert.equal(m.labelOf(labels, 'renderer', 'nuxt'), 'nuxt')
+    assert.equal(m.labelOf(labels, 'renderer', 'vue'), 'vue')
+    assert.equal(m.labelOf({ ui: labels.ui }, 'renderer', 'nuxt'), 'nuxt')
     assert.equal(m.labelOf({}, 'ui', 'tailwind'), 'tailwind')
     assert.equal(m.labelOf(undefined, 'ui', 'tailwind'), 'tailwind')
     assert.equal(m.labelOf({ ui: { tailwind: '' } }, 'ui', 'tailwind'), 'tailwind')
@@ -376,18 +448,65 @@ describe('the names a reader sees', () => {
   })
 
   test('what renders a row is its renderer and version', () => {
-    assert.equal(m.rendererOf({ renderer: 'nuxt', rendererVersion: '4' }, labels), 'nuxt 4')
+    assert.equal(m.rendererOf({ renderer: 'nuxt', rendererVersion: '4' }, labels), 'Nuxt 4')
+    assert.equal(m.rendererOf({ renderer: 'nuxt', rendererVersion: '4' }, {}), 'nuxt 4')
     assert.equal(
       m.rendererOf({ renderer: 'nuxt', rendererVersion: '4' }, { renderer: { nuxt: 'Nuxt' } }),
       'Nuxt 4'
     )
-    assert.equal(m.rendererOf({ renderer: 'node', rendererVersion: '' }, labels), 'node')
+    assert.equal(m.rendererOf({ renderer: 'node', rendererVersion: '' }, labels), 'Node.js')
+    assert.equal(m.rendererOf({ renderer: 'vue', rendererVersion: '' }, labels), 'vue')
+    // The registry's own names for what renders an example, read as it gives them.
+    const named = m.collect({
+      labels: { renderer: { node: 'Node.js', vue: 'Vue' } },
+      ...lineOf('0.x', example({ renderer: 'node', rendererVersion: '18' })),
+    })
+    assert.equal(m.rendererOf(named.examples[0].rows[0], named.labels), 'Node.js 18')
+    assert.equal(m.rendererOf({ renderer: 'vue', rendererVersion: '2.7' }, named.labels), 'Vue 2.7')
+    assert.equal(m.rendererOf({ renderer: 'nuxt', rendererVersion: '2' }, named.labels), 'nuxt 2')
     assert.equal(m.rendererOf({ renderer: '', rendererVersion: '' }, labels), '')
   })
 
   test('a line is named with Druxt, and says when it is the compatibility layer', () => {
     assert.equal(m.lineOf({ line: '2.0.x', compat: false }), 'Druxt 2.0.x')
     assert.equal(m.lineOf({ line: '2.0.x', compat: true }), 'Druxt 2.0.x, compatibility layer')
+  })
+})
+
+/** What Nuxt Content's API answers the browser with: a status, and the server's own message. */
+const answered = (status, body) =>
+  Object.assign(new Error('Not Found'), {
+    response: {
+      status,
+      json: async () => {
+        if (body === undefined) throw new SyntaxError('Unexpected end of JSON input')
+        return body
+      },
+    },
+  })
+
+describe('a registry that is not there', () => {
+  test('is told from one that could not be read', async () => {
+    // On the server Nuxt Content says the path was not found.
+    assert.equal(await m.notThere(new Error('/examples/registry not found')), true)
+    // In the browser its API answers 404, with the same message.
+    assert.equal(await m.notThere(answered(404, { message: '/examples/registry not found' })), true)
+    for (const failed of [
+      new TypeError('this.$content is not a function'),
+      new TypeError('Failed to fetch'),
+      answered(502, { message: '/examples/registry not found' }),
+      // The API answers 404 for a query that failed some other way, too.
+      answered(404, { message: "Cannot read properties of undefined (reading 'chain')" }),
+      answered(404, {}),
+      answered(404, null),
+      answered(404),
+      new Error('not found in the index'),
+      new Error(''),
+      undefined,
+      null,
+      'not found',
+    ])
+      assert.equal(await m.notThere(failed), false, String(failed && failed.message))
   })
 })
 
@@ -461,6 +580,22 @@ describe('the demo a row gives the panel', () => {
       { repo: 'example-org/sample', branch: 7 },
     ])
       assert.equal(m.demoOf(row(stackblitz)), null, JSON.stringify(stackblitz))
+  })
+
+  test('an example with nothing to preview asks StackBlitz for its editor alone', () => {
+    const made = m.demoOf(
+      row({
+        repo: 'example-org/sample-script',
+        branch: '0.x',
+        file: 'src/index.js',
+        view: 'editor',
+      })
+    )
+    assert.equal(made.view, 'editor')
+    assert.equal(
+      demo.embedUrl(made),
+      'https://stackblitz.com/github/example-org/sample-script/tree/0.x?embed=1&file=src%2Findex.js&view=editor&hideNavigation=1&corp=1'
+    )
   })
 
   test('a view StackBlitz does not have is the editor beside the preview', () => {
@@ -648,12 +783,48 @@ describe('the list of examples', () => {
   test('a row names its line, what renders it and its UI framework', async () => {
     const all = cards(await drawn())
     const [newest, compat] = rowsOf(all['sample-magazine']).map(([row]) => words(row))
-    assert.match(newest, /^Druxt 2\.0\.x nuxt 4 · Tailwind CSS/)
+    assert.match(newest, /^Druxt 2\.0\.x Nuxt 4 · Tailwind CSS/)
     assert.doesNotMatch(newest, /Compatibility layer/)
-    assert.match(compat, /^Druxt 2\.0\.x Compatibility layer nuxt 2 · Bootstrap/)
+    assert.match(compat, /^Druxt 2\.0\.x Compatibility layer Nuxt 2 · Bootstrap/)
     // A UI framework the registry has no name for is shown as it is written.
-    assert.match(words(rowsOf(all['sample-brochure'])[0][0]), /^Druxt 2\.0\.x nuxt 4 · sample-ui/)
-    assert.match(words(rowsOf(all['sample-script'])[0][0]), /^Druxt 0\.x node 22 · No UI framework/)
+    assert.match(words(rowsOf(all['sample-brochure'])[0][0]), /^Druxt 2\.0\.x Nuxt 4 · sample-ui/)
+    assert.match(
+      words(rowsOf(all['sample-script'])[0][0]),
+      /^Druxt 0\.x Node\.js 22 · No UI framework/
+    )
+    // And so is what renders it, without a name for that.
+    const unnamed = registry()
+    delete unnamed.labels.renderer
+    const plain = cards(await drawn({ registry: unnamed }))
+    assert.match(words(rowsOf(plain['sample-script'])[0][0]), /^Druxt 0\.x node 22 · /)
+  })
+
+  test('a row says its licence as the registry writes it, and nothing when it gives none', async () => {
+    const all = cards(await drawn())
+    const licences = (card) =>
+      rowsOf(card).map(([row]) =>
+        [...row.matchAll(/<span data-examples-licence[^>]*>([\s\S]*?)<\/span>/g)].map(([, item]) =>
+          words(item)
+        )
+      )
+    assert.deepEqual(licences(all['sample-magazine']), [
+      ['Licence: MIT AND GPL-2.0-or-later'],
+      [],
+      [],
+      [],
+    ])
+    assert.deepEqual(licences(all['sample-brochure']), [['Licence: MIT']])
+    assert.match(
+      words(rowsOf(all['sample-magazine'])[0][0]),
+      /^Druxt 2\.0\.x Nuxt 4 · Tailwind CSS · Licence: MIT AND GPL-2\.0-or-later/
+    )
+    assert.doesNotMatch(words(rowsOf(all['sample-magazine'])[1][0]), /Licence/)
+    // A licence is text, whatever it holds.
+    const marked = await drawn({
+      registry: lineOf('0.x', example({ license: '<b>MIT</b>' })),
+    })
+    assert.doesNotMatch(marked, /<b>MIT<\/b>/)
+    assert.match(words(marked), /Licence: &lt;b&gt;MIT&lt;\/b&gt;/)
   })
 
   test('a row lists what it shows, and says plainly which of it needs a real Drupal', async () => {
@@ -789,6 +960,29 @@ describe('the list of examples', () => {
     const html = await drawn({ registry: null, loading: true })
     assert.match(html, /<p role="status"[^>]*>\s*Loading the examples\s*<\/p>/)
     assert.doesNotMatch(words(html), /No examples are listed yet/)
+  })
+
+  test('when the registry could not be read it says so, and offers to try again', async () => {
+    const html = await drawn({ registry: null, failed: true, heading: 'Examples' })
+    assert.match(html, /<p role="alert"[^>]*>\s*The examples could not be loaded\.\s*<\/p>/)
+    assert.deepEqual(buttons(html), ['Try again'])
+    assert.doesNotMatch(words(html), /No examples are listed yet/)
+    assert.doesNotMatch(html, /<fieldset|<input|<article|data-try-panel/)
+    assert.match(html, /<h2[^>]*>Examples<\/h2>/)
+    // Try again asks the section to read it again, and the section does.
+    assert.match(
+      readFileSync(new URL('../nuxt/components/app/examples/List.vue', import.meta.url), 'utf8'),
+      /<button type="button" class="[^"]*" @click="\$emit\('retry'\)">Try again<\/button>/
+    )
+    assert.match(
+      readFileSync(new URL('../nuxt/components/app/Examples.vue', import.meta.url), 'utf8'),
+      /@retry="\$fetch"/
+    )
+    // While it is read again, it says that.
+    assert.match(
+      await drawn({ registry: null, failed: true, loading: true }),
+      /Loading the examples/
+    )
   })
 
   test('has its heading and text when an editor gave them, and neither when not', async () => {
@@ -1047,10 +1241,45 @@ describe('the Examples Canvas component', () => {
     await Examples.fetch.call(vm)
     assert.equal(vm.registry, null)
     assert.match(words(await draw(vm)), /No examples are listed yet/)
-    // Nuxt Content missing altogether is the same.
-    const without = section(undefined)
-    await Examples.fetch.call(without)
-    assert.equal(without.registry, null)
+    // In the browser, Nuxt Content's API answers a missing document with a 404.
+    const gone = section(() => ({
+      fetch: async () => {
+        throw answered(404, { message: '/examples/registry not found' })
+      },
+    }))
+    await Examples.fetch.call(gone)
+    assert.equal(gone.registry, null)
+  })
+
+  test('a registry that could not be read is an error, and not an empty registry', async () => {
+    for (const content of [
+      undefined,
+      () => ({
+        fetch: async () => {
+          throw new TypeError('Failed to fetch')
+        },
+      }),
+      () => ({
+        fetch: async () => {
+          throw answered(502, { message: 'Bad Gateway' })
+        },
+      }),
+      () => ({
+        fetch: async () => {
+          throw answered(404, { message: 'the query failed' })
+        },
+      }),
+    ]) {
+      const vm = section(content)
+      await assert.rejects(Examples.fetch.call(vm))
+      assert.equal(vm.registry, null)
+    }
+    // Nuxt keeps the error a fetch threw, and the section says so.
+    const vm = section(undefined)
+    vm.$fetchState = { pending: false, error: new Error('Failed to fetch') }
+    const html = await draw(vm)
+    assert.match(words(html), /The examples could not be loaded/)
+    assert.doesNotMatch(words(html), /No examples are listed yet/)
   })
 
   test('a new example in the registry appears with no edit to the site', async () => {

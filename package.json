@@ -9,7 +9,7 @@
     "node": ">=16.20.1"
   },
   "scripts": {
-    "setup": "npm run assemble && npm run provision && npm run docs:fetch && sh scripts/link-content.sh && npm run start",
+    "setup": "npm run assemble && npm run provision && npm run docs:fetch && sh scripts/link-content.sh && npm run examples:fetch && npm run start",
     "assemble": "cd drupal && .devtools/assemble",
     "provision": "cd drupal && .devtools/provision",
     "start": "cd drupal && .devtools/start",
@@ -20,6 +20,7 @@
     "storybook": "cd nuxt && yarn storybook --port 3030",
     "docs:fetch": "sh scripts/docs-fetch.sh",
     "docs:generate": "sh scripts/docs-generate.sh",
+    "examples:fetch": "node scripts/examples-fetch.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
     "lint": "npm run lint:js && npm run lint:format && npm run lint:md && npm run lint:cspell && npm run lint:private && npm run lint:attribution && npm run lint:knip",
     "lint:attribution": "bash .gitlab/scripts/check-attribution.sh",

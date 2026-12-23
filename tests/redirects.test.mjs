@@ -64,6 +64,23 @@ describe('redirectFor', () => {
     assert.equal(redirectFor('druxtjs.org', '/homepage'), null)
   })
 
+  test('sends the example apps page to the examples list that took its place', () => {
+    assert.equal(redirectFor('druxtjs.org', '/how-to/example-apps'), '/examples')
+    assert.equal(redirectFor('druxtjs.org', '/how-to/example-apps/'), '/examples')
+    assert.equal(
+      redirectFor('druxtjs.org', '/how-to/example-apps', '?utm_source=x'),
+      '/examples?utm_source=x'
+    )
+    assert.equal(
+      redirectFor('www.druxtjs.org', '/how-to/example-apps'),
+      'https://druxtjs.org/examples'
+    )
+    // The list itself, and the pages beside the old one, are served here.
+    assert.equal(redirectFor('druxtjs.org', '/examples'), null)
+    assert.equal(redirectFor('druxtjs.org', '/how-to'), null)
+    assert.equal(redirectFor('druxtjs.org', '/how-to/example-apps-and-more'), null)
+  })
+
   test('keeps the query string', () => {
     assert.equal(
       redirectFor('druxtjs.org', '/guide/theming', '?utm_source=x'),

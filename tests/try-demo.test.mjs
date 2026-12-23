@@ -1561,14 +1561,42 @@ describe('the Browser demo component', () => {
       assert.deepEqual(kept(inputs(yml)[key]), kept(inputs(showcase)[key]), key)
   })
 
-  test('its examples are the Umami demo, linked to the example apps', () => {
+  test('its examples are the Umami demo, linked to the examples list', () => {
     assert.equal(example('heading'), 'Built with Druxt')
-    assert.equal(example('link_url'), '/how-to/example-apps')
+    assert.equal(example('link_url'), '/examples')
     assert.equal(example('repository'), m.DEMO.repo)
     assert.equal(example('branch'), m.DEMO.branch)
     assert.match(
       yml,
       /where the server isolates the page, which is the front page, the examples page and any page reached from either without a reload/
+    )
+  })
+
+  test("Drupal's copy links to the examples list, and keeps the version placed before it did", () => {
+    const config = (name) =>
+      loadYaml(readFileSync(new URL(`../drupal/config/sync/${name}.yml`, import.meta.url), 'utf8'))
+    assert.deepEqual(config('canvas.js_component.try-demo').props.link_url.examples, ['/examples'])
+    const component = config('canvas.component.js.try-demo')
+    const link = (version) =>
+      component.versioned_properties[version].settings.prop_field_definitions.link_url
+        .default_value[0].uri
+    assert.equal(link('active'), '/examples')
+    // A demo an editor placed earlier names the version it was placed with,
+    // which Canvas keeps beside the active one.
+    const before = '255b001586c34771'
+    assert.equal(link(before), '/how-to/example-apps')
+    assert.match(component.active_version, /^[0-9a-f]{16}$/)
+    assert.notEqual(component.active_version, before)
+    assert.deepEqual(Object.keys(component.versioned_properties), ['active', before])
+  })
+
+  test('a button an editor gave no address goes to the examples list', () => {
+    assert.match(
+      readFileSync(
+        new URL('../nuxt/components/canvas/try-demo/index.vue', import.meta.url),
+        'utf8'
+      ),
+      /linkUrl: \{ type: String, default: '\/examples' \}/
     )
   })
 
@@ -1582,7 +1610,7 @@ describe('the Browser demo component', () => {
     assert.match(html, /<span role="status"[^>]*>Not started<\/span>/)
     assert.match(html, /A whole Druxt site, running in this tab/)
     assert.deepEqual(buttons(html), ['Start the demo'])
-    assert.deepEqual(links(html)[0], ['Explore the example apps', '/how-to/example-apps'])
+    assert.deepEqual(links(html)[0], ['Explore the example apps', '/examples'])
     assert.doesNotMatch(html, /<iframe|role="dialog"/)
     assert.deepEqual(requested(html), [m.DEMO.posterWide, m.DEMO.poster])
   })

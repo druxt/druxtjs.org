@@ -24,7 +24,9 @@
               <h4 class="font-semibold">Druxt {{ row.line }}</h4>
               <span v-if="row.compat" class="badge badge-sm badge-outline h-auto whitespace-nowrap">Compatibility layer</span>
             </div>
-            <p v-if="stack(row)" class="mt-0.5 text-sm text-base-content/70" v-text="stack(row)" />
+            <p v-if="stack(row) || row.license" class="mt-0.5 text-sm text-base-content/70">
+              {{ stack(row) }}<template v-if="stack(row) && row.license"> · </template><span v-if="row.license" data-examples-licence>Licence: {{ row.license }}</span>
+            </p>
           </div>
 
           <!-- Each link says what it is of, for a reader who hears it out of
@@ -81,7 +83,8 @@ const LINKS = [
 /**
  * One example, as a card: its title and description, and a row for each
  * Druxt line it is on. A row has the line, what renders it, its UI framework,
- * what it shows and its own links, and Run when it can run in a browser tab.
+ * its licence, what it shows and its own links, and Run when it can run in a
+ * browser tab.
  *
  * It holds no state. Run emits `run` with the row, and the list around it
  * shows that row's demo in the page's one panel. The row in the panel is

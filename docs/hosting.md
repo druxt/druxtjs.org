@@ -41,7 +41,16 @@ subdomains, are set in `.lagoon.yml`.
 
 1. Lagoon builds the images. The `nuxt` image clones the druxt.js commit
    pinned in `docs-source.json` and runs docgen, which writes the generated
-   pages that `npm run docs:generate` writes locally.
+   pages that `npm run docs:generate` writes locally. It also fetches the
+   examples registry from the address in `examples-source.json`, with the
+   script `npm run examples:fetch` runs locally, into the content the site
+   reads. The build fails unless that address answers 200 with JSON that
+   has a `lines` array. A registry written empty in its place would take
+   every example off the site. The registry is fetched again on every
+   build: the step names `LAGOON_BUILD_NAME`, which Lagoon sets anew for
+   each one. A new example in the registry is listed after the next
+   deployment, with no commit to this repository. A build variable named
+   `EXAMPLES_REGISTRY` fetches it from a mirror.
 2. The containers start. Until the app is ready, `nuxt` answers every
    request with the starting page, which says the step it is on.
 3. The post-rollout task, `lagoon/post-rollout.sh`, runs in `cli`. A

@@ -715,6 +715,37 @@ describe('createHandler', () => {
     })
   })
 
+  test('sends the example apps page to the examples list, though a copy of it is stored', async () => {
+    const dir = tempDir()
+    try {
+      const cache = createPageCache({
+        dir,
+        render: async (pathname) => ({ html: `<p>stored ${pathname}</p>` }),
+      })
+      await cache.store('/how-to/example-apps')
+      const rendered = []
+      const drawn = (req, res) => {
+        rendered.push(req.url)
+        res.end('<p>live</p>')
+      }
+      await withServer(createHandler({ cache, live: drawn }), async (base) => {
+        const res = await request(`${base}/how-to/example-apps`)
+        assert.equal(res.status, 301)
+        assert.equal(res.headers.location, '/examples')
+        assert.equal(res.headers['x-docs-cache'], undefined)
+        assert.equal(res.body, '')
+        // A signed-in editor's request is sent on as well: nothing is rendered for it.
+        const editor = await request(`${base}/how-to/example-apps`, {
+          headers: { Cookie: 'auth._token.drupal-authorization_code=Bearer%20x' },
+        })
+        assert.equal(editor.status, 301)
+        assert.deepEqual(rendered, [])
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test('asks search engines to stay away only when told to', async () => {
     await withServer(createHandler({ cache: null, live: live(), noindex: true }), async (base) => {
       assert.equal((await request(`${base}/`)).headers['x-robots-tag'], 'noindex, nofollow')

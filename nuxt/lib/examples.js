@@ -15,8 +15,11 @@
  *
  * An example that is on several lines is listed once, with a row for each.
  * A line is a branch of Druxt, such as `1.0.x`. An example written for an
- * older line can run on a newer one through its compatibility layer, and
- * says so as `2.0.x-compat`: a row of its own, under the line it runs on.
+ * older line can run on a newer one through its compatibility layer, on a
+ * branch such as `2.0.x-compat`. The registry lists that branch as a line of
+ * its own, straight after the line it runs on, and the list draws it as a
+ * row under that line. Where a compat example is listed makes no difference:
+ * its own `druxt` says what it is.
  */
 
 import { demoFrom, keptStartAction } from './try-demo.js'
@@ -92,7 +95,7 @@ export const byLine = (a, b) => {
  * as it is written. A UI framework or a feature the registry has no name
  * for is still listed.
  *
- * @param {object} labels - The registry's labels, by kind: `ui`, `features`.
+ * @param {object} labels - The registry's labels, by kind: `ui`, `features`, `renderer`.
  * @param {string} kind - The kind of value.
  * @param {string} value - The value, such as `tailwind`.
  * @returns {string} Such as `Tailwind CSS`.
@@ -183,6 +186,8 @@ const rowOf = (example, listed) => {
     renderer: text(example.renderer),
     rendererVersion: text(example.rendererVersion),
     ui: text(example.ui),
+    // An SPDX expression, shown as it is written.
+    license: typeof example.license === 'string' ? example.license.trim() : '',
     features: featuresOf(example.features, example.drupalOnly),
     links: linksOf(example.links),
     // Absent, the example cannot run in a browser tab.
@@ -238,6 +243,35 @@ export const collect = (document) => {
     labelOf(labels, 'ui', a).localeCompare(labelOf(labels, 'ui', b), LOCALE)
   )
   return { labels, lines, uis, examples }
+}
+
+/** What Nuxt Content says of a path it holds no document at. */
+const NOT_FOUND = /^\/\S* not found$/
+
+/**
+ * Whether an error from Nuxt Content says the registry is not there, which
+ * is a build without one and reads as no examples. Anything else is a
+ * registry that could not be read, and is not to be shown as an empty one.
+ *
+ * On the server Nuxt Content throws `<path> not found`. In the browser it
+ * asks its API, which answers 404 for any query that failed and sends the
+ * server's message with it, so the message is read there too.
+ *
+ * @param {*} error - What reading the registry threw.
+ * @returns {Promise<boolean>} True when the document is missing.
+ */
+export const notThere = async (error) => {
+  if (!error || typeof error !== 'object') return false
+  let { message } = error
+  if (error.response) {
+    if (error.response.status !== 404) return false
+    try {
+      message = (await error.response.json())?.message
+    } catch (e) {
+      return false
+    }
+  }
+  return typeof message === 'string' && NOT_FOUND.test(message)
 }
 
 /**

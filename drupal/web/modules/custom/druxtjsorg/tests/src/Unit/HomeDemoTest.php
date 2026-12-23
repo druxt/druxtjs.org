@@ -80,7 +80,7 @@ final class HomeDemoTest extends UnitTestCase {
     // A value with no address is no link, and the demo's own is used.
     $page[1]['inputs'] = json_encode(['link_url' => ['options' => []]] + json_decode($page[1]['inputs'], TRUE));
     $inputs = json_decode(HomeDemo::place($page, self::VERSIONS, fn (): string => 'new')[1]['inputs'], TRUE);
-    self::assertSame('/how-to/example-apps', $inputs['link_url']);
+    self::assertSame('/examples', $inputs['link_url']);
   }
 
   /**

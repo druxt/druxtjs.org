@@ -11,12 +11,18 @@ Druxt 1.0.0.
 
 ### Added
 
-- A Canvas component, Examples, lists the Druxt example apps. Each example is a card, with a row for each Druxt line it is on. On a row are the line, the renderer and its version, the UI framework and what the example shows, with links to its code, its StackBlitz project and its hosted site where it has one. A feature that needs a real Drupal is marked, because it doesn't work on the mock the browser demo runs on. When an example runs on a newer line through the compatibility layer, that is a row of its own, marked Compatibility layer.
+- A Canvas component, Examples, lists the Druxt example apps. Each example is a card, with a row for each Druxt line it is on. On a row are the line, the renderer and its version, the UI framework, the licence and what the example shows, with links to its code, its StackBlitz project and its hosted site where it has one. A feature that needs a real Drupal is marked, because it doesn't work on the mock the browser demo runs on. When an example runs on a newer line through the compatibility layer, that is a row of its own, marked Compatibility layer.
 - The examples can be filtered by Druxt line and by UI framework, and the list shows the examples and the lines that match. The filters offer only what the listed examples use. Each example has an anchor, its name, so a link such as `/examples#umami` goes to one example.
-- The list comes from the Druxt examples registry, which the site reads as one Nuxt Content document. An example, a line or a UI framework added to the registry is listed with no change to the site. A build with no registry says that no examples are listed yet.
+- The list comes from the Druxt examples registry. The build fetches it from the address in `examples-source.json` and writes it into the content tree, where the site reads it as one Nuxt Content document. `npm run examples:fetch` does the same locally, and `npm run setup` runs it. `EXAMPLES_REGISTRY` names a mirror or a file on disk in place of that address.
+- An example, a line or a UI framework added to the registry is listed by the next build, with no change to the site. The image build fetches the registry again on every deployment.
+- The build stops with an error unless the registry's address answers 200 with JSON that has a `lines` array. With an empty registry the list says that no examples are listed yet, and when the page fails to read the registry it says the examples could not be loaded, with a button to try again.
 - Run on a row runs that example in the page, in the panel the Browser demo uses, with StackBlitz's editor beside the running site. The page has one panel, which shows the example run last, and it is drawn only once a reader runs one. A phone, and a browser StackBlitz cannot embed the demo in, get a link that opens the example on StackBlitz in a new tab. Run is left off a row when the registry doesn't give its example a StackBlitz project.
 - The examples page, `/examples`, is cross-origin isolated as the front page is. StackBlitz runs an example in a frame only on such a page. A reader who followed a link to it from another page of the site gets one reload when they press Run, and the example they picked starts after it. The component placed on a page at any other path offers each example on StackBlitz in a new tab.
 - The navigation menu has the examples page, after Modules. The page has the whole width of the content column, as the playground has, and no table of contents.
+
+### Changed
+
+- `/how-to/example-apps` redirects to `/examples`, which took its place. The Browser demo's button goes to `/examples` when an editor gives it no address. A demo already on a page keeps the link it was given.
 
 ### Fixed
 

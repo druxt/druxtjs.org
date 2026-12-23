@@ -383,6 +383,30 @@ Modules, API reference and Components pages from. Those pages have no Drupal
 representation. `npm run docs:fetch` checks the commit out into
 `.docs-source`, and `npm run docs:generate` builds the pages there.
 
+## The examples registry source
+
+`examples-source.json` names the public address of the examples registry,
+the JSON document the [Examples component](#canvas) lists the Druxt example
+apps from. `npm run examples:fetch` fetches it and writes it to
+`nuxt/content/examples/registry.json`, inside the content tree that
+`npm run setup` links, and `npm run setup` runs it once that link is made.
+Run it again to pick up an example added to the registry since.
+
+`EXAMPLES_REGISTRY` names another source in place of the pinned address. It
+takes a mirror's address or the path of a registry file, and a relative path
+is read from the directory the command runs in.
+
+```bash
+EXAMPLES_REGISTRY=../druxt-examples/registry.json npm run examples:fetch
+```
+
+The command stops with an error unless the address answers 200 with JSON
+that has a `lines` array, and it leaves a registry it wrote earlier as it
+was. An empty `lines` array is a registry with no examples in it yet, and is
+written. `scripts/examples-fetch.mjs` holds those rules, and the image build
+runs the same script.
+[hosting.md](hosting.md#deployment-steps) covers the build.
+
 ## Canvas
 
 The front page is the Canvas page at `/home`, which Drupal names as its
@@ -449,10 +473,15 @@ example is a card, with a row for each Druxt line it is on. Two filters, by
 line and by UI framework, narrow the list. Its inputs are a heading and a
 text. The list is not an input. It comes from the examples registry, which
 reaches the site as one Nuxt Content document,
-`content/examples/registry.json`. An example added to the registry is listed
-with no change to the site or to the page. A build with no registry says
-that no examples are listed yet. `nuxt/lib/examples.js` reads the document,
-and is the one place that reads its fields.
+`content/examples/registry.json`.
+[The examples registry source](#the-examples-registry-source) covers where
+the build fetches it from. An example added to the registry is listed by the
+next build, with no change to the site or to the page. An empty registry,
+and a local build without one, say that no examples are listed yet. A
+registry the page failed to read is not shown as an empty one: the list
+says the examples could not be loaded, and offers to try again.
+`nuxt/lib/examples.js` reads the document, and is the one place that reads
+its fields.
 
 Run on a row shows that example in the page's demo panel, the one the
 Browser demo uses. A demo runs in the page only where the server isolates
@@ -460,6 +489,16 @@ the page, which is `/` and `/examples`. Place the Examples component on a
 Canvas page with the alias `/examples`. On a page at another path, Run
 offers the example on StackBlitz in a new tab.
 [hosting.md](hosting.md#the-page-cache) has the headers.
+
+The list took the place of the example apps page, `/how-to/example-apps`,
+which now redirects to `/examples`. The server sends a request for the old
+path on before it serves anything, whether or not Drupal still has a
+published page there. A link inside the site is followed in the browser,
+without a request to the server. It shows the old page while Drupal has it
+published, and an error page once it is unpublished. Point the site's own
+links at `/examples` first, which are the Browser demo's button on the
+front page and the link in the docs menu, and then unpublish the old page.
+A published page stays in the sitemap, `llms.txt` and the search index.
 
 ### A Canvas page at a path of its own
 

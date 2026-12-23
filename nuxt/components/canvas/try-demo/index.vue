@@ -12,7 +12,7 @@ export default {
     text: { type: String, default: undefined },
     detail: { type: String, default: undefined },
     linkText: { type: String, default: undefined },
-    linkUrl: { type: String, default: '/how-to/example-apps' },
+    linkUrl: { type: String, default: '/examples' },
     repository: { type: String, default: undefined },
     branch: { type: String, default: undefined },
   },

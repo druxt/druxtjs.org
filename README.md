@@ -151,6 +151,7 @@ covers what a deployment does.
 | `npm run info`           | Where Drupal is, and the versions it runs             |
 | `npm run login`          | One-time login link for Drupal                        |
 | `npm run docs:generate`  | Build the Modules, API reference and Components pages |
+| `npm run examples:fetch` | Fetch the examples registry the Examples list reads   |
 | `npm run lint`           | Every linter except prose                             |
 | `npm run lint:prose`     | Vale, after `npm run lint:prose:install` once         |
 | `npm test`               | Node tests for the scripts and the frontend's modules |

@@ -2,7 +2,8 @@
  * Where an old URL goes: the site's paths before the restructure into
  * tutorials, how-to guides and concepts, the reference pages under their
  * `.html` names, and the package subdomains. Ported from the redirect map
- * the druxt.js build served, so nothing linked from outside is lost.
+ * the druxt.js build served, so nothing linked from outside is lost. A page
+ * that has moved since is here too.
  */
 
 const HOME = 'https://druxtjs.org'
@@ -30,6 +31,10 @@ const PATHS = {
   '/guides/custom-module': '/tutorials/first-custom-module',
   '/guides/node-client': '/how-to/use-the-druxt-client',
   '/modules/site/getting-started': '/tutorials/getting-started',
+  // The example apps page, which the examples list took the place of. The
+  // request is sent on before anything is served, so it goes to the list
+  // whether or not Drupal still has a page at the old path.
+  '/how-to/example-apps': '/examples',
   '/api/components': '/components',
   '/api/menu.html': '/api/packages/menu',
   '/api/router.html': '/api/packages/router',

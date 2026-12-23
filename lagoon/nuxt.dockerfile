@@ -35,6 +35,21 @@ ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 COPY --from=manifests /manifests /app
 RUN corepack enable && yarn install --immutable
 
+# The examples registry the Examples list reads, fetched from the address in
+# examples-source.json by the script `npm run examples:fetch` runs locally. A
+# registry it cannot get stops the build here, since an empty one would take
+# every example off the site. The address stays the same while the registry
+# behind it changes, so the step names Lagoon's build, which is new each
+# time, and runs again on every build in place of an earlier build's layer.
+# EXAMPLES_REGISTRY, as a build variable, fetches it from a mirror.
+FROM uselagoon/node-24-builder:26.10.0@sha256:c4eb5e17f8950c553fd28c2f06886d201d4962e64a17249aa6f3f04a6af4899f AS examples
+ARG LAGOON_BUILD_NAME
+ARG EXAMPLES_REGISTRY
+COPY examples-source.json /src/examples-source.json
+COPY scripts/examples-fetch.mjs /src/scripts/examples-fetch.mjs
+RUN echo "Fetching the examples registry for ${LAGOON_BUILD_NAME:-a build with no name}" \
+  && node /src/scripts/examples-fetch.mjs /generated/examples/registry.json
+
 # Dependencies first, as a layer of their own that a code change leaves as it
 # was. Owned by Lagoon's runtime user, so the build at start can write to /app.
 FROM uselagoon/node-24:26.10.0@sha256:0c3cc28bd7eebc7b9d44182e80812270ae1dcf0fbbf0f40547f34f1275f997ec
@@ -44,6 +59,7 @@ COPY --chown=10000:0 nuxt /app
 COPY --chown=10000:0 docs-source.json /docs-source.json
 COPY --from=docs --chown=10000:0 /src/docs/nuxt/content /app/content
 COPY --from=api --chown=10000:0 /generated /app/content
+COPY --from=examples --chown=10000:0 /generated /app/content
 # The version the badge names: druxt at the commit the API reference is
 # generated from.
 COPY --from=api --chown=10000:0 /src/packages/druxt/package.json /app/.pinned-druxt.json

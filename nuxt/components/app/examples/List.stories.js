@@ -23,7 +23,7 @@ const text = {
 export const Default = Template.bind({})
 Default.args = { ...text, registry }
 
-// A build that fetched no registry.
+// A registry with nothing in it yet, or a local build without one.
 export const NoExamples = Template.bind({})
 NoExamples.args = { ...text, registry: null }
 
@@ -36,3 +36,7 @@ OneExample.args = {
 
 export const Loading = Template.bind({})
 Loading.args = { ...text, registry: null, loading: true }
+
+// A registry the page could not read.
+export const Failed = Template.bind({})
+Failed.args = { ...text, registry: null, failed: true }

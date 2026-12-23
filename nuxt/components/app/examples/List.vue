@@ -7,6 +7,13 @@
 
     <p v-if="loading" role="status" class="text-sm text-base-content/70">Loading the examples</p>
 
+    <!-- A registry that could not be read is not shown as one with nothing
+         in it: the examples are there, and this page failed to get them. -->
+    <div v-else-if="failed" class="max-w-5xl rounded-box border border-dashed border-base-300 px-6 py-10 text-center" data-examples-failed>
+      <p role="alert" class="font-semibold">The examples could not be loaded.</p>
+      <button type="button" class="btn btn-sm mt-4" @click="$emit('retry')">Try again</button>
+    </div>
+
     <div v-else-if="!collected.examples.length" class="max-w-5xl rounded-box border border-dashed border-base-300 px-6 py-10 text-center" data-examples-none>
       <p class="font-semibold">No examples are listed yet</p>
       <p class="mt-1 text-sm text-base-content/70">An example appears here once it is in the Druxt examples registry.</p>
@@ -83,6 +90,8 @@ export default {
     registry: { type: Object, default: null },
     /** The registry is still being read. */
     loading: { type: Boolean, default: false },
+    /** The registry could not be read. Try again emits `retry`. */
+    failed: { type: Boolean, default: false },
   },
 
   data: () => ({

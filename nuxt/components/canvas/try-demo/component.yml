@@ -30,7 +30,7 @@ props:
       title: Link
       format: uri-reference
       examples:
-      - /how-to/example-apps
+      - /examples
     repository:
       type: string
       title: Repository
