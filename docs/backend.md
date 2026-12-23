@@ -417,6 +417,10 @@ It is off by default. `CANVAS_SITE_URL`, the address the frontend requests
 Drupal at, turns it on. The frontend needs Node 24 for it, which the hosted
 image runs and `nuxt/package.json` names among its engines.
 
+Storybook loads the same Nuxt configuration under its own hostname. The
+adapter is off there whether or not the variable is set, because Canvas's
+editor previews through the site.
+
 - On Lagoon, set `CANVAS_SITE_URL` on the environment, so the frontend and
   Drupal both read it. `settings.lagoon.php` then names the site's own URL
   as Canvas's headless frontend, with the site's components, on every

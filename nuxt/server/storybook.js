@@ -32,19 +32,35 @@ const backend = createProxyHandler(baseUrl)
 let handler = createStartingHandler(state)
 const server = http.createServer((req, res) => (isBackendPath(req.url) ? backend : handler)(req, res))
 
-/** Resolves once Storybook answers on its own port. */
-const waitForStorybook = async () => {
+/**
+ * Resolves once Storybook answers on its own port.
+ *
+ * A build that is still running refuses the connection, and the wait says
+ * nothing. An answer other than 200 is a fault in Storybook's server, such as
+ * a server middleware that throws on every request: the wait goes on, since a
+ * rebuild can clear it, and the log says what came back.
+ *
+ * @param {object} [options] - Options.
+ * @param {number|Function} [options.port] - Storybook's port, or a function that returns it.
+ * @param {number} [options.interval] - Milliseconds between tries.
+ * @param {Function} [options.log] - Called with each line to log.
+ * @returns {Promise<void>} Once `/iframe.html` answers 200.
+ */
+const waitForStorybook = async ({ port: target = inner, interval = 5000, log: say = log } = {}) => {
+  let last = 0
   while (true) {
-    const up = await new Promise((resolve) => {
+    const status = await new Promise((resolve) => {
       http
-        .get({ host: '127.0.0.1', port: inner, path: '/iframe.html' }, (res) => {
+        .get({ host: '127.0.0.1', port: typeof target === 'function' ? target() : target, path: '/iframe.html' }, (res) => {
           res.resume()
-          resolve(res.statusCode === 200)
+          resolve(res.statusCode)
         })
-        .on('error', () => resolve(false))
+        .on('error', () => resolve(0))
     })
-    if (up) return
-    await new Promise((resolve) => setTimeout(resolve, 5000))
+    if (status === 200) return
+    if (status && status !== last) say(`Storybook answers ${status} for /iframe.html, still waiting for 200`)
+    last = status
+    await new Promise((resolve) => setTimeout(resolve, interval))
   }
 }
 
@@ -74,8 +90,12 @@ const main = async () => {
   log(`serving Storybook from port ${inner}`)
 }
 
-main().catch((error) => {
-  console.error(error)
-  setPhase('failed')
-  process.exit(1)
-})
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error)
+    setPhase('failed')
+    process.exit(1)
+  })
+}
+
+module.exports = { waitForStorybook }
