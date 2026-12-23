@@ -80,4 +80,26 @@ final class SitePagesTest extends UnitTestCase {
     self::assertNull(SitePages::items([['js.playground', []]], ['js.page-header' => 'v1'], fn (): string => 'x'));
   }
 
+  /**
+   * A page is created published, as its owner's, and with no layout.
+   *
+   * The pages production has were created before a Canvas page had a layout,
+   * and the frontend draws each as it always did. A site that creates them
+   * now gets the same pages, so each states that it has none: left out, the
+   * field's default would make it a landing page.
+   */
+  public function testAPageIsCreatedWithNoLayout(): void {
+    $items = [['uuid' => 'uuid-1', 'component_id' => 'js.playground', 'component_version' => 'v2', 'inputs' => '[]']];
+    foreach (SitePages::pages() as $alias => $definition) {
+      $values = SitePages::values($definition, $items, 2);
+      self::assertSame($definition['title'], $values['title'], $alias);
+      self::assertSame($definition['description'], $values['description'], $alias);
+      self::assertSame($items, $values['components'], $alias);
+      self::assertSame(2, $values['owner'], $alias);
+      self::assertSame(1, $values['status'], $alias);
+      self::assertArrayHasKey('layout', $values, $alias);
+      self::assertNull($values['layout'], $alias);
+    }
+  }
+
 }

@@ -16,8 +16,11 @@ const { SIDEBAR_KEY, sidebarMode, sidebarSnippet, readSidebar, saveSidebar } = a
 const read = (file) => readFileSync(new URL(`../nuxt/${file}`, import.meta.url), 'utf8')
 
 // A document element and a localStorage, as far as the sidebar uses them.
-const browser = ({ stored, pageDefault, blocked = false } = {}) => {
-  const attributes = pageDefault ? { 'data-sidebar-default': pageDefault } : {}
+const browser = ({ stored, pageDefault, mode, blocked = false } = {}) => {
+  const attributes = {
+    ...(pageDefault ? { 'data-sidebar-default': pageDefault } : {}),
+    ...(mode ? { 'data-sidebar': mode } : {}),
+  }
   const items = stored ? { [SIDEBAR_KEY]: stored } : {}
   const refuse = () => {
     throw new Error('storage is blocked')
@@ -94,8 +97,18 @@ describe('the inline script', () => {
     assert.equal(run({ pageDefault: 'collapsed', stored: 'expanded' }), 'expanded')
   })
 
-  test('leaves the page alone when storage is blocked', () => {
-    assert.equal(run({ blocked: true }), undefined)
+  // A landing page starts collapsed for a reader whose browser blocks
+  // storage too: there is no stored choice to wait for.
+  test("sets the page's default when storage is blocked", () => {
+    assert.equal(run({ blocked: true }), 'expanded')
+    assert.equal(run({ blocked: true, pageDefault: 'collapsed' }), 'collapsed')
+  })
+
+  // The script runs again on a navigation. With storage blocked, the mode
+  // the reader chose on this page load is only on the root element.
+  test('keeps the mode the page has when storage is blocked', () => {
+    assert.equal(run({ blocked: true, mode: 'collapsed' }), 'collapsed')
+    assert.equal(run({ blocked: true, mode: 'expanded', pageDefault: 'collapsed' }), 'expanded')
   })
 
   test('closes over nothing, so it runs as the page ships it', () => {

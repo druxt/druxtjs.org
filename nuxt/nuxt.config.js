@@ -363,8 +363,9 @@ export default {
     },
   },
 
-  // Before any page: an editor's URL names the revision the page is read at.
-  router: { middleware: ['editor-view'] },
+  // Before any page: an editor's URL names the revision the page is read at,
+  // and a Canvas page's layout is read for the grid the site draws it in.
+  router: { middleware: ['editor-view', 'page-layout'] },
 
   // @nuxtjs/auth-next: a signed-in editor is sent back to the page they
   // started from, or home. The sign-in and callback pages are druxt-auth's.

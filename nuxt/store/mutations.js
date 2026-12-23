@@ -21,6 +21,11 @@ export default {
     state.toc = toc || []
   },
 
+  /** The current page's layout, or null for a page with none. */
+  setPageLayout(state, layout) {
+    state.pageLayout = layout || null
+  },
+
   /** The revision the editor is viewing: 'published', 'working-copy' or 'id:<vid>'. */
   setEditorVersion(state, version) {
     state.editor = { ...state.editor, version: version || 'published' }

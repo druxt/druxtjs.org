@@ -118,6 +118,35 @@ final class SitePages {
   }
 
   /**
+   * The values a page is created with.
+   *
+   * The page states that it has no layout. The pages production has were
+   * created before a Canvas page had one, and the frontend draws each as it
+   * always did. A site that creates them now gets the same pages: left out,
+   * the field's default would make each a landing page.
+   *
+   * @param array{title: string, description: string} $definition
+   *   The page, as pages() returns it.
+   * @param array<int, array<string, string>> $items
+   *   The page's component items, as items() built them.
+   * @param int $owner
+   *   The ID of the account the page is created as.
+   *
+   * @return array<string, mixed>
+   *   The values for the page's storage to create it from.
+   */
+  public static function values(array $definition, array $items, int $owner): array {
+    return [
+      'title' => $definition['title'],
+      'description' => $definition['description'],
+      'components' => $items,
+      'owner' => $owner,
+      'status' => 1,
+      'layout' => NULL,
+    ];
+  }
+
+  /**
    * A formatted text input's value.
    *
    * @return array{value: string, format: string}

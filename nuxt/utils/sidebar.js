@@ -10,8 +10,9 @@
  * attribute once mounted, for the button's state.
  *
  * A page can ask to start collapsed by setting `data-sidebar-default` on the
- * root element, through `htmlAttrs` in its `head()`. Nothing sets it yet. The
- * stored choice wins over it.
+ * root element, through `htmlAttrs` in a `head()`. layouts/default.vue sets it
+ * for a Canvas page an editor made a landing page. The stored choice wins
+ * over it.
  */
 
 /** The localStorage key the reader's choice is stored under. */
@@ -37,15 +38,41 @@ export const sidebarMode = (stored, pageDefault) =>
 /**
  * The inline script that sets `data-sidebar` before first paint.
  *
- * With storage blocked it sets nothing, and the page keeps the expanded form
- * the server sent.
+ * With storage blocked there is no stored choice to read, so the mode the
+ * root element already has stands in for it: none on a page load, which
+ * leaves the page's default, and on a navigation the mode the reader has.
  *
  * @returns {string} The script's source.
  */
 export const sidebarSnippet = () =>
-  `(function(){try{var d=document.documentElement;`
-  + `d.setAttribute('data-sidebar',(${sidebarMode})(localStorage.getItem('${SIDEBAR_KEY}'),d.getAttribute('data-sidebar-default')))`
-  + `}catch(e){}})()`
+  `(function(){var d=document.documentElement,s;`
+  + `try{s=localStorage.getItem('${SIDEBAR_KEY}')}catch(e){s=d.getAttribute('data-sidebar')}`
+  + `d.setAttribute('data-sidebar',(${sidebarMode})(s,d.getAttribute('data-sidebar-default')))`
+  + `})()`
+
+/**
+ * Set the mode again, for a page whose default differs from the last one's.
+ *
+ * The inline script covers a page load. This covers a navigation in the
+ * browser, between a landing page and any other: a reader with a stored
+ * choice keeps it, and a reader with none gets the page's default. Nothing is
+ * stored, because the default is the page's and not the reader's choice.
+ *
+ * @param {?string} pageDefault - The page's default, when it has one.
+ * @param {Window} win - The window: its document, and its localStorage.
+ * @returns {void}
+ */
+export const applySidebar = (pageDefault, win) => {
+  const root = win.document.documentElement
+  let stored
+  try {
+    stored = win.localStorage.getItem(SIDEBAR_KEY)
+  } catch (e) {
+    // Storage is blocked: the mode the page has stands in, as in the script.
+    stored = root.getAttribute('data-sidebar')
+  }
+  root.setAttribute('data-sidebar', sidebarMode(stored, pageDefault))
+}
 
 /**
  * Whether the page shows the sidebar collapsed.

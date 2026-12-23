@@ -42,6 +42,7 @@ hsts
 hverlin
 intelephense
 knip
+langcode
 lastmod
 libfreetype
 libjpeg

@@ -500,3 +500,38 @@ Framed by the editor, the page shows without the site's header and footer.
 An editor arranges the page and not the site around it. Anywhere
 else it has the site's layout. `?layout=site` or `?layout=page` on the
 page's address picks either.
+
+### A Canvas page's layout
+
+A Canvas page has a Layout an editor chooses in Canvas's page settings, above
+the page template. It has two values:
+
+- **Landing** gives the content the full width. The page has no table of
+  contents, and its text runs the width of the column. The sidebar starts as
+  its strip of icons. A reader who has collapsed or expanded the sidebar
+  keeps that choice.
+- **Documentation** is the layout of a documentation page: the sidebar open,
+  a column of text and the table of contents.
+
+A new page starts as Landing. A page saved before the option existed has no
+value, and the site draws it as it did before: the playground wide, and any
+other page as documentation. It stays so until an editor chooses a value.
+The pages a rollout creates, the playground and the MCP server's page, are
+created with no value for the same reason. The front page is full width
+whatever its value.
+
+The value is the `layout` base field on `canvas_page`, which
+`CanvasPageLayoutHooks` in the `druxtjsorg` module declares. It is a base
+field because Canvas builds its page settings from the entity's form
+display, and a Canvas page has no stored one. It is revisionable: a draft
+has its own value, and so does a workspace. It is the same in every
+language. A site installed from the configuration gets the field with the
+entity. A database that already has Canvas pages gets its columns from the
+`canvas_page_layout` deploy hook, which leaves each existing page with no
+value.
+
+The frontend reads the value from JSON:API with the page.
+`nuxt/middleware/page-layout.js` reads the page through the store before it
+renders. The server then sends the grid for that layout, which
+`nuxt/layouts/default.vue` draws. DruxtRouter and DruxtEntity find the route
+and the page in the store, and do not request them again.

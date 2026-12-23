@@ -12,6 +12,7 @@ Druxt 1.0.0.
 ### Added
 
 - A reader can collapse the documentation sidebar, which leaves a strip of icons 3.5rem wide. From 1024px wide, a button on the sidebar collapses it and expands it again, and the content column takes the width. The strip has an icon for each section, with the current section marked, and one for the search. The browser stores the choice, and the next page is drawn with it from the start.
+- An editor chooses a Canvas page's layout in Canvas's page settings. Landing gives the page the full width, without the table of contents, and the sidebar starts as its strip of icons. Documentation keeps the sidebar open, with a column of text and the table of contents. New pages start as Landing. Existing pages keep the layout they had until an editor chooses one. A reader who has collapsed or expanded the sidebar keeps that choice on every page. The `canvas_page_layout` deploy hook adds the field to a database that already has Canvas pages.
 
 ### Fixed
 
