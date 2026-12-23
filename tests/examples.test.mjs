@@ -848,9 +848,27 @@ describe('the list of examples', () => {
     assert.match(words(cards(html)['sample-magazine']), /Test data: a magazine in two languages\./)
   })
 
+  test('the grid has as many columns as its own width holds, up to three', () => {
+    // The column the list is in changes width with the window and with the
+    // sidebar, which a reader can collapse. The grid counts columns from its
+    // own width, so a wider column holds another card at the same window size.
+    const source = readFileSync(
+      new URL('../nuxt/components/app/examples/List.vue', import.meta.url),
+      'utf8'
+    )
+    const [, columns] = /\.examples-grid \{\s*grid-template-columns: ([^;]+);/.exec(source) || []
+    assert.ok(columns, 'the grid sets its own columns')
+    assert.match(columns, /^repeat\(auto-fill, minmax\(/)
+    // A card is never wider than the grid, on a phone.
+    assert.match(columns, /min\(100%, /)
+    // A card is at least a third of the grid, less the two gaps, so a fourth column never forms.
+    assert.match(columns, /calc\(\(100% - 3rem\) \/ 3\)/)
+    assert.doesNotMatch(source, /md:grid-cols-2|2xl:grid-cols-3/)
+  })
+
   test('the cards are in a grid, and each fills its place so a row of them ends level', async () => {
     const html = await drawn()
-    assert.match(html, /<ul class="[^"]*\bgrid\b[^"]*\bmd:grid-cols-2\b[^"]*"/)
+    assert.match(html, /<ul class="[^"]*\bgrid\b[^"]*\bexamples-grid\b[^"]*"/)
     for (const drawn of Object.values(cards(html))) {
       assert.match(drawn, /^<article id="[^"]*" class="[^"]*\bh-full\b/)
       // The card is a column, and its actions are pushed to its foot.

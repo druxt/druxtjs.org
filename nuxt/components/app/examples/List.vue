@@ -49,7 +49,7 @@
       <!-- A gallery: one card to a row on a phone, two from a tablet, and
            three once the column is wide enough that two would each be wider
            than the screenshot they show. A row's cards are one height. -->
-      <ul v-if="visible.length" class="grid gap-6 md:grid-cols-2 2xl:grid-cols-3">
+      <ul v-if="visible.length" class="grid gap-6 examples-grid">
         <li v-for="example of visible" :key="example.name" class="min-w-0">
           <AppExamplesCard :example="example" :labels="collected.labels" :chosen="chosen" @run="run" />
         </li>
@@ -225,6 +225,14 @@ export default {
 </script>
 
 <style scoped>
+/* The grid counts its columns from its own width, not the window's: the
+   column it is in grows when a reader collapses the sidebar. A card is at
+   least 19rem wide, or the whole grid on a phone, and never less than a
+   third of the grid less its two gaps, which stops a fourth column. */
+.examples-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(19rem, calc((100% - 3rem) / 3))), 1fr));
+}
+
 /* A filter's option: a radio button drawn as a pill. The button itself is
    kept for the keyboard and for a screen reader, and the pill shows its
    state, with the site's focus ring when the button has focus. */
