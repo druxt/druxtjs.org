@@ -1194,6 +1194,44 @@ describe('proxy', () => {
     })
   })
 
+  // Storybook's hot-reload stream never ends, and the dev server keeps what it
+  // wrote to each one for as long as the stream is open.
+  test('closes its request to the other server when the browser leaves', async () => {
+    const { createProxyHandler } = await import('../nuxt/server/proxy.js')
+    let open = 0
+    const target = http.createServer((req, res) => {
+      open++
+      res.on('close', () => open--)
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+      res.write('data: first\n\n')
+    })
+    await new Promise((resolve) => target.listen(0, '127.0.0.1', resolve))
+    try {
+      await withServer(
+        createProxyHandler(`http://127.0.0.1:${target.address().port}`),
+        async (base) => {
+          await new Promise((resolve, reject) => {
+            const req = http.get(`${base}/__webpack_hmr`, (res) => {
+              res.once('data', () => {
+                req.destroy()
+                resolve()
+              })
+            })
+            req.on('error', reject)
+          })
+          assert.equal(
+            await until(() => open === 0),
+            true,
+            'the stream to the other server is still open'
+          )
+        }
+      )
+    } finally {
+      if (target.closeAllConnections) target.closeAllConnections()
+      target.close()
+    }
+  })
+
   test("knows which paths are Drupal's", async () => {
     const { isBackendPath } = await import('../nuxt/server/proxy.js')
     for (const p of [
@@ -1207,6 +1245,56 @@ describe('proxy', () => {
     }
     for (const p of ['/', '/iframe.html', '/sb-manager/x.js', '/jsonapi-like'])
       assert.equal(isBackendPath(p), false, p)
+  })
+})
+
+describe('storybook', () => {
+  // A Storybook that answers every request with an error never reaches 200.
+  // The wait goes on, and the log is the only place that says why.
+  test('says what Storybook answers while it waits for it', async () => {
+    const { waitForStorybook } = await import('../nuxt/server/storybook.js')
+    const seen = []
+    const statuses = [500, 500, 503, 200]
+    await withServer(
+      (req, res) => {
+        seen.push(req.url)
+        res.writeHead(statuses.shift())
+        res.end()
+      },
+      async (base) => {
+        const lines = []
+        await waitForStorybook({
+          port: Number(new URL(base).port),
+          interval: 1,
+          log: (line) => lines.push(line),
+        })
+        assert.deepEqual(seen, ['/iframe.html', '/iframe.html', '/iframe.html', '/iframe.html'])
+        assert.deepEqual(lines, [
+          'Storybook answers 500 for /iframe.html, still waiting for 200',
+          'Storybook answers 503 for /iframe.html, still waiting for 200',
+        ])
+      }
+    )
+  })
+
+  test('waits without a word while Storybook is still building', async () => {
+    const { waitForStorybook } = await import('../nuxt/server/storybook.js')
+    const lines = []
+    // Nothing listens on port 1 at first: the answer comes on the third try.
+    let tries = 0
+    await withServer(
+      (req, res) => res.end(),
+      async (base) => {
+        const port = Number(new URL(base).port)
+        await waitForStorybook({
+          port: () => (++tries < 3 ? 1 : port),
+          interval: 1,
+          log: (line) => lines.push(line),
+        })
+      }
+    )
+    assert.equal(tries, 3)
+    assert.deepEqual(lines, [])
   })
 })
 

@@ -45,4 +45,19 @@ const isolationMiddleware = (req, res, next) => {
   next()
 }
 
-module.exports = { ISOLATION_HEADERS, ISOLATED_PATHS, isolationHeaders, isolationMiddleware }
+/**
+ * The server middleware Nuxt's configuration mounts: the isolation, except
+ * under Storybook.
+ *
+ * `nuxt storybook` hands over to the `nuxt-storybook` binary, which loads the
+ * configuration and mounts its server middleware on Storybook's own server.
+ * There `/` is Storybook's manager. Its preview frame is sent without these
+ * headers, and a browser refuses to load such a frame into an isolated page.
+ *
+ * @param {string[]} [argv] - The process's arguments.
+ * @returns {Function[]} The middleware.
+ */
+const serverMiddleware = (argv = process.argv) =>
+  /(^|[\\/])nuxt-storybook(\.js)?$/.test(String(argv[1] || '')) ? [] : [isolationMiddleware]
+
+module.exports = { ISOLATION_HEADERS, ISOLATED_PATHS, isolationHeaders, isolationMiddleware, serverMiddleware }
