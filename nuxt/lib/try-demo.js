@@ -124,7 +124,7 @@ const EMBED_VIEWS = ['preview', 'editor', 'both']
  * @param {*} value - The address as it was given.
  * @returns {string} The address, or nothing.
  */
-const image = (value) => (typeof value === 'string' && /^(https:\/\/|\/(?!\/))/.test(value) ? value : '')
+export const image = (value) => (typeof value === 'string' && /^(https:\/\/|\/(?!\/))/.test(value) ? value : '')
 
 /**
  * The demo for a description that names all of it, as the examples registry

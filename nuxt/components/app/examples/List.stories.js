@@ -1,7 +1,10 @@
 import AppExamplesList from './List.vue'
-// Test data: three made-up examples across three Druxt lines, one of them on
-// a compat branch, one that cannot run in a browser tab, and one with a UI
-// framework and a feature the registry has no name for.
+// Test data: three made-up examples across three Druxt lines. One is on
+// several lines, a compat branch among them. One cannot run in a browser
+// tab, and has a UI framework and a feature the registry has no name for.
+// One has no screenshot and nothing to preview, so its card draws what it is
+// built with and it runs in StackBlitz's editor alone. The screenshots are
+// the site's own file, so a story asks nothing of another site.
 import registry from './registry.fixture.json'
 
 export default {
@@ -27,7 +30,8 @@ Default.args = { ...text, registry }
 export const NoExamples = Template.bind({})
 NoExamples.args = { ...text, registry: null }
 
-// A registry of one example on one line: nothing to filter by.
+// A registry of one example on one line: nothing to filter by, and a card
+// with no screenshot.
 export const OneExample = Template.bind({})
 OneExample.args = {
   ...text,

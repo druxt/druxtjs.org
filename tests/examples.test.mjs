@@ -8,7 +8,7 @@
 import { afterEach, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { load as loadYaml } from 'js-yaml'
 
 const m = await import('../nuxt/lib/examples.js')
@@ -108,16 +108,45 @@ describe('the order of the lines', () => {
 })
 
 describe('reading the registry', () => {
-  test('each example is listed once, by title, with a row for every line it is on', () => {
+  test('each example is listed once, with a row for every line it is on', () => {
     const { examples } = m.collect(registry())
     assert.deepEqual(
       examples.map(({ name, rows }) => [name, rows.map(({ druxt }) => druxt)]),
       [
-        ['sample-brochure', ['2.0.x']],
         ['sample-magazine', ['2.0.x', '2.0.x-compat', '1.0.x', '0.x']],
+        ['sample-brochure', ['2.0.x']],
         ['sample-script', ['0.x']],
       ]
     )
+  })
+
+  test('the registry decides the order: the newest line first, and each line as it lists them', () => {
+    const named = (name, druxt) => example({ name, title: name, druxt })
+    const order = (lines) => m.collect({ lines }).examples.map(({ name }) => name)
+    // Neither by title nor by name: as the line lists them.
+    assert.deepEqual(
+      order([{ druxt: '1.0.x', examples: [named('zebra'), named('apple'), named('mango')] }]),
+      ['zebra', 'apple', 'mango']
+    )
+    // The newest line leads, wherever the document has it, and an example
+    // keeps the place it first has.
+    const lines = [
+      { druxt: '0.x', examples: [named('old-only'), named('apple'), named('zebra')] },
+      { druxt: '2.0.x', examples: [named('zebra'), named('new-only')] },
+      { druxt: '1.0.x', examples: [named('apple'), named('zebra'), named('middle')] },
+      { druxt: '2.0.x-compat', examples: [named('compat-only')] },
+    ]
+    const expected = ['zebra', 'new-only', 'compat-only', 'apple', 'middle', 'old-only']
+    assert.deepEqual(order(lines), expected)
+    assert.deepEqual(order([...lines].reverse()), expected)
+    // A filter keeps that order.
+    const { examples } = m.collect({ lines })
+    assert.deepEqual(
+      m.shown(examples, { line: '0.x' }).map(({ name }) => name),
+      ['zebra', 'apple', 'old-only']
+    )
+    // The test registry leads with its magazine, which the alphabet would put second.
+    assert.equal(m.collect(registry()).examples[0].name, 'sample-magazine')
   })
 
   test('the test registry is written as the registry is: a compat branch as a line of its own', () => {
@@ -128,6 +157,75 @@ describe('reading the registry', () => {
     )
     for (const { druxt, examples } of lines)
       for (const listed of examples) assert.equal(listed.druxt, druxt, listed.name)
+  })
+
+  test('the test registry has a screenshot on some rows and none on others, each a file of the site', () => {
+    const listed = registry().lines.flatMap(({ examples }) => examples)
+    const posters = listed.flatMap(({ poster, posterWide }) => [poster, posterWide]).filter(Boolean)
+    assert.ok(posters.length > 1)
+    assert.ok(listed.some(({ poster }) => !poster))
+    // A story draws them, and asks nothing of another site.
+    for (const poster of posters) {
+      assert.match(poster, /^\/images\//)
+      assert.ok(existsSync(new URL(`../nuxt/static${poster}`, import.meta.url)), poster)
+    }
+    // One example has nothing to preview, and one cannot run in a browser tab.
+    assert.deepEqual(
+      listed.filter(({ stackblitz }) => stackblitz?.view === 'editor').map(({ name }) => name),
+      ['sample-script']
+    )
+    assert.deepEqual(
+      listed.filter(({ stackblitz }) => !stackblitz).map(({ name }) => name),
+      ['sample-brochure']
+    )
+  })
+
+  test('an example has the screenshot of the newest of its lines that has one', () => {
+    assert.deepEqual(
+      m.collect(registry()).examples.map(({ name, poster }) => [name, poster]),
+      [
+        ['sample-magazine', '/images/umami-demo-poster.webp'],
+        ['sample-brochure', '/images/umami-demo-poster.webp'],
+        ['sample-script', ''],
+      ]
+    )
+    const { examples } = m.collect({
+      lines: [
+        { druxt: '1.0.x', examples: [example({ druxt: '1.0.x' })] },
+        {
+          druxt: '0.x',
+          examples: [example({ poster: '/images/older.webp' })],
+        },
+        {
+          druxt: '0.x-compat',
+          examples: [example({ druxt: '0.x-compat', poster: '/images/last.webp' })],
+        },
+      ],
+    })
+    assert.equal(examples[0].poster, '/images/older.webp')
+    // A filter that hides that line leaves the example its screenshot.
+    assert.equal(m.shown(examples, { line: '1.0.x' })[0].poster, '/images/older.webp')
+  })
+
+  test('a screenshot is a path on the site or a secure address, and anything else is none', () => {
+    const poster = (value) =>
+      m.collect(lineOf('0.x', example({ poster: value }))).examples[0].poster
+    assert.equal(
+      poster('https://sample.example.org/poster.webp'),
+      'https://sample.example.org/poster.webp'
+    )
+    assert.equal(poster('/images/poster.webp'), '/images/poster.webp')
+    for (const value of [
+      'http://sample.example.org/poster.webp',
+      '//sample.example.org/poster.webp',
+      'poster.webp',
+      'javascript:alert(1)',
+      'data:image/png;base64,AAAA',
+      7,
+      null,
+      undefined,
+    ])
+      assert.equal(poster(value), '', String(value))
   })
 
   test('the newest line describes the example', () => {
@@ -397,9 +495,9 @@ describe('the filters', () => {
   test('filtering by a line shows what runs on it, natively or through the compatibility layer', () => {
     const { examples } = m.collect(registry())
     assert.deepEqual(rows({ examples: m.shown(examples, { line: '2.0.x' }) }), [
-      'sample-brochure@2.0.x',
       'sample-magazine@2.0.x',
       'sample-magazine@2.0.x-compat',
+      'sample-brochure@2.0.x',
     ])
     assert.deepEqual(rows({ examples: m.shown(examples, { line: '2.0.x', ui: 'bootstrap' }) }), [
       'sample-magazine@2.0.x-compat',
@@ -564,9 +662,9 @@ describe('the demo a row gives the panel', () => {
   })
 
   test('a row with nothing to run in a browser tab has none', () => {
-    const script = m.collect(registry()).examples.find(({ name }) => name === 'sample-script')
-    assert.equal(script.rows[0].stackblitz, null)
-    assert.equal(m.demoOf(script.rows[0]), null)
+    const brochure = m.collect(registry()).examples.find(({ name }) => name === 'sample-brochure')
+    assert.equal(brochure.rows[0].stackblitz, null)
+    assert.equal(m.demoOf(brochure.rows[0]), null)
     for (const stackblitz of [undefined, null, 'example-org/sample', [], {}, { branch: '0.x' }])
       assert.equal(m.demoOf(row(stackblitz)), null, JSON.stringify(stackblitz))
   })
@@ -592,10 +690,12 @@ describe('the demo a row gives the panel', () => {
       })
     )
     assert.equal(made.view, 'editor')
-    assert.equal(
-      demo.embedUrl(made),
+    const address =
       'https://stackblitz.com/github/example-org/sample-script/tree/0.x?embed=1&file=src%2Findex.js&view=editor&hideNavigation=1&corp=1'
-    )
+    assert.equal(demo.embedUrl(made), address)
+    // The test registry has one such row.
+    const script = m.collect(registry()).examples.find(({ name }) => name === 'sample-script')
+    assert.equal(demo.embedUrl(m.demoOf(script.rows[0])), address)
   })
 
   test('a view StackBlitz does not have is the editor beside the preview', () => {
@@ -641,8 +741,8 @@ describe('the demo a row gives the panel', () => {
     assert.equal(m.keptRow(kept, all, now + demo.START_KEEP_MS, 0, '/examples'), undefined)
     assert.equal(m.keptRow(null, all, now, 0, '/examples'), undefined)
     // A row with nothing to run is never the one.
-    const script = m.collect(registry()).examples.find(({ name }) => name === 'sample-script')
-    assert.equal(m.keptRow(kept, script.rows, now, 0, '/examples'), undefined)
+    const brochure = m.collect(registry()).examples.find(({ name }) => name === 'sample-brochure')
+    assert.equal(m.keptRow(kept, brochure.rows, now, 0, '/examples'), undefined)
   })
 })
 
@@ -674,10 +774,20 @@ const cards = (html) =>
   Object.fromEntries(
     [...html.matchAll(/<article id="([^"]*)"[\s\S]*?<\/article>/g)].map(([card, id]) => [id, card])
   )
-/** A card's rows, one for each line. */
+/** A card's rows, one for each line: an item of a list, or the one row of a card that has one. */
 const rowsOf = (card) => [
-  ...card.matchAll(/<li data-examples-row="([^"]*)"[\s\S]*?(?=<li data-examples-row|<\/article>)/g),
+  ...card.matchAll(
+    /<(?:li|div) data-examples-row="([^"]*)"[\s\S]*?(?=<(?:li|div) data-examples-row|<\/article>)/g
+  ),
 ]
+/** The box at the head of a card, with its screenshot or what is drawn in its place. */
+const shotOf = (card) => /<div [^>]*data-examples-shot="[^"]*"[\s\S]*?(?=<header)/.exec(card)[0]
+/** One card, made but not mounted, to call what a click on it calls. */
+const card = (example, labels = {}) => {
+  const vm = new (Vue.extend(Card))({ propsData: { example, labels } })
+  made.push(vm)
+  return vm
+}
 /** Every link's text and address. */
 const links = (html) =>
   [...html.matchAll(/<a [^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map(([, href, text]) => [
@@ -724,18 +834,160 @@ afterEach(() => {
 })
 
 describe('the list of examples', () => {
-  test('has a card for each example, in order, anchored by its name', async () => {
+  test("has a card for each example, in the registry's order, anchored by its name", async () => {
     const html = await drawn()
     assert.deepEqual(Object.keys(cards(html)), [
-      'sample-brochure',
       'sample-magazine',
+      'sample-brochure',
       'sample-script',
     ])
     assert.deepEqual(
       [...html.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/g)].map(([, title]) => words(title)),
-      ['Sample brochure', 'Sample magazine', 'Sample script']
+      ['Sample magazine', 'Sample brochure', 'Sample script']
     )
     assert.match(words(cards(html)['sample-magazine']), /Test data: a magazine in two languages\./)
+  })
+
+  test('the cards are in a grid, and each fills its place so a row of them ends level', async () => {
+    const html = await drawn()
+    assert.match(html, /<ul class="[^"]*\bgrid\b[^"]*\bmd:grid-cols-2\b[^"]*"/)
+    for (const drawn of Object.values(cards(html))) {
+      assert.match(drawn, /^<article id="[^"]*" class="[^"]*\bh-full\b/)
+      // The card is a column, and its actions are pushed to its foot.
+      assert.match(drawn, /<div class="[^"]*\bh-full\b[^"]*\bflex-col\b[^"]*\brounded-box\b/)
+    }
+    assert.match(
+      rowsOf(cards(html)['sample-brochure'])[0][0],
+      /<div data-examples-actions[^>]* class="[^"]*\bmt-auto\b/
+    )
+  })
+
+  test('a card shows the screenshot of its example at its head, sized so nothing shifts as it loads', async () => {
+    const all = cards(await drawn())
+    for (const name of ['sample-magazine', 'sample-brochure']) {
+      const shot = shotOf(all[name])
+      assert.match(shot, /^<div [^>]*data-examples-shot="picture"/)
+      assert.deepEqual(shot.match(/<img [^>]*>/g), [
+        '<img src="/images/umami-demo-poster.webp" alt="" width="760" height="560" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover object-top">',
+      ])
+      // It comes before the example's name, and the card has no other.
+      assert.ok(all[name].indexOf(shot) < all[name].indexOf('<h3'))
+      assert.equal(all[name].match(/<img /g).length, 1)
+    }
+    assert.doesNotMatch(all['sample-script'], /<img /)
+    // Its shape is fixed by the box around it, with or without a picture.
+    const source = readFileSync(
+      new URL('../nuxt/components/app/examples/Card.vue', import.meta.url),
+      'utf8'
+    )
+    assert.match(source, /\.examples-shot \{[^}]*aspect-ratio: 16 \/ 10;/)
+    for (const drawn of Object.values(all))
+      assert.match(shotOf(drawn), /^<div [^>]*class="examples-shot /)
+  })
+
+  test('a card with no screenshot draws what it is built with in its place, for the eye alone', async () => {
+    const all = cards(await drawn())
+    const shot = shotOf(all['sample-script'])
+    assert.match(shot, /^<div [^>]*data-examples-shot="drawn"/)
+    assert.match(shot, /<div aria-hidden="true"[^>]*>[\s\S]*Node\.js[\s\S]*No UI framework/)
+    // The renderer is named without its version, which the row gives.
+    assert.doesNotMatch(shot, /22/)
+    // A renderer and a UI framework the registry has no name for are drawn as written.
+    const plain = cards(
+      await drawn({
+        registry: lineOf('0.x', example({ renderer: 'sample-renderer', ui: 'sample-ui' })),
+      })
+    )
+    assert.match(shotOf(plain['sample-shop']), /sample-renderer[\s\S]*sample-ui/)
+    // With neither, it is the example's name.
+    const bare = cards(
+      await drawn({ registry: lineOf('0.x', example({ renderer: undefined, ui: undefined })) })
+    )
+    assert.match(shotOf(bare['sample-shop']), /<div aria-hidden="true"[^>]*>[\s\S]*Sample shop/)
+    // A screenshot at an address the page may not draw is no screenshot.
+    const unsafe = cards(
+      await drawn({ registry: lineOf('0.x', example({ poster: 'javascript:alert(1)' })) })
+    )
+    assert.match(shotOf(unsafe['sample-shop']), /data-examples-shot="drawn"/)
+    assert.doesNotMatch(unsafe['sample-shop'], /<img |javascript:/)
+  })
+
+  test("a click on the picture runs the card's first row that can run, as its Run does", async () => {
+    const { examples, labels } = m.collect(registry())
+    const [magazine, brochure, script] = examples
+    const emitted = (example) => {
+      const vm = card(example, labels)
+      const ran = []
+      vm.$on('run', (row) => ran.push(row.key))
+      vm.runFirst()
+      return ran
+    }
+    assert.deepEqual(emitted(magazine), ['sample-magazine@2.0.x'])
+    assert.deepEqual(emitted(script), ['sample-script@0.x'])
+    assert.deepEqual(emitted(brochure), [])
+    // The rows a filter leaves are the card's rows.
+    const [filtered] = m.shown([magazine], { line: '1.0.x' })
+    assert.deepEqual(emitted(filtered), ['sample-magazine@1.0.x'])
+    // A row with nothing to run is passed over for the next that has.
+    const mixed = m.collect({
+      lines: [
+        { druxt: '1.0.x', examples: [example({ druxt: '1.0.x' })] },
+        { druxt: '0.x', examples: [example({ stackblitz: { repo: 'example-org/sample-shop' } })] },
+      ],
+    }).examples[0]
+    assert.deepEqual(emitted(mixed), ['sample-shop@0.x'])
+    // The box is what is clicked, and it shows a pointer only when a click does something.
+    const source = readFileSync(
+      new URL('../nuxt/components/app/examples/Card.vue', import.meta.url),
+      'utf8'
+    )
+    assert.match(source, /<div\s[^>]*data-examples-shot[^>]*@click="runFirst"/)
+    const all = cards(await drawn())
+    assert.match(shotOf(all['sample-magazine']), /^<div [^>]*class="[^"]*\bcursor-pointer\b/)
+    assert.match(shotOf(all['sample-script']), /^<div [^>]*class="[^"]*\bcursor-pointer\b/)
+    assert.doesNotMatch(shotOf(all['sample-brochure']), /cursor-pointer/)
+    // A row of several has its actions under it, and not at the card's foot.
+    assert.doesNotMatch(
+      all['sample-magazine'],
+      /<div data-examples-actions[^>]* class="[^"]*\bmt-auto\b/
+    )
+  })
+
+  test('the picture is no Tab stop and says nothing: Run is the way in for a keyboard and a screen reader', async () => {
+    const all = cards(await drawn())
+    for (const drawn of Object.values(all)) {
+      const shot = shotOf(drawn)
+      assert.doesNotMatch(shot, /<a |<button|tabindex|role=|aria-label|title=/)
+      // What it holds is a picture with no text of its own, or is hidden.
+      const said = shot
+        .replace(/<img [^>]*alt=""[^>]*>/g, '')
+        .replace(/<div aria-hidden="true"[\s\S]*$/, '')
+        .replace(/<span aria-hidden="true"[\s\S]*?<\/span>/g, '')
+      assert.equal(words(said), '')
+    }
+    // Run says what it runs, once.
+    assert.equal(
+      all['sample-script'].match(/aria-label="Run Sample script on Druxt 0\.x"/g).length,
+      1
+    )
+  })
+
+  test('a card with one line is no list of one, and a card with several has a row for each', async () => {
+    const all = cards(await drawn())
+    for (const name of ['sample-brochure', 'sample-script']) {
+      assert.doesNotMatch(all[name], /<li data-examples-row/)
+      assert.equal(all[name].match(/<div data-examples-row/g).length, 1)
+      // Its features are its only list.
+      assert.equal(all[name].match(/<ul /g).length, 1)
+    }
+    assert.equal(all['sample-magazine'].match(/<li data-examples-row/g).length, 4)
+    assert.doesNotMatch(all['sample-magazine'], /<div data-examples-row/)
+    // A filter that leaves a card one row draws it as a card of one.
+    const vm = list()
+    vm.wanted.line = '1.0.x'
+    const narrowed = cards(await draw(vm))['sample-magazine']
+    assert.equal(narrowed.match(/<div data-examples-row/g).length, 1)
+    assert.doesNotMatch(narrowed, /<li data-examples-row/)
   })
 
   test('a card has a row for each line the example is on, newest first', async () => {
@@ -768,6 +1020,11 @@ describe('the list of examples', () => {
       ['Code', 'https://github.com/example-org/sample-magazine/tree/0.x'],
       ['StackBlitz', 'https://stackblitz.com/github/example-org/sample-magazine/tree/0.x'],
     ])
+    // In a card of one row too.
+    assert.deepEqual(links(rowsOf(cards(await drawn())['sample-brochure'])[0][0]), [
+      ['Code', 'https://github.com/example-org/sample-brochure/tree/2.0.x'],
+      ['Live site', 'https://sample-brochure.example.org'],
+    ])
   })
 
   test('a link opens in a new tab and says where it goes, for a reader who hears it alone', async () => {
@@ -786,6 +1043,10 @@ describe('the list of examples', () => {
     assert.match(newest, /^Druxt 2\.0\.x Nuxt 4 · Tailwind CSS/)
     assert.doesNotMatch(newest, /Compatibility layer/)
     assert.match(compat, /^Druxt 2\.0\.x Compatibility layer Nuxt 2 · Bootstrap/)
+    // A dot between two parts keeps to the part before it, so no line of a narrow card begins with one.
+    const [raw] = rowsOf(all['sample-magazine'])[0]
+    assert.match(raw, /Nuxt 4\u00a0· Tailwind CSS(\u00a0|&nbsp;)· <span data-examples-licence/)
+    assert.doesNotMatch(/<p class="inline[^>]*>[\s\S]*?<\/p>/.exec(raw)[0], /[^\u00a0;]· /)
     // A UI framework the registry has no name for is shown as it is written.
     assert.match(words(rowsOf(all['sample-brochure'])[0][0]), /^Druxt 2\.0\.x Nuxt 4 · sample-ui/)
     assert.match(
@@ -853,8 +1114,8 @@ describe('the list of examples', () => {
       magazine[1],
       /<button type="button" aria-label="Run Sample magazine on Druxt 2\.0\.x, compatibility layer"/
     )
-    assert.deepEqual(buttons(all['sample-script']), [])
-    assert.deepEqual(buttons(all['sample-brochure']), ['Run'])
+    assert.deepEqual(buttons(all['sample-brochure']), [])
+    assert.deepEqual(buttons(all['sample-script']), ['Run'])
   })
 
   test('the filters offer the lines and the UI frameworks the registry holds, and All', async () => {
@@ -1011,6 +1272,11 @@ describe('the list of examples', () => {
     })
     assert.doesNotMatch(html, /<script|<img|<b>|javascript:/)
     assert.deepEqual(links(html), [['StackBlitz', 'https://stackblitz.com/x']])
+    // Nor can a screenshot's address.
+    const shot = await drawn({
+      registry: lineOf('0.x', example({ poster: '/images/a.webp" onload="alert(1)' })),
+    })
+    assert.doesNotMatch(shot, /<img [^>]*onload="/)
   })
 })
 
@@ -1028,10 +1294,23 @@ describe('running an example in the page', () => {
     }
   }
 
-  test('before a reader runs one there is no panel, and nothing is requested off the site', async () => {
+  test("before a reader runs one there is no panel, and only the cards' screenshots are requested", async () => {
     const html = await drawn()
-    assert.doesNotMatch(html, /data-try-panel|<iframe|<img|<picture/)
-    assert.deepEqual(requested(html), [])
+    assert.doesNotMatch(html, /data-try-panel|<iframe|<picture/)
+    assert.deepEqual(requested(html), [
+      '/images/umami-demo-poster.webp',
+      '/images/umami-demo-poster.webp',
+    ])
+    // A screenshot kept on another site is asked for as its card nears the window, and not before.
+    const elsewhere = await drawn({
+      registry: lineOf('0.x', example({ poster: 'https://sample.example.org/poster.webp' })),
+    })
+    assert.deepEqual(requested(elsewhere), ['https://sample.example.org/poster.webp'])
+    assert.match(
+      elsewhere,
+      /<img src="https:\/\/sample\.example\.org\/poster\.webp" [^>]*loading="lazy"/
+    )
+    assert.doesNotMatch(elsewhere, /stackblitz\.com\/github\/[^"]*embed/)
   })
 
   test('Run shows that example in the panel, on its poster, with its own title and links', async () => {
@@ -1043,8 +1322,11 @@ describe('running an example in the page', () => {
     assert.equal(html.match(/data-try-panel/g).length, 1)
     assert.match(html, /Sample magazine · Druxt 2\.0\.x/)
     assert.match(html, /Sample magazine on Druxt 2\.0\.x, running in this tab/)
+    // The panel's two, and then the two cards that have a screenshot.
     assert.deepEqual(requested(html), [
       '/images/umami-demo-poster-wide.webp',
+      '/images/umami-demo-poster.webp',
+      '/images/umami-demo-poster.webp',
       '/images/umami-demo-poster.webp',
     ])
     assert.doesNotMatch(html, /<iframe/)
@@ -1065,6 +1347,12 @@ describe('running an example in the page', () => {
     assert.match(html, /Sample magazine · Druxt 0\.x/)
     assert.doesNotMatch(html, /Sample magazine · Druxt 2\.0\.x/)
     assert.match(html, /<li data-examples-row="sample-magazine@0\.x" aria-current="true"/)
+    // The one row of a card is marked the same way.
+    vm.run(vm.collected.examples.find(({ name }) => name === 'sample-script').rows[0])
+    const single = await draw(vm)
+    assert.equal(single.match(/aria-current="true"/g).length, 1)
+    assert.match(single, /<div data-examples-row="sample-script@0\.x" aria-current="true"/)
+    assert.match(single, /Sample script · Druxt 0\.x/)
   })
 
   test('Run starts the demo once the panel has drawn the example', async () => {

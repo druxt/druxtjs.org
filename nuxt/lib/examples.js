@@ -13,7 +13,8 @@
  * a field that is missing or of the wrong kind is left out, and a document
  * that is not a registry is no examples.
  *
- * An example that is on several lines is listed once, with a row for each.
+ * An example that is on several lines is listed once, with a row for each,
+ * and with one screenshot: the poster of the newest of its lines that has one.
  * A line is a branch of Druxt, such as `1.0.x`. An example written for an
  * older line can run on a newer one through its compatibility layer, on a
  * branch such as `2.0.x-compat`. The registry lists that branch as a line of
@@ -22,7 +23,7 @@
  * its own `druxt` says what it is.
  */
 
-import { demoFrom, keptStartAction } from './try-demo.js'
+import { demoFrom, image, keptStartAction } from './try-demo.js'
 
 /** A Druxt line as the registry writes it: `0.x`, `1.0.x`, `2.0.x-compat`. */
 const LINE = /^(\d+)(?:\.(\d+))?\.x(-compat)?$/
@@ -212,15 +213,22 @@ const rowOf = (example, listed) => {
  * that shape.
  *
  * @param {*} document - The registry document, or nothing when there is none.
- * @returns {{ labels: object, lines: string[], uis: string[], examples: Array<{ name: string, title: string, description: string, rows: object[] }> }}
+ * @returns {{ labels: object, lines: string[], uis: string[], examples: Array<{ name: string, title: string, description: string, poster: string, rows: object[] }> }}
  *   The labels by kind, the lines newest first, the UI frameworks in use by
- *   name, and the examples by title, each with its rows newest first.
+ *   name, and the examples in the registry's order, each with its
+ *   screenshot and its rows newest first.
  */
 export const collect = (document) => {
   const labels = labelsOf(own(document, 'labels'))
   const byName = new Map()
   const seen = new Set()
-  for (const line of list(own(document, 'lines'))) {
+  // The registry decides the order of the examples, and so which one leads.
+  // Its lines are read newest first, wherever the document has them, and
+  // each as it lists its examples. An example has the place it first has.
+  const newestFirst = [...list(own(document, 'lines'))].sort((a, b) =>
+    byLine(text(own(a, 'druxt')), text(own(b, 'druxt')))
+  )
+  for (const line of newestFirst) {
     for (const example of list(own(line, 'examples'))) {
       const row = rowOf(example, own(line, 'druxt'))
       // Listed twice on one line, an example is drawn as it was first listed.
@@ -229,14 +237,16 @@ export const collect = (document) => {
       byName.set(row.name, [...(byName.get(row.name) || []), row])
     }
   }
-  const examples = [...byName.entries()]
-    .map(([name, rows]) => {
-      rows.sort((a, b) => byLine(a.druxt, b.druxt))
-      // The newest line describes the example as it is now.
-      const [{ title, description }] = rows
-      return { name, title, description, rows }
-    })
-    .sort((a, b) => a.title.localeCompare(b.title, LOCALE) || a.name.localeCompare(b.name, LOCALE))
+  const examples = [...byName.entries()].map(([name, rows]) => {
+    rows.sort((a, b) => byLine(a.druxt, b.druxt))
+    // The newest line describes the example as it is now.
+    const [{ title, description }] = rows
+    // Its screenshot is the example's own, and not a row's, so a filter
+    // that hides the line it was taken on leaves the card its picture. An
+    // address the page may not draw is no screenshot.
+    const poster = rows.map((row) => image(row.poster)).find(Boolean) || ''
+    return { name, title, description, poster, rows }
+  })
   const all = examples.flatMap(({ rows }) => rows)
   const lines = [...new Set(all.map(({ line }) => line))].sort(byLine)
   const uis = [...new Set(all.map(({ ui }) => ui).filter(Boolean))].sort((a, b) =>

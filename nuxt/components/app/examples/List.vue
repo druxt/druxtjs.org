@@ -40,14 +40,17 @@
 
       <!-- The page's one demo panel, drawn once a reader runs an example, for
            whichever example was run last. Until then the page has no panel
-           and asks nothing of StackBlitz or of an example's own poster. The
-           panel has the whole column, and the list keeps to a narrower one. -->
+           and asks nothing of StackBlitz. The panel has the whole column, as
+           the cards under it have. -->
       <div ref="slot">
         <AppHomeTryDemo v-if="demo" ref="demo" :project="demo" inline class="mb-8" />
       </div>
 
-      <ul v-if="visible.length" class="max-w-5xl grid gap-6">
-        <li v-for="example of visible" :key="example.name">
+      <!-- A gallery: one card to a row on a phone, two from a tablet, and
+           three once the column is wide enough that two would each be wider
+           than the screenshot they show. A row's cards are one height. -->
+      <ul v-if="visible.length" class="grid gap-6 md:grid-cols-2 2xl:grid-cols-3">
+        <li v-for="example of visible" :key="example.name" class="min-w-0">
           <AppExamplesCard :example="example" :labels="collected.labels" :chosen="chosen" @run="run" />
         </li>
       </ul>
@@ -65,16 +68,16 @@ import { collect, demoOf, keptRow, labelOf, shown } from '~/lib/examples'
 import { RELOADED_NAME, START_KEY } from '~/lib/try-demo'
 
 /**
- * The examples list: every Druxt example in the registry as a card, with
- * filters by Druxt line and UI framework, and one demo panel that runs
- * whichever example a reader picks.
+ * The examples list: every Druxt example in the registry as a card with its
+ * screenshot, in a grid, with filters by Druxt line and UI framework, and
+ * one demo panel that runs whichever example a reader picks.
  *
  * lib/examples.js reads the registry, and this draws what it gives: the
  * filters are the lines and UI frameworks the registry's examples put to
  * use, so a new example, line or framework is listed with no change here.
  *
- * Run on a row shows that row's demo in the panel and starts it, as Start
- * does in the Browser demo: components/app/home/TryDemo.vue is the panel,
+ * Run on a row, or a click on its card's screenshot, shows that row's demo
+ * in the panel and starts it, as Start does in the Browser demo: components/app/home/TryDemo.vue is the panel,
  * drawn inside this section. StackBlitz runs it only in a cross-origin
  * isolated page, so a reader who came to the page by a link within the site
  * gets one reload. The panel keeps its Start across that reload, but the

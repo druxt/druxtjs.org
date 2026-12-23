@@ -50,7 +50,7 @@
           "directory": "script",
           "name": "sample-script",
           "title": "Sample script",
-          "description": "Test data: a script that reads Drupal, with no pages of its own.",
+          "description": "Test data: a script that reads Drupal, with no pages of its own to preview.",
           "druxt": "0.x",
           "renderer": "node",
           "rendererVersion": "22",
@@ -60,7 +60,14 @@
           "features": ["client"],
           "drupalOnly": [],
           "links": {
-            "repository": "https://github.com/example-org/sample-script/tree/0.x"
+            "repository": "https://github.com/example-org/sample-script/tree/0.x",
+            "stackblitz": "https://stackblitz.com/github/example-org/sample-script/tree/0.x"
+          },
+          "stackblitz": {
+            "repo": "example-org/sample-script",
+            "branch": "0.x",
+            "file": "src/index.js",
+            "view": "editor"
           }
         }
       ]
@@ -98,7 +105,7 @@
           "directory": "brochure",
           "name": "sample-brochure",
           "title": "Sample brochure",
-          "description": "Test data: a few pages, in a UI framework the labels do not name.",
+          "description": "Test data: a few pages that need a real Drupal, in a UI framework the labels do not name.",
           "druxt": "2.0.x",
           "renderer": "nuxt",
           "rendererVersion": "4",
@@ -110,13 +117,9 @@
           "drupalOnly": [],
           "links": {
             "repository": "https://github.com/example-org/sample-brochure/tree/2.0.x",
-            "stackblitz": "https://stackblitz.com/github/example-org/sample-brochure/tree/2.0.x"
+            "site": "https://sample-brochure.example.org"
           },
-          "stackblitz": {
-            "repo": "example-org/sample-brochure",
-            "branch": "2.0.x",
-            "view": "preview"
-          }
+          "poster": "/images/umami-demo-poster.webp"
         }
       ]
     },

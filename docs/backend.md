@@ -468,12 +468,18 @@ section of formatted text under a heading, for a page of text, the MCP
 server's install tabs, the playground, a browser demo and the examples list. The editor frames the front page itself. The front
 page's own `/page/<id>` is not drawn: Drupal redirects it to `/`.
 
-The Examples component, `examples`, lists the Druxt example apps. Each
-example is a card, with a row for each Druxt line it is on. Two filters, by
-line and by UI framework, narrow the list. Its inputs are a heading and a
-text. The list is not an input. It comes from the examples registry, which
-reaches the site as one Nuxt Content document,
-`content/examples/registry.json`.
+The Examples component, `examples`, lists the Druxt example apps as a grid
+of cards. A card has the example's screenshot, which is the `poster` the
+registry gives it, 760 pixels wide and 560 high, cropped from its top. An
+example with no poster has the names of its renderer and its UI framework
+drawn in that place. Under the screenshot are the example's title and
+description, the Druxt line it is on and its links. On several lines, an
+example has a row for each. The cards are in the order the registry has its
+examples. Its newest line is read first, and the first example on that line
+is the first card. Two filters, by line and by UI framework, narrow the
+list. Its inputs are a heading and a text. The list is not an input. It
+comes from the examples registry, which reaches the site as one Nuxt Content
+document, `content/examples/registry.json`.
 [The examples registry source](#the-examples-registry-source) covers where
 the build fetches it from. An example added to the registry is listed by the
 next build, with no change to the site or to the page. An empty registry,
@@ -484,7 +490,8 @@ says the examples could not be loaded, and offers to try again.
 its fields.
 
 Run on a row shows that example in the page's demo panel, the one the
-Browser demo uses. A demo runs in the page only where the server isolates
+Browser demo uses. A click on a card's screenshot does the same for the
+card's first line that can run. A demo runs in the page only where the server isolates
 the page, which is `/` and `/examples`. Place the Examples component on a
 Canvas page with the alias `/examples`. On a page at another path, Run
 offers the example on StackBlitz in a new tab.
