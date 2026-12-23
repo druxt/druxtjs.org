@@ -15,6 +15,8 @@ Druxt 1.0.0.
 - Storybook shows its stories. The front page's cross-origin isolation headers also reached Storybook's own front page, and a browser refuses to load the story preview into an isolated page.
 - Storybook's memory use levels off while stories are opened. After a browser closed a story, Storybook's server kept that story's hot-reload stream and everything written to it, until the server ran out of memory.
 - The start script logs the status code it gets from Storybook while it waits. It logged nothing when every response was an error.
+- Storybook leaves Canvas's editor to the site. With `CANVAS_SITE_URL` set, the handlers for Canvas's components and its draft sessions were mounted on Storybook's host as well.
+- The logo's story in Storybook draws the logo at the width the front page gives it. It filled the preview.
 
 <!-- A released entry keeps the words it was reviewed with, so a newer rule
 in the prose lint does not rewrite the record. Vale reads the Unreleased
