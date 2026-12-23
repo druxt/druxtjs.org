@@ -111,8 +111,8 @@ export default {
       const { text: title } = ($store.state.recent || []).find((o) => (o.to || '').replace(/(.)\/$/, '$1') === path) || {}
       return generatedCrumbs({ path, menu: $store.state.menu, modules: $store.state.modules || [], packages: modulePkgs, title })
     },
-    /** The playground has no prose to cap and no headings to list. */
-    wide: ({ $route }) => $route.path.replace(/\/$/, '') === '/playground',
+    /** The playground and the examples page have no prose to cap and no headings to list. */
+    wide: ({ $route }) => ['/playground', '/examples'].includes($route.path.replace(/\/$/, '')),
   },
 
   methods: {

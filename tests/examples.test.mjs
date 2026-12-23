@@ -1,0 +1,1154 @@
+// The examples list: the Examples Canvas component, which lists the Druxt
+// example apps from a registry and runs one in the page's demo panel. How
+// the registry is read, grouped, ordered and filtered, the demo a row gives
+// the panel, and what the list draws.
+//
+//   npm test
+
+import { afterEach, describe, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
+import { load as loadYaml } from 'js-yaml'
+
+const m = await import('../nuxt/lib/examples.js')
+const demo = await import('../nuxt/lib/try-demo.js')
+
+const nuxt = createRequire(new URL('../nuxt/package.json', import.meta.url))
+const Vue = nuxt('vue')
+const { createRenderer } = nuxt('vue-server-renderer')
+const { parseComponent, compileToFunctions } = nuxt('vue-template-compiler')
+
+Vue.config.productionTip = false
+Vue.config.devtools = false
+
+/**
+ * A single-file component, compiled for the server renderer. Its script's
+ * `~/` imports are pointed at nuxt/, as Nuxt resolves them.
+ *
+ * @param {string} path - The component's path from the repository root.
+ * @returns {Promise<object>} The component.
+ */
+const load = async (path) => {
+  const sfc = parseComponent(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'))
+  const script = sfc.script.content.replace(
+    /'~\/([^']+?)(\.js)?'/g,
+    (match, path) => `'${new URL(`../nuxt/${path}.js`, import.meta.url)}'`
+  )
+  const { default: options } = await import(
+    `data:text/javascript;charset=utf-8,${encodeURIComponent(script)}`
+  )
+  const { render, staticRenderFns } = compileToFunctions(sfc.template.content)
+  return { ...options, render, staticRenderFns }
+}
+
+const List = await load('nuxt/components/app/examples/List.vue')
+const Card = await load('nuxt/components/app/examples/Card.vue')
+const Examples = await load('nuxt/components/app/Examples.vue')
+const Placed = await load('nuxt/components/canvas/examples/index.vue')
+const Panel = await load('nuxt/components/app/home/TryDemo.vue')
+// Named as Nuxt names each from its path.
+Vue.component('AppExamplesList', List)
+Vue.component('AppExamplesCard', Card)
+Vue.component('AppExamples', Examples)
+Vue.component('AppHomeTryDemo', Panel)
+Vue.component('AppHomeTryDemoPanel', await load('nuxt/components/app/home/TryDemoPanel.vue'))
+// AppLink, as a plain link: the site's own resolves a path through the router.
+Vue.component('AppLink', {
+  props: ['to'],
+  render(h) {
+    return h('a', { attrs: { href: this.to } }, this.$slots.default)
+  },
+})
+
+/** The registry the list's story is drawn from: test data, with three lines out of order. */
+const registry = () =>
+  JSON.parse(
+    readFileSync(
+      new URL('../nuxt/components/app/examples/registry.fixture.json', import.meta.url),
+      'utf8'
+    )
+  )
+
+/** An example as a registry lists it on one line. */
+const example = (over = {}) => ({
+  name: 'sample-shop',
+  title: 'Sample shop',
+  description: 'Test data: a shop.',
+  druxt: '0.x',
+  renderer: 'nuxt',
+  rendererVersion: '2',
+  ui: 'tailwind',
+  features: ['site'],
+  drupalOnly: [],
+  links: { repository: 'https://github.com/example-org/sample-shop/tree/0.x' },
+  ...over,
+})
+
+/** A registry of one line. */
+const lineOf = (druxt, ...examples) => ({ lines: [{ druxt, examples }] })
+
+/** Every row of a collected registry, as its example and line. */
+const rows = ({ examples }) =>
+  examples.flatMap(({ name, rows }) => rows.map(({ druxt }) => `${name}@${druxt}`))
+
+describe('the order of the lines', () => {
+  test('the newest line is first, and a compat branch follows its own line', () => {
+    assert.deepEqual(['0.x', '2.0.x-compat', '1.0.x', '2.0.x'].sort(m.byLine), [
+      '2.0.x',
+      '2.0.x-compat',
+      '1.0.x',
+      '0.x',
+    ])
+  })
+
+  test('a line written some other way comes last', () => {
+    assert.deepEqual(['next', '0.x', '1.0.x'].sort(m.byLine), ['1.0.x', '0.x', 'next'])
+  })
+})
+
+describe('reading the registry', () => {
+  test('each example is listed once, by title, with a row for every line it is on', () => {
+    const { examples } = m.collect(registry())
+    assert.deepEqual(
+      examples.map(({ name, rows }) => [name, rows.map(({ druxt }) => druxt)]),
+      [
+        ['sample-brochure', ['2.0.x']],
+        ['sample-magazine', ['2.0.x', '2.0.x-compat', '1.0.x', '0.x']],
+        ['sample-script', ['0.x']],
+      ]
+    )
+  })
+
+  test('the newest line describes the example', () => {
+    const magazine = m.collect(registry()).examples.find(({ name }) => name === 'sample-magazine')
+    assert.equal(magazine.title, 'Sample magazine')
+    assert.equal(magazine.description, 'Test data: a magazine in two languages.')
+  })
+
+  test('a row has its line, and whether it runs there through the compatibility layer', () => {
+    const { rows } = m.collect(registry()).examples.find(({ name }) => name === 'sample-magazine')
+    assert.deepEqual(
+      rows.map(({ key, line, compat }) => [key, line, compat]),
+      [
+        ['sample-magazine@2.0.x', '2.0.x', false],
+        ['sample-magazine@2.0.x-compat', '2.0.x', true],
+        ['sample-magazine@1.0.x', '1.0.x', false],
+        ['sample-magazine@0.x', '0.x', false],
+      ]
+    )
+  })
+
+  test('an example with no line of its own is on the line it is listed under', () => {
+    const data = m.collect(lineOf('1.0.x', example({ druxt: undefined })))
+    assert.deepEqual(rows(data), ['sample-shop@1.0.x'])
+    assert.deepEqual(rows(m.collect(lineOf('1.0.x', example({ druxt: 'latest' })))), [
+      'sample-shop@1.0.x',
+    ])
+  })
+
+  test('a feature that needs a real Drupal is marked, listed among the features or not', () => {
+    const [{ rows }] = m.collect(
+      lineOf(
+        '0.x',
+        example({ features: ['site', 'sign-in'], drupalOnly: ['sign-in', 'editing', 7] })
+      )
+    ).examples
+    assert.deepEqual(rows[0].features, [
+      { name: 'site', drupalOnly: false },
+      { name: 'sign-in', drupalOnly: true },
+      { name: 'editing', drupalOnly: true },
+    ])
+  })
+
+  test('a link is kept only when it is a web address', () => {
+    const [{ rows }] = m.collect(
+      lineOf(
+        '0.x',
+        example({
+          links: {
+            repository: 'javascript:alert(1)',
+            stackblitz: 'https://stackblitz.com/github/example-org/sample-shop',
+            site: '//sample.example.org',
+          },
+        })
+      )
+    ).examples
+    assert.deepEqual(rows[0].links, {
+      stackblitz: 'https://stackblitz.com/github/example-org/sample-shop',
+    })
+  })
+
+  test('the optional fields are optional', () => {
+    const [{ title, description, rows }] = m.collect(
+      lineOf('0.x', { name: 'sample-bare' })
+    ).examples
+    assert.equal(title, 'sample-bare')
+    assert.equal(description, '')
+    assert.deepEqual(rows[0], {
+      key: 'sample-bare@0.x',
+      name: 'sample-bare',
+      title: 'sample-bare',
+      description: '',
+      druxt: '0.x',
+      line: '0.x',
+      compat: false,
+      renderer: '',
+      rendererVersion: '',
+      ui: '',
+      features: [],
+      links: {},
+      stackblitz: null,
+      poster: '',
+      posterWide: '',
+    })
+  })
+
+  test('an example without a name that can be an anchor is left out', () => {
+    const data = m.collect(
+      lineOf(
+        '0.x',
+        example({ name: '../up' }),
+        example({ name: 'Sample Shop' }),
+        example({ name: '' }),
+        example({ name: undefined }),
+        'sample',
+        null,
+        example()
+      )
+    )
+    assert.deepEqual(rows(data), ['sample-shop@0.x'])
+  })
+
+  test('an example listed twice on one line is drawn once, as it was first listed', () => {
+    const data = m.collect({
+      lines: [
+        { druxt: '0.x', examples: [example({ title: 'First' }), example({ title: 'Second' })] },
+        { druxt: '0.x', examples: [example({ title: 'Third' })] },
+      ],
+    })
+    assert.deepEqual(rows(data), ['sample-shop@0.x'])
+    assert.equal(data.examples[0].title, 'First')
+  })
+
+  test('no registry, an empty one and one that is not a registry are no examples', () => {
+    const empty = { labels: {}, lines: [], uis: [], examples: [] }
+    for (const document of [
+      undefined,
+      null,
+      '',
+      'registry',
+      [],
+      {},
+      { lines: [] },
+      { lines: null },
+      { lines: 'all' },
+      { lines: [null, 'x', { druxt: '0.x' }, { druxt: '0.x', examples: 'none' }] },
+      { labels: 'none', lines: [{ examples: [] }] },
+    ])
+      assert.deepEqual(m.collect(document), empty, JSON.stringify(document))
+  })
+
+  test("Nuxt Content's own fields on the document are not read as the registry's", () => {
+    const data = m.collect({
+      ...registry(),
+      slug: 'registry',
+      dir: '/examples',
+      path: '/examples/registry',
+      extension: '.json',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+    assert.equal(data.examples.length, 3)
+  })
+
+  test('a new example in the registry is listed, with its line and its UI framework', () => {
+    const added = registry()
+    added.lines.push({
+      druxt: '3.0.x',
+      examples: [
+        example({ name: 'sample-new', title: 'A new sample', druxt: '3.0.x', ui: 'new-ui' }),
+      ],
+    })
+    const data = m.collect(added)
+    assert.equal(data.lines[0], '3.0.x')
+    assert.ok(data.uis.includes('new-ui'))
+    assert.deepEqual(
+      data.examples[0].rows.map(({ key }) => key),
+      ['sample-new@3.0.x']
+    )
+  })
+})
+
+describe('the filters', () => {
+  test('offer the lines the registry holds, newest first, a compat branch under its line', () => {
+    assert.deepEqual(m.collect(registry()).lines, ['2.0.x', '1.0.x', '0.x'])
+  })
+
+  test('offer the UI frameworks in use, in the order of their names', () => {
+    // Bootstrap, No UI framework, sample-ui, Tailwind CSS.
+    assert.deepEqual(m.collect(registry()).uis, ['bootstrap', 'none', 'sample-ui', 'tailwind'])
+  })
+
+  test('a line no example is on, and an example with no UI framework, add no option', () => {
+    const data = m.collect({
+      lines: [
+        { druxt: '1.0.x', examples: [] },
+        { druxt: '0.x', examples: [example({ ui: undefined })] },
+      ],
+    })
+    assert.deepEqual(data.lines, ['0.x'])
+    assert.deepEqual(data.uis, [])
+  })
+
+  test('a row matches the line and the UI framework asked for, and either left out is any', () => {
+    const row = { line: '2.0.x', ui: 'tailwind' }
+    assert.equal(m.matches(row), true)
+    assert.equal(m.matches(row, {}), true)
+    assert.equal(m.matches(row, { line: '', ui: '' }), true)
+    assert.equal(m.matches(row, { ui: 'tailwind' }), true)
+    assert.equal(m.matches(row, { ui: 'bootstrap' }), false)
+    assert.equal(m.matches(row, { line: '2.0.x' }), true)
+    assert.equal(m.matches(row, { line: '1.0.x' }), false)
+    assert.equal(m.matches(row, { line: '2.0.x', ui: 'bootstrap' }), false)
+  })
+
+  test('filtering by a UI framework shows the examples and the lines that use it', () => {
+    const { examples } = m.collect(registry())
+    assert.deepEqual(rows({ examples: m.shown(examples, { ui: 'bootstrap' }) }), [
+      'sample-magazine@2.0.x-compat',
+      'sample-magazine@1.0.x',
+      'sample-magazine@0.x',
+    ])
+    assert.deepEqual(rows({ examples: m.shown(examples, { ui: 'tailwind' }) }), [
+      'sample-magazine@2.0.x',
+    ])
+  })
+
+  test('filtering by a line shows what runs on it, natively or through the compatibility layer', () => {
+    const { examples } = m.collect(registry())
+    assert.deepEqual(rows({ examples: m.shown(examples, { line: '2.0.x' }) }), [
+      'sample-brochure@2.0.x',
+      'sample-magazine@2.0.x',
+      'sample-magazine@2.0.x-compat',
+    ])
+    assert.deepEqual(rows({ examples: m.shown(examples, { line: '2.0.x', ui: 'bootstrap' }) }), [
+      'sample-magazine@2.0.x-compat',
+    ])
+  })
+
+  test('no filter shows every row, and a filter nothing matches shows none', () => {
+    const { examples } = m.collect(registry())
+    assert.equal(rows({ examples: m.shown(examples) }).length, 6)
+    assert.equal(rows({ examples: m.shown(examples, {}) }).length, 6)
+    assert.deepEqual(m.shown(examples, { line: '1.0.x', ui: 'tailwind' }), [])
+    // The list it was given is left as it was.
+    assert.equal(rows({ examples }).length, 6)
+  })
+})
+
+describe('the names a reader sees', () => {
+  const { labels } = m.collect(registry())
+
+  test('a value the registry names is shown by that name', () => {
+    assert.equal(m.labelOf(labels, 'ui', 'tailwind'), 'Tailwind CSS')
+    assert.equal(m.labelOf(labels, 'features', 'sign-in'), 'Sign in')
+  })
+
+  test('a value it does not name is shown as it is written', () => {
+    assert.equal(m.labelOf(labels, 'ui', 'sample-ui'), 'sample-ui')
+    assert.equal(m.labelOf(labels, 'renderer', 'nuxt'), 'nuxt')
+    assert.equal(m.labelOf({}, 'ui', 'tailwind'), 'tailwind')
+    assert.equal(m.labelOf(undefined, 'ui', 'tailwind'), 'tailwind')
+    assert.equal(m.labelOf({ ui: { tailwind: '' } }, 'ui', 'tailwind'), 'tailwind')
+    assert.equal(m.labelOf({ ui: { tailwind: 7 } }, 'ui', 'tailwind'), 'tailwind')
+    // A name that is a property of every object is not a label.
+    assert.equal(m.labelOf(labels, 'ui', 'constructor'), 'constructor')
+    assert.equal(m.labelOf(labels, 'constructor', 'name'), 'name')
+  })
+
+  test('labels that are not written as the registry writes them are left out', () => {
+    assert.deepEqual(
+      m.collect({ labels: { ui: 'all', features: null }, ...lineOf('0.x', example()) }).labels,
+      {}
+    )
+    assert.deepEqual(m.collect({ labels: ['ui'], ...lineOf('0.x', example()) }).labels, {})
+  })
+
+  test('what renders a row is its renderer and version', () => {
+    assert.equal(m.rendererOf({ renderer: 'nuxt', rendererVersion: '4' }, labels), 'nuxt 4')
+    assert.equal(
+      m.rendererOf({ renderer: 'nuxt', rendererVersion: '4' }, { renderer: { nuxt: 'Nuxt' } }),
+      'Nuxt 4'
+    )
+    assert.equal(m.rendererOf({ renderer: 'node', rendererVersion: '' }, labels), 'node')
+    assert.equal(m.rendererOf({ renderer: '', rendererVersion: '' }, labels), '')
+  })
+
+  test('a line is named with Druxt, and says when it is the compatibility layer', () => {
+    assert.equal(m.lineOf({ line: '2.0.x', compat: false }), 'Druxt 2.0.x')
+    assert.equal(m.lineOf({ line: '2.0.x', compat: true }), 'Druxt 2.0.x, compatibility layer')
+  })
+})
+
+describe('the demo a row gives the panel', () => {
+  const magazine = () =>
+    m.collect(registry()).examples.find(({ name }) => name === 'sample-magazine').rows
+  const row = (stackblitz, over = {}) =>
+    m.collect(lineOf('0.x', example({ stackblitz, ...over }))).examples[0].rows[0]
+
+  test('has its repository, branch, file and view, and is named for the example and its line', () => {
+    const made = m.demoOf(magazine()[3])
+    assert.deepEqual(made, {
+      ...demo.DEMO,
+      repo: 'example-org/sample-magazine',
+      branch: '0.x',
+      file: 'components/Teaser.vue',
+      view: 'both',
+      poster: '',
+      posterWide: '',
+      title: 'Sample magazine · Druxt 0.x',
+      description: 'Sample magazine on Druxt 0.x',
+    })
+    assert.equal(
+      demo.embedUrl(made),
+      'https://stackblitz.com/github/example-org/sample-magazine/tree/0.x?embed=1&file=components%2FTeaser.vue&view=both&hideNavigation=1&corp=1'
+    )
+    assert.equal(demo.sourceUrl(made), 'https://github.com/example-org/sample-magazine/tree/0.x')
+  })
+
+  test('has its poster images when the registry gives them', () => {
+    const made = m.demoOf(magazine()[0])
+    assert.equal(made.poster, '/images/umami-demo-poster.webp')
+    assert.equal(made.posterWide, '/images/umami-demo-poster-wide.webp')
+    assert.equal(made.file, undefined)
+  })
+
+  test('says when it runs through the compatibility layer', () => {
+    const made = m.demoOf(magazine()[1])
+    assert.equal(made.branch, '2.0.x-compat')
+    assert.equal(made.title, 'Sample magazine · Druxt 2.0.x, compatibility layer')
+    assert.equal(
+      made.description,
+      'Sample magazine on Druxt 2.0.x, through the compatibility layer'
+    )
+  })
+
+  test('each row of an example is a demo of its own', () => {
+    const values = magazine().map((entry) => demo.startValue(m.demoOf(entry)))
+    assert.deepEqual(values, [
+      'example-org/sample-magazine#2.0.x',
+      'example-org/sample-magazine#2.0.x-compat',
+      'example-org/sample-magazine#1.0.x',
+      'example-org/sample-magazine#0.x',
+    ])
+  })
+
+  test('a row with nothing to run in a browser tab has none', () => {
+    const script = m.collect(registry()).examples.find(({ name }) => name === 'sample-script')
+    assert.equal(script.rows[0].stackblitz, null)
+    assert.equal(m.demoOf(script.rows[0]), null)
+    for (const stackblitz of [undefined, null, 'example-org/sample', [], {}, { branch: '0.x' }])
+      assert.equal(m.demoOf(row(stackblitz)), null, JSON.stringify(stackblitz))
+  })
+
+  test('a repository or branch that is not one has none, and is not swapped for another demo', () => {
+    for (const stackblitz of [
+      { repo: 'sample' },
+      { repo: 'example-org/../sample' },
+      { repo: 'https://github.com/example-org/sample' },
+      { repo: 'example-org/sample', branch: '../main' },
+      { repo: 'example-org/sample', branch: 7 },
+    ])
+      assert.equal(m.demoOf(row(stackblitz)), null, JSON.stringify(stackblitz))
+  })
+
+  test('a view StackBlitz does not have is the editor beside the preview', () => {
+    assert.equal(m.demoOf(row({ repo: 'example-org/sample', view: 'preview' })).view, 'preview')
+    assert.equal(m.demoOf(row({ repo: 'example-org/sample', view: 'editor' })).view, 'editor')
+    assert.equal(m.demoOf(row({ repo: 'example-org/sample', view: 'sideways' })).view, 'both')
+    assert.equal(m.demoOf(row({ repo: 'example-org/sample' })).view, 'both')
+  })
+
+  test('a poster is a path on the site or a secure address, and anything else is no poster', () => {
+    const poster = (value) =>
+      m.demoOf(row({ repo: 'example-org/sample' }, { poster: value, posterWide: value }))
+    assert.equal(
+      poster('https://sample.example.org/poster.webp').poster,
+      'https://sample.example.org/poster.webp'
+    )
+    assert.equal(
+      poster('https://sample.example.org/poster.webp').posterWide,
+      'https://sample.example.org/poster.webp'
+    )
+    assert.equal(poster('/images/poster.webp').poster, '/images/poster.webp')
+    for (const value of [
+      'http://sample.example.org/poster.webp',
+      '//sample.example.org/p.webp',
+      'javascript:alert(1)',
+      'poster.webp',
+      7,
+      null,
+    ]) {
+      assert.equal(poster(value).poster, '', String(value))
+      assert.equal(poster(value).posterWide, '', String(value))
+    }
+  })
+
+  test('the row whose Run was kept across the reload is found by its demo, its place and its page', () => {
+    const all = magazine()
+    const now = 1000000
+    const kept = demo.keptStart(m.demoOf(all[2]), now - 2000, 0, '/examples')
+    assert.equal(m.keptRow(kept, all, now, 0, '/examples'), all[2])
+    // Another panel's, another page's, one too old to be this reload's, and none.
+    assert.equal(m.keptRow(kept, all, now, 1, '/examples'), undefined)
+    assert.equal(m.keptRow(kept, all, now, 0, '/'), undefined)
+    assert.equal(m.keptRow(kept, all, now + demo.START_KEEP_MS, 0, '/examples'), undefined)
+    assert.equal(m.keptRow(null, all, now, 0, '/examples'), undefined)
+    // A row with nothing to run is never the one.
+    const script = m.collect(registry()).examples.find(({ name }) => name === 'sample-script')
+    assert.equal(m.keptRow(kept, script.rows, now, 0, '/examples'), undefined)
+  })
+})
+
+/** The list, made but not mounted, as the tests of the demo panel make theirs. */
+const made = []
+const list = (propsData = { registry: registry() }) => {
+  const vm = new (Vue.extend(List))({ propsData })
+  made.push(vm)
+  return vm
+}
+const draw = (vm) => createRenderer().renderToString(vm)
+/** The markup of the list for a registry, with nothing picked. */
+const drawn = (propsData) => draw(list(propsData))
+
+/**
+ * What a reader sees and hears: the text, with every tag and its attributes
+ * taken out, and without the marks that are hidden from a screen reader.
+ */
+const words = (html) =>
+  html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<span [^>]*aria-hidden="true"[^>]*>[^<]*<\/span>/g, '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim()
+/** Each example's card, by its anchor. */
+const cards = (html) =>
+  Object.fromEntries(
+    [...html.matchAll(/<article id="([^"]*)"[\s\S]*?<\/article>/g)].map(([card, id]) => [id, card])
+  )
+/** A card's rows, one for each line. */
+const rowsOf = (card) => [
+  ...card.matchAll(/<li data-examples-row="([^"]*)"[\s\S]*?(?=<li data-examples-row|<\/article>)/g),
+]
+/** Every link's text and address. */
+const links = (html) =>
+  [...html.matchAll(/<a [^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map(([, href, text]) => [
+    words(text),
+    href.replace(/&amp;/g, '&'),
+  ])
+/** Every button's text. */
+const buttons = (html) =>
+  [...html.matchAll(/<button [^>]*>([\s\S]*?)<\/button>/g)].map(([, text]) => words(text))
+/** The values a filter offers, and the name each is shown by. */
+const options = (html, name) =>
+  [
+    ...html.matchAll(
+      new RegExp(
+        `<input [^>]*name="${name}"[^>]*value="([^"]*)"[^>]*>\\s*<span[^>]*>([^<]*)</span>`,
+        'g'
+      )
+    ),
+  ].map(([, value, label]) => [value, label.trim()])
+/** Every address the markup would fetch. */
+const requested = (html) =>
+  [...html.matchAll(/\s(?:src|srcset|data)="([^"]*)"/g)].map(([, url]) => url)
+
+/** A browser's window, as far as the list and the panel read it. */
+const page = ({ isolated = true, path = '/examples', kept, name = '' } = {}) => {
+  const stored = kept === undefined ? {} : { [demo.START_KEY]: kept }
+  const assigned = []
+  globalThis.window = {
+    name,
+    crossOriginIsolated: isolated,
+    location: { pathname: path, search: '', assign: (to) => assigned.push(to) },
+    sessionStorage: {
+      getItem: (key) => (key in stored ? stored[key] : null),
+      setItem: (key, value) => (stored[key] = value),
+      removeItem: (key) => delete stored[key],
+    },
+  }
+  return { stored, assigned }
+}
+
+afterEach(() => {
+  made.splice(0).forEach((vm) => vm.$destroy())
+  delete globalThis.window
+})
+
+describe('the list of examples', () => {
+  test('has a card for each example, in order, anchored by its name', async () => {
+    const html = await drawn()
+    assert.deepEqual(Object.keys(cards(html)), [
+      'sample-brochure',
+      'sample-magazine',
+      'sample-script',
+    ])
+    assert.deepEqual(
+      [...html.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/g)].map(([, title]) => words(title)),
+      ['Sample brochure', 'Sample magazine', 'Sample script']
+    )
+    assert.match(words(cards(html)['sample-magazine']), /Test data: a magazine in two languages\./)
+  })
+
+  test('a card has a row for each line the example is on, newest first', async () => {
+    const magazine = cards(await drawn())['sample-magazine']
+    assert.deepEqual(
+      rowsOf(magazine).map(([, key]) => key),
+      [
+        'sample-magazine@2.0.x',
+        'sample-magazine@2.0.x-compat',
+        'sample-magazine@1.0.x',
+        'sample-magazine@0.x',
+      ]
+    )
+  })
+
+  test('each row has its own links: the code, StackBlitz and the hosted site where there is one', async () => {
+    const [newest, compat, , oldest] = rowsOf(cards(await drawn())['sample-magazine']).map(
+      ([row]) => links(row)
+    )
+    assert.deepEqual(newest, [
+      ['Code', 'https://github.com/example-org/sample-magazine/tree/2.0.x'],
+      ['StackBlitz', 'https://stackblitz.com/github/example-org/sample-magazine/tree/2.0.x'],
+      ['Live site', 'https://sample-magazine.example.org'],
+    ])
+    assert.deepEqual(compat, [
+      ['Code', 'https://github.com/example-org/sample-magazine/tree/2.0.x-compat'],
+      ['StackBlitz', 'https://stackblitz.com/github/example-org/sample-magazine/tree/2.0.x-compat'],
+    ])
+    assert.deepEqual(oldest, [
+      ['Code', 'https://github.com/example-org/sample-magazine/tree/0.x'],
+      ['StackBlitz', 'https://stackblitz.com/github/example-org/sample-magazine/tree/0.x'],
+    ])
+  })
+
+  test('a link opens in a new tab and says where it goes, for a reader who hears it alone', async () => {
+    const [row] = rowsOf(cards(await drawn())['sample-magazine'])[0]
+    const tags = row.match(/<a [^>]*>/g)
+    assert.equal(tags.length, 3)
+    for (const tag of tags) assert.match(tag, /target="_blank" rel="noopener"/)
+    assert.match(tags[0], /aria-label="Code of Sample magazine on Druxt 2\.0\.x"/)
+    assert.match(tags[1], /aria-label="StackBlitz project of Sample magazine on Druxt 2\.0\.x"/)
+    assert.match(tags[2], /aria-label="Live site of Sample magazine on Druxt 2\.0\.x"/)
+  })
+
+  test('a row names its line, what renders it and its UI framework', async () => {
+    const all = cards(await drawn())
+    const [newest, compat] = rowsOf(all['sample-magazine']).map(([row]) => words(row))
+    assert.match(newest, /^Druxt 2\.0\.x nuxt 4 · Tailwind CSS/)
+    assert.doesNotMatch(newest, /Compatibility layer/)
+    assert.match(compat, /^Druxt 2\.0\.x Compatibility layer nuxt 2 · Bootstrap/)
+    // A UI framework the registry has no name for is shown as it is written.
+    assert.match(words(rowsOf(all['sample-brochure'])[0][0]), /^Druxt 2\.0\.x nuxt 4 · sample-ui/)
+    assert.match(words(rowsOf(all['sample-script'])[0][0]), /^Druxt 0\.x node 22 · No UI framework/)
+  })
+
+  test('a row lists what it shows, and says plainly which of it needs a real Drupal', async () => {
+    const all = cards(await drawn())
+    const [newest, compat] = rowsOf(all['sample-magazine']).map(([row]) => row)
+    assert.deepEqual(
+      [...newest.matchAll(/<li data-examples-feature[^>]*>([\s\S]*?)<\/li>/g)].map(([, item]) =>
+        words(item)
+      ),
+      ['Whole site', 'Two languages', 'Search', 'Sign in · needs Drupal', 'Editing · needs Drupal']
+    )
+    assert.match(
+      words(newest),
+      /Needs Drupal: it works against a real Drupal backend, and not in the browser demo, which runs on a mock\./
+    )
+    assert.doesNotMatch(words(compat), /needs Drupal/i)
+    // A feature the registry has no name for is shown as it is written.
+    assert.match(words(rowsOf(all['sample-brochure'])[0][0]), /Whole site sample-feature/)
+  })
+
+  test('a row that can run in a browser tab has a Run button that says what it runs, and no other row has', async () => {
+    const all = cards(await drawn())
+    const magazine = rowsOf(all['sample-magazine']).map(([row]) => row)
+    for (const row of magazine) assert.deepEqual(buttons(row), ['Run'])
+    assert.match(
+      magazine[1],
+      /<button type="button" aria-label="Run Sample magazine on Druxt 2\.0\.x, compatibility layer"/
+    )
+    assert.deepEqual(buttons(all['sample-script']), [])
+    assert.deepEqual(buttons(all['sample-brochure']), ['Run'])
+  })
+
+  test('the filters offer the lines and the UI frameworks the registry holds, and All', async () => {
+    const html = await drawn()
+    assert.deepEqual(options(html, 'examples-line'), [
+      ['', 'All'],
+      ['2.0.x', '2.0.x'],
+      ['1.0.x', '1.0.x'],
+      ['0.x', '0.x'],
+    ])
+    assert.deepEqual(options(html, 'examples-ui'), [
+      ['', 'All'],
+      ['bootstrap', 'Bootstrap'],
+      ['none', 'No UI framework'],
+      ['sample-ui', 'sample-ui'],
+      ['tailwind', 'Tailwind CSS'],
+    ])
+    // Each group is labelled, and its options are radio buttons.
+    assert.deepEqual(
+      [...html.matchAll(/<legend[^>]*>([^<]*)<\/legend>/g)].map(([, legend]) => legend.trim()),
+      ['Druxt line', 'UI framework']
+    )
+    assert.equal(html.match(/<input type="radio"/g).length, 9)
+    assert.match(words(html), /3 examples/)
+  })
+
+  test('a filter with nothing to choose between is not drawn', async () => {
+    const html = await drawn({
+      registry: lineOf('0.x', example(), example({ name: 'sample-other', title: 'Sample other' })),
+    })
+    assert.doesNotMatch(html, /<fieldset|<input|<legend/)
+    assert.match(words(html), /2 examples/)
+    const lines = await drawn({
+      registry: {
+        lines: [
+          { druxt: '0.x', examples: [example()] },
+          { druxt: '1.0.x', examples: [example({ druxt: '1.0.x' })] },
+        ],
+      },
+    })
+    assert.deepEqual(
+      [...lines.matchAll(/<legend[^>]*>([^<]*)<\/legend>/g)].map(([, legend]) => legend.trim()),
+      ['Druxt line']
+    )
+    assert.match(words(lines), /1 example\b/)
+  })
+
+  test('a visitor filters by UI framework and sees the examples and lines that use it', async () => {
+    const vm = list()
+    vm.wanted.ui = 'bootstrap'
+    const html = await draw(vm)
+    assert.deepEqual(Object.keys(cards(html)), ['sample-magazine'])
+    assert.deepEqual(
+      rowsOf(cards(html)['sample-magazine']).map(([, key]) => key),
+      ['sample-magazine@2.0.x-compat', 'sample-magazine@1.0.x', 'sample-magazine@0.x']
+    )
+    assert.match(html, /<input type="radio" name="examples-ui" value="bootstrap" checked="checked"/)
+    assert.match(words(html), /Showing 1 of 3 examples/)
+  })
+
+  test('a filter by line and by UI framework shows the rows on both', async () => {
+    const vm = list()
+    vm.wanted.line = '2.0.x'
+    vm.wanted.ui = 'bootstrap'
+    const html = await draw(vm)
+    assert.deepEqual(
+      rowsOf(cards(html)['sample-magazine']).map(([, key]) => key),
+      ['sample-magazine@2.0.x-compat']
+    )
+  })
+
+  test('a filter that matches nothing says so, and offers every example again', async () => {
+    const vm = list()
+    vm.wanted.line = '1.0.x'
+    vm.wanted.ui = 'tailwind'
+    const html = await draw(vm)
+    assert.deepEqual(cards(html), {})
+    assert.match(words(html), /No example is on that line with that UI framework\./)
+    assert.deepEqual(buttons(html), ['Show all examples'])
+    // The filters stay, to change either.
+    assert.equal(html.match(/<input type="radio"/g).length, 9)
+    vm.reset()
+    assert.deepEqual(vm.wanted, { line: '', ui: '' })
+    assert.equal(Object.keys(cards(await draw(vm))).length, 3)
+  })
+
+  test('with no examples it says so, and has no filters and no cards', async () => {
+    for (const registry of [
+      null,
+      undefined,
+      {},
+      { lines: [] },
+      { lines: [{ druxt: '0.x', examples: [] }] },
+    ]) {
+      const html = await drawn({ registry, heading: 'Examples' })
+      assert.match(words(html), /No examples are listed yet/)
+      assert.doesNotMatch(html, /<fieldset|<input|<article|<button|data-try-panel/)
+      assert.match(html, /<h2[^>]*>Examples<\/h2>/)
+    }
+  })
+
+  test('while the registry is read it says so, and not that there are none', async () => {
+    const html = await drawn({ registry: null, loading: true })
+    assert.match(html, /<p role="status"[^>]*>\s*Loading the examples\s*<\/p>/)
+    assert.doesNotMatch(words(html), /No examples are listed yet/)
+  })
+
+  test('has its heading and text when an editor gave them, and neither when not', async () => {
+    const html = await drawn({
+      registry: registry(),
+      heading: 'Run an example',
+      text: 'Each one is a Druxt app.',
+    })
+    assert.match(html, /<h2[^>]*>Run an example<\/h2>/)
+    assert.match(words(html), /Each one is a Druxt app\./)
+    assert.doesNotMatch(await drawn(), /<h2/)
+  })
+
+  test("a registry's text cannot write markup, and an address that is not one is no link", async () => {
+    const html = await drawn({
+      registry: lineOf(
+        '0.x',
+        example({
+          title: '<script>alert(1)</script>',
+          description: '<img src=x onerror=alert(1)>',
+          ui: '"><img src=x>',
+          features: ['<b>bold</b>'],
+          links: { repository: 'javascript:alert(1)', stackblitz: 'https://stackblitz.com/x' },
+        })
+      ),
+    })
+    assert.doesNotMatch(html, /<script|<img|<b>|javascript:/)
+    assert.deepEqual(links(html), [['StackBlitz', 'https://stackblitz.com/x']])
+  })
+})
+
+describe('running an example in the page', () => {
+  const magazine = (vm) => vm.collected.examples.find(({ name }) => name === 'sample-magazine').rows
+  /** The panel the list would draw, as far as Run reads it. */
+  const panel = (framed = false) => {
+    const started = []
+    return {
+      started,
+      framed,
+      startDemo: (reloaded) => started.push(reloaded),
+      focusables: () => [],
+      $refs: {},
+    }
+  }
+
+  test('before a reader runs one there is no panel, and nothing is requested off the site', async () => {
+    const html = await drawn()
+    assert.doesNotMatch(html, /data-try-panel|<iframe|<img|<picture/)
+    assert.deepEqual(requested(html), [])
+  })
+
+  test('Run shows that example in the panel, on its poster, with its own title and links', async () => {
+    const vm = list()
+    vm.run(magazine(vm)[0])
+    assert.equal(vm.chosen, 'sample-magazine@2.0.x')
+    assert.deepEqual(vm.demo, m.demoOf(magazine(vm)[0]))
+    const html = await draw(vm)
+    assert.equal(html.match(/data-try-panel/g).length, 1)
+    assert.match(html, /Sample magazine · Druxt 2\.0\.x/)
+    assert.match(html, /Sample magazine on Druxt 2\.0\.x, running in this tab/)
+    assert.deepEqual(requested(html), [
+      '/images/umami-demo-poster-wide.webp',
+      '/images/umami-demo-poster.webp',
+    ])
+    assert.doesNotMatch(html, /<iframe/)
+    // The panel is the list's own: no band or heading of another section.
+    assert.doesNotMatch(html, /data-try-text|border-t border-base-300 bg-base-200/)
+    // The panel is drawn before the cards, and the row it shows is marked.
+    assert.ok(html.indexOf('data-try-panel') < html.indexOf('<article'))
+    assert.equal(html.match(/aria-current="true"/g).length, 1)
+    assert.match(html, /<li data-examples-row="sample-magazine@2\.0\.x" aria-current="true"/)
+  })
+
+  test('one panel shows whichever example was run last', async () => {
+    const vm = list()
+    vm.run(magazine(vm)[0])
+    vm.run(magazine(vm)[3])
+    const html = await draw(vm)
+    assert.equal(html.match(/data-try-panel/g).length, 1)
+    assert.match(html, /Sample magazine · Druxt 0\.x/)
+    assert.doesNotMatch(html, /Sample magazine · Druxt 2\.0\.x/)
+    assert.match(html, /<li data-examples-row="sample-magazine@0\.x" aria-current="true"/)
+  })
+
+  test('Run starts the demo once the panel has drawn the example', async () => {
+    const vm = list()
+    const drawn = panel()
+    vm.$refs.demo = drawn
+    vm.run(magazine(vm)[2])
+    assert.deepEqual(drawn.started, [])
+    await vm.$nextTick()
+    assert.deepEqual(drawn.started, [false])
+  })
+
+  test('Run on the example that is already running shows it, and does not start it again', async () => {
+    const vm = list()
+    const drawn = panel(true)
+    vm.$refs.demo = drawn
+    vm.chosen = magazine(vm)[2].key
+    vm.run(magazine(vm)[2])
+    await vm.$nextTick()
+    assert.deepEqual(drawn.started, [])
+    // Another example is started, in the same panel.
+    vm.run(magazine(vm)[3])
+    await vm.$nextTick()
+    assert.deepEqual(drawn.started, [false])
+  })
+
+  test('a filter that hides the running example leaves it in the panel', async () => {
+    const vm = list()
+    vm.run(magazine(vm)[0])
+    vm.wanted.ui = 'bootstrap'
+    const html = await draw(vm)
+    assert.match(html, /Sample magazine · Druxt 2\.0\.x/)
+    assert.doesNotMatch(html, /aria-current/)
+  })
+
+  test('after the reload that isolates the page, the example that was run is the one that starts', async () => {
+    // The Run, on a page reached by a link within the site: not isolated.
+    let { stored, assigned } = page({ isolated: false })
+    let vm = list()
+    const row = magazine(vm)[2]
+    vm.run(row)
+    const before = new (Vue.extend(Panel))({ propsData: { project: vm.demo, inline: true } })
+    made.push(before)
+    before.$track = () => {}
+    before.startDemo()
+    assert.deepEqual(assigned, ['/examples'])
+    const kept = stored[demo.START_KEY]
+    assert.match(kept, /^example-org\/sample-magazine#1\.0\.x~0~\/examples@\d+$/)
+
+    // The reloaded page: isolated, with no row picked and no panel drawn.
+    ;({ stored } = page({ isolated: true, kept }))
+    vm = list()
+    assert.equal(vm.chosen, null)
+    assert.doesNotMatch(await draw(vm), /data-try-panel/)
+    vm.resume()
+    assert.equal(vm.chosen, 'sample-magazine@1.0.x')
+    // The kept Start is left for the panel, which takes it as it mounts.
+    assert.equal(stored[demo.START_KEY], kept)
+    const after = new (Vue.extend(Panel))({ propsData: { project: vm.demo, inline: true } })
+    made.push(after)
+    const tracked = []
+    after.$track = (name) => tracked.push(name)
+    assert.equal(after.resumeStart(), true)
+    assert.equal(after.demo.status, 'starting')
+    assert.equal(after.demoProject.branch, '1.0.x')
+    assert.deepEqual(tracked, ['start_try_demo', 'reload_try_demo'])
+    assert.deepEqual(stored, {})
+    const html = await draw(vm)
+    assert.match(html, /Sample magazine · Druxt 1\.0\.x/)
+  })
+
+  test('a Start kept for another page, another panel or an earlier visit picks no row', () => {
+    const vm = list()
+    const row = magazine(vm)[2]
+    const now = Date.now()
+    for (const kept of [
+      demo.keptStart(m.demoOf(row), now, 0, '/'),
+      demo.keptStart(m.demoOf(row), now, 1, '/examples'),
+      demo.keptStart(m.demoOf(row), now - demo.START_KEEP_MS - 1, 0, '/examples'),
+      demo.keptStart(demo.DEMO, now, 0, '/examples'),
+      'nothing',
+    ]) {
+      page({ kept })
+      vm.resume()
+      assert.equal(vm.chosen, null, kept)
+    }
+    page()
+    vm.resume()
+    assert.equal(vm.chosen, null)
+  })
+
+  test('a browser that keeps no session storage picks no row, and a Run there does not reload the page twice', async () => {
+    page({ isolated: false, name: demo.RELOADED_NAME })
+    globalThis.window.sessionStorage = {
+      getItem() {
+        throw new Error('denied')
+      },
+    }
+    const vm = list()
+    vm.resume()
+    assert.equal(vm.chosen, null)
+    // The mark the first Run left on the window is taken, once.
+    assert.equal(globalThis.window.name, '')
+    const drawn = panel()
+    vm.$refs.demo = drawn
+    vm.run(magazine(vm)[0])
+    await vm.$nextTick()
+    assert.deepEqual(drawn.started, [true])
+  })
+
+  test("the list picks the kept row as it mounts, where the panel will be among the page's panels", () => {
+    const source = readFileSync(
+      new URL('../nuxt/components/app/examples/List.vue', import.meta.url),
+      'utf8'
+    )
+    assert.match(source, /mounted\(\) \{\s*this\.resume\(\)/)
+    assert.match(source, /querySelectorAll\('\[data-try-layout\]'\)/)
+    assert.match(source, /DOCUMENT_POSITION_PRECEDING/)
+    // With no document, as here, it is the page's first panel.
+    assert.equal(list().panelPlace(), 0)
+  })
+})
+
+describe('the Examples Canvas component', () => {
+  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
+  const yml = loadYaml(read('nuxt/components/canvas/examples/component.yml'))
+  /** The section, with the registry Nuxt Content would give it. */
+  const section = (content, propsData = {}) => {
+    const Section = Vue.extend(Examples)
+    Section.prototype.$content = content
+    const vm = new Section({ propsData })
+    made.push(vm)
+    return vm
+  }
+  /** Nuxt Content, holding one document. */
+  const holding = (document) => {
+    const asked = []
+    const content = (...path) => {
+      asked.push(path.join('/'))
+      return { fetch: async () => document }
+    }
+    return { asked, content }
+  }
+
+  test('is named Examples, with a heading and a text an editor may leave empty', () => {
+    assert.equal(yml.name, 'Examples')
+    assert.equal(yml.machineName, 'examples')
+    assert.deepEqual(yml.required, [])
+    assert.deepEqual(Object.keys(yml.props.properties), ['heading', 'text'])
+    for (const input of Object.values(yml.props.properties)) {
+      assert.equal(input.type, 'string')
+      assert.equal(typeof input.examples[0], 'string')
+    }
+    assert.deepEqual(yml.slots, {})
+  })
+
+  test('reads the registry from Nuxt Content, as one document', async () => {
+    const { asked, content } = holding(registry())
+    const vm = section(content, { heading: 'Run an example' })
+    await Examples.fetch.call(vm)
+    assert.deepEqual(asked, ['examples/registry'])
+    const html = await draw(vm)
+    assert.match(html, /<h2[^>]*>Run an example<\/h2>/)
+    assert.equal(Object.keys(cards(html)).length, 3)
+  })
+
+  test('a build with no registry lists no examples, and says so', async () => {
+    const absent = () => ({
+      fetch: async () => {
+        throw new Error('/examples/registry not found')
+      },
+    })
+    const vm = section(absent)
+    await Examples.fetch.call(vm)
+    assert.equal(vm.registry, null)
+    assert.match(words(await draw(vm)), /No examples are listed yet/)
+    // Nuxt Content missing altogether is the same.
+    const without = section(undefined)
+    await Examples.fetch.call(without)
+    assert.equal(without.registry, null)
+  })
+
+  test('a new example in the registry appears with no edit to the site', async () => {
+    const added = registry()
+    added.lines[0].examples.push(
+      example({ name: 'sample-new', title: 'A new sample', ui: 'new-ui' })
+    )
+    const vm = section(holding(added).content)
+    await Examples.fetch.call(vm)
+    const html = await draw(vm)
+    assert.ok(Object.keys(cards(html)).includes('sample-new'))
+    assert.ok(options(html, 'examples-ui').some(([value]) => value === 'new-ui'))
+    // The site's own files name no example.
+    for (const file of [
+      'nuxt/lib/examples.js',
+      'nuxt/components/app/Examples.vue',
+      'nuxt/components/app/examples/List.vue',
+      'nuxt/components/app/examples/Card.vue',
+      'nuxt/components/canvas/examples/index.vue',
+    ])
+      assert.doesNotMatch(read(file), /umami|dashi|druxt-example-/i, file)
+  })
+
+  test('an editor places it with its inputs, and it draws the section', async () => {
+    const Wrapped = Vue.extend(Placed)
+    Vue.prototype.$content = holding(registry()).content
+    try {
+      const html = await createRenderer().renderToString(
+        new Vue({
+          render: (h) => h(Wrapped, { props: { heading: 'Run an example', text: 'Pick one.' } }),
+        })
+      )
+      assert.match(html, /<h2[^>]*>Run an example<\/h2>/)
+      assert.match(words(html), /Pick one\./)
+    } finally {
+      delete Vue.prototype.$content
+    }
+  })
+
+  test('the registry is fetched by the section, not by the wrapper Canvas draws it through', () => {
+    // Nuxt stamps the key it hydrates a fetch by on the root through the
+    // parent's attributes, which a wrapper with inheritAttrs off drops.
+    assert.match(read('nuxt/components/app/Examples.vue'), /async fetch\(\) \{/)
+    for (const file of [
+      'nuxt/components/canvas/examples/index.vue',
+      'nuxt/components/druxt/canvas/js/Examples.vue',
+    ])
+      assert.doesNotMatch(read(file), /fetch\(/, file)
+  })
+
+  test("Drupal's copy declares the same inputs, with the same titles and examples", () => {
+    const config = loadYaml(read('drupal/config/sync/canvas.js_component.examples.yml'))
+    assert.equal(config.machineName, 'examples')
+    assert.equal(config.name, yml.name)
+    assert.equal(config.type, 'external')
+    assert.equal(config.status, true)
+    assert.deepEqual(config.required, {})
+    assert.deepEqual(config.props, yml.props.properties)
+    assert.deepEqual(config.slots, {})
+  })
+
+  test("Drupal's component offers each input as a text field that may be left empty, with its example", () => {
+    const component = loadYaml(read('drupal/config/sync/canvas.component.js.examples.yml'))
+    assert.equal(component.id, 'js.examples')
+    assert.equal(component.label, yml.name)
+    assert.equal(component.source, 'js')
+    assert.equal(component.source_local_id, 'examples')
+    assert.deepEqual(component.dependencies, { config: ['canvas.js_component.examples'] })
+    assert.match(component.active_version, /^[0-9a-f]{16}$/)
+    const fields = component.versioned_properties.active.settings.prop_field_definitions
+    assert.deepEqual(Object.keys(fields), Object.keys(yml.props.properties))
+    for (const [name, field] of Object.entries(fields)) {
+      assert.equal(field.required, false)
+      assert.equal(field.field_type, 'string')
+      assert.equal(field.field_widget, 'string_textfield')
+      assert.deepEqual(field.default_value, [{ value: yml.props.properties[name].examples[0] }])
+    }
+  })
+
+  test("Canvas's component list has it", () => {
+    const folder = loadYaml(
+      read('drupal/config/sync/canvas.folder.63edf6cf-9111-4d6f-b35b-55d38e39f38b.yml')
+    )
+    assert.ok(folder.items.includes('js.examples'))
+    assert.ok(folder.dependencies.config.includes('canvas.component.js.examples'))
+    assert.deepEqual(folder.items, [...folder.items].sort())
+    assert.deepEqual(folder.dependencies.config, [...folder.dependencies.config].sort())
+  })
+
+  test('the examples page has the whole column, as the playground has', () => {
+    assert.match(
+      read('nuxt/layouts/default.vue'),
+      /wide: \(\{ \$route \}\) =>\s*\['\/playground', '\/examples'\]\.includes\(/
+    )
+  })
+
+  test('the page an editor places it on is one the server isolates, so an example runs in the page', () => {
+    assert.equal(demo.isolable('/examples'), true)
+    assert.match(yml.props.properties.heading.description, /\/examples/)
+  })
+})

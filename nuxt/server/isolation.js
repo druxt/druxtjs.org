@@ -1,15 +1,16 @@
 /**
- * Cross-origin isolation for the front page, where the Umami demo runs in a
- * StackBlitz frame.
+ * Cross-origin isolation for the pages that run a demo in a StackBlitz frame:
+ * the front page, with the Umami demo, and the examples page, with whichever
+ * example its reader picks.
  *
  * StackBlitz runs an embedded WebContainer project only inside a page that is
- * cross-origin isolated itself, so the front page's document is sent with an
- * opener policy and an embedder policy, and no other page is.
+ * cross-origin isolated itself, so each of those pages' documents is sent with
+ * an opener policy and an embedder policy, and no other page is.
  * `credentialless` rather than `require-corp` lets a cross-origin image or
  * script with no Cross-Origin-Resource-Policy header still load, without
  * cookies, where `require-corp` would block it.
  *
- * A reader who reaches the front page by client-side navigation stays in a
+ * A reader who reaches one of them by client-side navigation stays in a
  * document without these headers. The panel reloads the page once for them:
  * see lib/try-demo.js.
  */
@@ -22,14 +23,18 @@ const ISOLATION_HEADERS = {
   'Cross-Origin-Embedder-Policy': 'credentialless',
 }
 
-/** The paths whose documents are isolated: the front page alone. */
-const ISOLATED_PATHS = ['/']
+/**
+ * The paths whose documents are isolated: the front page, and the page an
+ * editor places the Examples component on. A demo panel on any other page
+ * offers its demo in a new tab.
+ */
+const ISOLATED_PATHS = ['/', '/examples']
 
 /**
  * The isolation headers a response for a path is sent with.
  *
  * @param {string} pathname - The request's path, without its query string.
- * @returns {object} The headers by name, empty for every path but the front page.
+ * @returns {object} The headers by name, empty for a path that is not isolated.
  */
 const isolationHeaders = (pathname) => (ISOLATED_PATHS.includes(pathname) ? ISOLATION_HEADERS : {})
 

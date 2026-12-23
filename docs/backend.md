@@ -441,8 +441,25 @@ two differ.
 
 The front page's seven components are there. So are a page header and a
 section of formatted text under a heading, for a page of text, the MCP
-server's install tabs, the playground and a browser demo. The editor frames the front page itself. The front
+server's install tabs, the playground, a browser demo and the examples list. The editor frames the front page itself. The front
 page's own `/page/<id>` is not drawn: Drupal redirects it to `/`.
+
+The Examples component, `examples`, lists the Druxt example apps. Each
+example is a card, with a row for each Druxt line it is on. Two filters, by
+line and by UI framework, narrow the list. Its inputs are a heading and a
+text. The list is not an input. It comes from the examples registry, which
+reaches the site as one Nuxt Content document,
+`content/examples/registry.json`. An example added to the registry is listed
+with no change to the site or to the page. A build with no registry says
+that no examples are listed yet. `nuxt/lib/examples.js` reads the document,
+and is the one place that reads its fields.
+
+Run on a row shows that example in the page's demo panel, the one the
+Browser demo uses. A demo runs in the page only where the server isolates
+the page, which is `/` and `/examples`. Place the Examples component on a
+Canvas page with the alias `/examples`. On a page at another path, Run
+offers the example on StackBlitz in a new tab.
+[hosting.md](hosting.md#the-page-cache) has the headers.
 
 ### A Canvas page at a path of its own
 
@@ -457,6 +474,9 @@ headings.
 
 A Canvas page is also in the sitemap, `llms.txt`, the search index and the
 docs MCP server: `nuxt/lib/drupal-corpus.js` reads its headings and text.
+It reads what an editor wrote: each component's heading, lead and text
+inputs. The list the Examples component generates from the registry is left
+out of all four.
 
 Canvas's editor opens a page at its alias, and the front page at `/`. In a
 draft session the page's wrapper draws the editor's draft there, from

@@ -5,8 +5,10 @@
 
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 
 const { mergeSiteMenu } = await import('../nuxt/utils/menu.js')
+const { default: state } = await import('../nuxt/store/state.js')
 
 const drupal = (title, url, children = []) => ({ entity: { attributes: { title, url } }, children })
 const link = (text, to, children = []) => ({ component: 'NuxtLink', text, props: { to }, children })
@@ -75,5 +77,57 @@ describe('mergeSiteMenu', () => {
       merged.map((o) => o.props.to),
       ['/', '/modules', '/tutorials', '/api']
     )
+  })
+})
+
+describe("the site's own menu", () => {
+  const { menu } = state()
+  const pascal = (name) =>
+    name.replace(/(^|-)([a-z])/g, (match, dash, letter) => letter.toUpperCase())
+
+  test('has the examples page, after the modules', () => {
+    const at = menu.findIndex((item) => item.props.to === '/examples')
+    assert.equal(menu[at - 1].props.to, '/modules')
+    assert.deepEqual(menu[at], {
+      component: 'NuxtLink',
+      text: 'Examples',
+      icon: 'examples',
+      props: { to: '/examples' },
+      children: [],
+    })
+  })
+
+  test('every item has an icon the menu can draw', () => {
+    for (const { icon, text } of menu) {
+      const file = new URL(`../nuxt/components/app/icon/${pascal(icon)}.vue`, import.meta.url)
+      assert.ok(existsSync(file), `${text}: ${icon}`)
+    }
+  })
+
+  test('a section Drupal does not hold, as the examples page, follows Drupal sections with its icon', () => {
+    const merged = mergeSiteMenu(
+      [drupal('Tutorials', '/tutorials'), drupal('Modules', '/modules')],
+      menu
+    )
+    assert.deepEqual(
+      merged.slice(0, 4).map((item) => item.props.to),
+      ['/', '/tutorials', '/modules', '/how-to']
+    )
+    const examples = merged.find((item) => item.props.to === '/examples')
+    assert.equal(examples.icon, 'examples')
+    assert.equal(examples.text, 'Examples')
+  })
+
+  test('when Drupal lists the examples page, it is drawn once, where Drupal puts it', () => {
+    const merged = mergeSiteMenu(
+      [drupal('Examples', '/examples'), drupal('Modules', '/modules')],
+      menu
+    )
+    assert.deepEqual(
+      merged.slice(0, 3).map((item) => item.props.to),
+      ['/', '/examples', '/modules']
+    )
+    assert.equal(merged.filter((item) => item.props.to === '/examples').length, 1)
+    assert.equal(merged[1].icon, 'examples')
   })
 })

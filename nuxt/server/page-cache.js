@@ -306,8 +306,8 @@ const createHandler =
       return res.end('Bad Request')
     }
     const { pathname, search, searchParams } = url
-    // The front page is cross-origin isolated, stored copy or live render,
-    // for the demo it runs in a StackBlitz frame.
+    // A page that runs a demo in a StackBlitz frame is cross-origin
+    // isolated, stored copy or live render.
     for (const [name, value] of Object.entries(isolationHeaders(pathname))) res.setHeader(name, value)
     // An old URL, or a package subdomain: sent on before anything is served.
     const elsewhere = redirectFor(req.headers.host, pathname, search)

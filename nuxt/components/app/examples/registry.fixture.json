@@ -1,0 +1,161 @@
+{
+  "labels": {
+    "ui": {
+      "bootstrap": "Bootstrap",
+      "none": "No UI framework",
+      "tailwind": "Tailwind CSS"
+    },
+    "features": {
+      "client": "API client",
+      "editing": "Editing",
+      "multilingual": "Two languages",
+      "search": "Search",
+      "sign-in": "Sign in",
+      "site": "Whole site"
+    }
+  },
+  "lines": [
+    {
+      "druxt": "0.x",
+      "examples": [
+        {
+          "name": "sample-magazine",
+          "title": "Sample magazine",
+          "description": "Test data: a magazine as it was on the oldest line.",
+          "druxt": "0.x",
+          "renderer": "nuxt",
+          "rendererVersion": "2",
+          "ui": "bootstrap",
+          "preset": "sample",
+          "drupal": true,
+          "features": ["site", "multilingual", "search", "sign-in", "editing"],
+          "drupalOnly": ["sign-in", "editing"],
+          "links": {
+            "repository": "https://github.com/example-org/sample-magazine/tree/0.x",
+            "stackblitz": "https://stackblitz.com/github/example-org/sample-magazine/tree/0.x"
+          },
+          "stackblitz": {
+            "repo": "example-org/sample-magazine",
+            "branch": "0.x",
+            "file": "components/Teaser.vue",
+            "view": "both"
+          }
+        },
+        {
+          "name": "sample-script",
+          "title": "Sample script",
+          "description": "Test data: a script that reads Drupal, with no pages of its own.",
+          "druxt": "0.x",
+          "renderer": "node",
+          "rendererVersion": "22",
+          "ui": "none",
+          "preset": "sample",
+          "drupal": false,
+          "features": ["client"],
+          "drupalOnly": [],
+          "links": {
+            "repository": "https://github.com/example-org/sample-script/tree/0.x"
+          }
+        }
+      ]
+    },
+    {
+      "druxt": "2.0.x",
+      "examples": [
+        {
+          "name": "sample-magazine",
+          "title": "Sample magazine",
+          "description": "Test data: a magazine in two languages.",
+          "druxt": "2.0.x",
+          "renderer": "nuxt",
+          "rendererVersion": "4",
+          "ui": "tailwind",
+          "preset": "sample",
+          "drupal": true,
+          "features": ["site", "multilingual", "search", "sign-in", "editing"],
+          "drupalOnly": ["sign-in", "editing"],
+          "links": {
+            "repository": "https://github.com/example-org/sample-magazine/tree/2.0.x",
+            "stackblitz": "https://stackblitz.com/github/example-org/sample-magazine/tree/2.0.x",
+            "site": "https://sample-magazine.example.org"
+          },
+          "stackblitz": {
+            "repo": "example-org/sample-magazine",
+            "branch": "2.0.x"
+          },
+          "poster": "/images/umami-demo-poster.webp",
+          "posterWide": "/images/umami-demo-poster-wide.webp"
+        },
+        {
+          "name": "sample-magazine",
+          "title": "Sample magazine",
+          "description": "Test data: the oldest magazine, on a newer line.",
+          "druxt": "2.0.x-compat",
+          "renderer": "nuxt",
+          "rendererVersion": "2",
+          "ui": "bootstrap",
+          "preset": "sample",
+          "drupal": true,
+          "features": ["site", "search"],
+          "drupalOnly": [],
+          "links": {
+            "repository": "https://github.com/example-org/sample-magazine/tree/2.0.x-compat",
+            "stackblitz": "https://stackblitz.com/github/example-org/sample-magazine/tree/2.0.x-compat"
+          },
+          "stackblitz": {
+            "repo": "example-org/sample-magazine",
+            "branch": "2.0.x-compat"
+          }
+        },
+        {
+          "name": "sample-brochure",
+          "title": "Sample brochure",
+          "description": "Test data: a few pages, in a UI framework the labels do not name.",
+          "druxt": "2.0.x",
+          "renderer": "nuxt",
+          "rendererVersion": "4",
+          "ui": "sample-ui",
+          "preset": "sample",
+          "drupal": false,
+          "features": ["site", "sample-feature"],
+          "drupalOnly": [],
+          "links": {
+            "repository": "https://github.com/example-org/sample-brochure/tree/2.0.x",
+            "stackblitz": "https://stackblitz.com/github/example-org/sample-brochure/tree/2.0.x"
+          },
+          "stackblitz": {
+            "repo": "example-org/sample-brochure",
+            "branch": "2.0.x",
+            "view": "preview"
+          }
+        }
+      ]
+    },
+    {
+      "druxt": "1.0.x",
+      "examples": [
+        {
+          "name": "sample-magazine",
+          "title": "Sample magazine",
+          "description": "Test data: a magazine on the middle line.",
+          "druxt": "1.0.x",
+          "renderer": "nuxt",
+          "rendererVersion": "2",
+          "ui": "bootstrap",
+          "preset": "sample",
+          "drupal": true,
+          "features": ["site", "multilingual", "search", "sign-in", "editing"],
+          "drupalOnly": ["sign-in", "editing"],
+          "links": {
+            "repository": "https://github.com/example-org/sample-magazine/tree/1.0.x",
+            "stackblitz": "https://stackblitz.com/github/example-org/sample-magazine/tree/1.0.x"
+          },
+          "stackblitz": {
+            "repo": "example-org/sample-magazine",
+            "branch": "1.0.x"
+          }
+        }
+      ]
+    }
+  ]
+}

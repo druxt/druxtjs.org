@@ -31,6 +31,13 @@ export default () => ({
   },
   {
     component: 'NuxtLink',
+    text: 'Examples',
+    icon: 'examples',
+    props: { to: '/examples' },
+    children: [],
+  },
+  {
+    component: 'NuxtLink',
     text: 'Components',
     icon: 'components',
     props: { to: '/components' },

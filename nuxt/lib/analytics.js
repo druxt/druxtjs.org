@@ -353,7 +353,7 @@ export const startTryDemoEvent = (context) => ['start_try_demo', tryDemo(context
 
 /**
  * Build the event for a start that reloaded the page to isolate it: a reader
- * who reached the front page by client-side navigation.
+ * who reached a page that runs a demo by client-side navigation.
  *
  * @param {{ variant: string, demo: string, view: string }} context - The panel's variant, the demo's repository and its view.
  * @returns {Array} A two-element `[eventName, params]` pair.

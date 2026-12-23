@@ -1,0 +1,22 @@
+uuid: 7d3fbcc3-9ad7-4bdc-9194-ba65102cd198
+langcode: en
+status: true
+dependencies: {  }
+machineName: examples
+name: Examples
+type: external
+required: {  }
+props:
+  heading:
+    type: string
+    title: Heading
+    description: 'A heading over the list. The list is every example in the Druxt examples registry, with filters by Druxt line and UI framework. A reader runs an example in the page on the examples page, at /examples. On any other page Run offers it in a new tab on StackBlitz.'
+    examples:
+      - 'Run an example'
+  text:
+    type: string
+    title: Text
+    examples:
+      - 'Each example is a Druxt app on a mock Drupal. Run one in this tab, or open its code.'
+slots: {  }
+dataDependencies: {  }

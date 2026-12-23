@@ -1,0 +1,42 @@
+uuid: ff52816a-e10f-475a-8c3a-c0f7a4e87425
+langcode: en
+status: true
+dependencies:
+  config:
+    - canvas.js_component.examples
+active_version: 6a527f44d05c186e
+versioned_properties:
+  active:
+    settings:
+      prop_field_definitions:
+        heading:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 'Run an example'
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+        text:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value:
+            -
+              value: 'Each example is a Druxt app on a mock Drupal. Run one in this tab, or open its code.'
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+    fallback_metadata:
+      slot_definitions: {  }
+label: Examples
+id: js.examples
+provider: null
+source: js
+source_local_id: examples

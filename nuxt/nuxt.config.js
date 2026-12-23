@@ -233,9 +233,9 @@ export default {
     },
   },
 
-  // The front page's cross-origin isolation, for the development server and
-  // for the live render; the page cache's handler sends it on a stored copy.
-  // Storybook mounts this list too, so it gets none.
+  // Cross-origin isolation for the pages that run a demo, for the development
+  // server and for the live render; the page cache's handler sends it on a
+  // stored copy. Storybook mounts this list too, so it gets none.
   serverMiddleware: serverMiddleware(),
 
   modules: [

@@ -114,6 +114,7 @@ if ($frontend && getenv('CANVAS_SITE_URL')) {
       'url' => rtrim($frontend, '/'),
       'components' => [
         'js.action',
+        'js.examples',
         'js.feature',
         'js.features',
         'js.hero',

@@ -1,9 +1,10 @@
 <template>
-  <section class="border-t border-base-300 bg-base-200">
+  <section :class="inline ? null : 'border-t border-base-300 bg-base-200'">
     <!-- The text keeps the page's column. The demo under it is wider: nine
-         tenths of a window that is wider than the column. -->
-    <div class="px-6 py-20 grid gap-8" data-try-layout>
-      <div class="w-full max-w-5xl mx-auto flex flex-wrap items-end justify-between gap-x-12 gap-y-4" data-try-text>
+         tenths of a window that is wider than the column. Inside another
+         section the panel is drawn alone, as wide as that section. -->
+    <div :class="inline ? 'grid gap-8' : 'px-6 py-20 grid gap-8'" data-try-layout>
+      <div v-if="!inline" class="w-full max-w-5xl mx-auto flex flex-wrap items-end justify-between gap-x-12 gap-y-4" data-try-text>
         <div class="max-w-2xl">
           <h2 class="text-2xl font-semibold" v-text="heading" />
           <p v-if="text" class="mt-4 text-base-content/70" v-text="text" />
@@ -115,11 +116,15 @@ const FOCUSABLE = 'a[href], button:not([disabled]), iframe:not([inert]), [tabind
  * frame is never moved or made again and the demo does not restart.
  *
  * StackBlitz runs the frame only in a cross-origin isolated page, and only
- * the front page is sent isolated (server/isolation.js). A reader who reached
- * the front page by client-side navigation gets one reload, and the Start is
- * kept across it. On any other page Start fails at once, with a link that
- * opens the demo in a new tab. Each interaction is a GA4 event from
- * lib/analytics.js, sent through $track.
+ * the front page and the examples page are sent isolated
+ * (server/isolation.js). A reader who reached one of them by client-side
+ * navigation gets one reload, and the Start is kept across it. On any other
+ * page Start fails at once, with a link that opens the demo in a new tab.
+ * Each interaction is a GA4 event from lib/analytics.js, sent through $track.
+ *
+ * The examples list draws it inside its own section, for the example a
+ * reader picks: `project` is that example's demo, and `inline` leaves the
+ * band and the text to the section around it.
  */
 export default {
   props: {
@@ -130,6 +135,12 @@ export default {
     linkUrl: { type: String, default: '/' },
     repository: { type: String, default: undefined },
     branch: { type: String, default: undefined },
+    // A demo already described in full, as lib/try-demo.js's demoFrom()
+    // gives one, drawn in place of the repository and branch inputs.
+    project: { type: Object, default: undefined },
+    // Inside another component's section: the panel alone, with no band,
+    // padding or text of its own.
+    inline: { type: Boolean, default: false },
   },
 
   data: () => ({
@@ -145,7 +156,7 @@ export default {
   }),
 
   computed: {
-    demoProject: ({ repository, branch }) => demoFor({ repo: repository, branch }),
+    demoProject: ({ project, repository, branch }) => project || demoFor({ repo: repository, branch }),
     frameAllow: () => FRAME_ALLOW,
     overlay: ({ demo }) => demo.view === 'overlay',
     // The frame is in the page, so the panel is at its running height.
@@ -299,10 +310,10 @@ export default {
     },
 
     /**
-     * Starts the demo in an isolated page, in the section. The front page,
-     * reached by client-side navigation, reloads once to become isolated.
-     * Any other page is never isolated, and fails at once in the section with
-     * a link to a new tab.
+     * Starts the demo in an isolated page, in the section. A page the server
+     * isolates, reached by client-side navigation, reloads once to become
+     * isolated. Any other page is never isolated, and fails at once in the
+     * section with a link to a new tab.
      *
      * @param {boolean} [reloaded] - Whether this page is the reload a Start asked for.
      */

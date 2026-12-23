@@ -276,9 +276,11 @@ describe('what Start does', () => {
     assert.equal(m.startAction({ isolated: true, reloaded: false, isolable: false }), 'start')
   })
 
-  test('only the front page is isolated by the server', () => {
+  test('the front page and the examples page are isolated by the server, and no other page', () => {
     assert.equal(m.isolable('/'), true)
-    for (const path of ['/mcp', '/home', '/playground', '']) assert.equal(m.isolable(path), false)
+    assert.equal(m.isolable('/examples'), true)
+    for (const path of ['/mcp', '/home', '/playground', '/examples/umami', ''])
+      assert.equal(m.isolable(path), false)
   })
 
   test('the panel keeps the Start across the reload, naming its demo, and takes it back once', () => {
@@ -1304,6 +1306,157 @@ describe("the editor's inputs", () => {
   })
 })
 
+describe('a demo described in full', () => {
+  const described = {
+    repo: 'example-org/sample',
+    branch: '1.0.x',
+    file: 'components/Card.vue',
+    view: 'preview',
+    poster: '/images/sample.webp',
+    posterWide: 'https://sample.example.org/wide.webp',
+    title: 'Sample · Druxt 1.0.x',
+    description: 'Sample on Druxt 1.0.x',
+  }
+
+  test('has what it was described with, and the embed options every demo has', () => {
+    assert.deepEqual(m.demoFrom(described), { ...m.DEMO, ...described })
+    assert.equal(
+      m.embedUrl(m.demoFrom(described)),
+      'https://stackblitz.com/github/example-org/sample/tree/1.0.x?embed=1&file=components%2FCard.vue&view=preview&hideNavigation=1&corp=1'
+    )
+  })
+
+  test('with its repository alone, is named by it, on its own branch, with no file or poster', () => {
+    assert.deepEqual(m.demoFrom({ repo: ' example-org/sample ' }), {
+      ...m.DEMO,
+      repo: 'example-org/sample',
+      branch: undefined,
+      file: undefined,
+      poster: '',
+      posterWide: '',
+      title: 'example-org/sample',
+    })
+  })
+
+  test("takes nothing from the Umami demo but the embed's options", () => {
+    const umami = m.demoFrom({ repo: m.DEMO.repo, branch: '1.0.x' })
+    assert.equal(umami.file, undefined)
+    assert.equal(umami.poster, '')
+    assert.equal(umami.posterWide, '')
+    assert.equal(umami.title, m.DEMO.repo)
+  })
+
+  test('is none without a repository written as owner/name', () => {
+    for (const repo of [
+      undefined,
+      null,
+      '',
+      ' ',
+      7,
+      'sample',
+      'a/b/c',
+      'example-org/..',
+      './sample',
+    ])
+      assert.equal(m.demoFrom({ ...described, repo }), null, String(repo))
+    assert.equal(m.demoFrom(), null)
+    assert.equal(m.demoFrom(null), null)
+  })
+
+  test('is none on a branch that is not one, and never on another branch in its place', () => {
+    for (const branch of ['..', 'a/../b', 'a//b', '/a', 7, {}])
+      assert.equal(m.demoFrom({ ...described, branch }), null, String(branch))
+    for (const branch of [undefined, null, '', ' '])
+      assert.equal(m.demoFrom({ ...described, branch }).branch, undefined, String(branch))
+  })
+
+  test("a view StackBlitz does not have is the Umami demo's", () => {
+    for (const view of ['preview', 'editor', 'both'])
+      assert.equal(m.demoFrom({ ...described, view }).view, view)
+    for (const view of [undefined, '', 'sideways', 7])
+      assert.equal(m.demoFrom({ ...described, view }).view, m.DEMO.view, String(view))
+  })
+
+  test('a poster is a path on the site or a secure address', () => {
+    const poster = (value) => m.demoFrom({ ...described, poster: value, posterWide: value })
+    for (const value of ['/images/sample.webp', 'https://sample.example.org/poster.webp']) {
+      assert.equal(poster(value).poster, value)
+      assert.equal(poster(value).posterWide, value)
+    }
+    for (const value of [
+      'http://sample.example.org/poster.webp',
+      '//sample.example.org/poster.webp',
+      'javascript:alert(1)',
+      'data:image/png;base64,AAAA',
+      'poster.webp',
+      7,
+      null,
+      undefined,
+    ]) {
+      assert.equal(poster(value).poster, '', String(value))
+      assert.equal(poster(value).posterWide, '', String(value))
+    }
+  })
+
+  test('the panel draws it in place of the repository and branch inputs', async () => {
+    const html = await createRenderer().renderToString(
+      new Vue({
+        render: (h) =>
+          h(Placed, {
+            props: {
+              project: m.demoFrom(described),
+              repository: 'druxt/quickstart',
+              branch: 'develop',
+            },
+          }),
+      })
+    )
+    assert.match(html, /Sample · Druxt 1\.0\.x/)
+    assert.match(html, /Sample on Druxt 1\.0\.x, running in this tab/)
+    assert.doesNotMatch(html, /druxt\/quickstart/)
+    assert.deepEqual(requested(html), [described.posterWide, described.poster])
+    assert.deepEqual(links(html), [
+      [
+        'Open in StackBlitz',
+        'https://stackblitz.com/github/example-org/sample/tree/1.0.x?file=components%2FCard.vue',
+      ],
+      ['Source', 'https://github.com/example-org/sample/tree/1.0.x'],
+    ])
+  })
+
+  test('its Start is kept and taken back under its own repository and branch', () => {
+    const vm = new (Vue.extend(Placed))({ propsData: { project: m.demoFrom(described) } })
+    assert.equal(m.startValue(vm.demoProject), 'example-org/sample#1.0.x')
+    assert.equal(vm.demoContext.demo, 'example-org/sample')
+    vm.$destroy()
+  })
+})
+
+describe('the panel inside another section', () => {
+  const render = (propsData) =>
+    createRenderer().renderToString(new Vue({ render: (h) => h(Placed, { props: propsData }) }))
+
+  test('in a section of its own it has the band, the padding and the heading', async () => {
+    const html = await render({ heading: 'Built with Druxt' })
+    assert.match(html, /^<section [^>]*class="border-t border-base-300 bg-base-200">/)
+    assert.match(html, /<div data-try-layout="[^"]*" class="px-6 py-20 grid gap-8">/)
+    assert.match(html, /data-try-text/)
+    assert.match(html, /<h2[^>]*>Built with Druxt<\/h2>/)
+  })
+
+  test('inside another it is the panel alone: no band, no padding, no heading', async () => {
+    const html = await render({ inline: true, heading: 'Built with Druxt', text: 'Text' })
+    assert.doesNotMatch(html.slice(0, html.indexOf('>')), /class=/)
+    assert.match(html, /<div data-try-layout="[^"]*" class="grid gap-8">/)
+    assert.doesNotMatch(
+      html,
+      /data-try-text|<h2|Built with Druxt|border-t border-base-300 bg-base-200/
+    )
+    assert.match(html, /data-try-panel/)
+    assert.deepEqual(buttons(html), ['Start the demo'])
+  })
+})
+
 describe('the quickstart command', () => {
   test('has no demo of its own', () => {
     const vue = readFileSync(
@@ -1413,7 +1566,10 @@ describe('the Browser demo component', () => {
     assert.equal(example('link_url'), '/how-to/example-apps')
     assert.equal(example('repository'), m.DEMO.repo)
     assert.equal(example('branch'), m.DEMO.branch)
-    assert.match(yml, /where the server isolates the page, which is the front page/)
+    assert.match(
+      yml,
+      /where the server isolates the page, which is the front page, the examples page and any page reached from either without a reload/
+    )
   })
 
   test('with its examples, the demo on its poster under the heading, text and button', async () => {

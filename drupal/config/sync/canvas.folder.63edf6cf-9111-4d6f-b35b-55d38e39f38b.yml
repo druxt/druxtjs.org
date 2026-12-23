@@ -4,6 +4,7 @@ status: true
 dependencies:
   config:
     - canvas.component.js.action
+    - canvas.component.js.examples
     - canvas.component.js.feature
     - canvas.component.js.features
     - canvas.component.js.hero
@@ -23,6 +24,7 @@ configEntityTypeId: component
 weight: 0
 items:
   - js.action
+  - js.examples
   - js.feature
   - js.features
   - js.hero

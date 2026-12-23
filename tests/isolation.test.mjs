@@ -1,6 +1,6 @@
-// The front page's cross-origin isolation, which the Umami demo's StackBlitz
-// frame needs: the front page's document is sent with both headers, stored
-// or live, and no other response is.
+// The cross-origin isolation a demo's StackBlitz frame needs. The front page
+// and the examples page run a demo in the page, so each one's document is
+// sent with both headers, stored or live, and no other response is.
 //
 //   node --test "tests/*.test.mjs"
 
@@ -14,6 +14,7 @@ import path from 'node:path'
 
 const require = createRequire(import.meta.url)
 const {
+  ISOLATED_PATHS,
   isolationHeaders,
   isolationMiddleware,
   serverMiddleware,
@@ -22,7 +23,19 @@ const { createHandler, createPageCache } = require('../nuxt/server/page-cache.js
 
 const COOP = 'cross-origin-opener-policy'
 const COEP = 'cross-origin-embedder-policy'
-const OTHERS = ['/how-to', '/playground', '/modules', '/tutorials/getting-started', '/index', '//']
+const ISOLATED = ['/', '/examples']
+const OTHERS = [
+  '/how-to',
+  '/playground',
+  '/modules',
+  '/tutorials/getting-started',
+  '/index',
+  '//',
+  '/examples/umami',
+  '/examples.json',
+  '/how-to/examples',
+  '/Examples',
+]
 
 /**
  * Serves a request listener on a free port for the length of one callback.
@@ -60,19 +73,25 @@ const get = (url) =>
   })
 
 describe('the header rule', () => {
-  test('the front page is isolated, credentialless', () => {
-    assert.deepEqual(isolationHeaders('/'), {
-      'Cross-Origin-Opener-Policy': 'same-origin',
-      'Cross-Origin-Embedder-Policy': 'credentialless',
-    })
+  test('the pages that run a demo are the front page and the examples page', () => {
+    assert.deepEqual(ISOLATED_PATHS, ISOLATED)
   })
+
+  for (const pathname of ISOLATED) {
+    test(`${pathname} is isolated, credentialless`, () => {
+      assert.deepEqual(isolationHeaders(pathname), {
+        'Cross-Origin-Opener-Policy': 'same-origin',
+        'Cross-Origin-Embedder-Policy': 'credentialless',
+      })
+    })
+  }
 
   test('no other path is', () => {
     for (const pathname of [...OTHERS, '', '/_nuxt/app.js', '/jsonapi'])
       assert.deepEqual(isolationHeaders(pathname), {}, pathname)
   })
 
-  test("Nuxt's middleware sends it for the front page, with or without a query, and nowhere else", () => {
+  test("Nuxt's middleware sends it for those pages, with or without a query, and nowhere else", () => {
     const run = (url) => {
       const headers = {}
       let calls = 0
@@ -84,7 +103,14 @@ describe('the header rule', () => {
       assert.equal(calls, 1)
       return headers
     }
-    for (const url of ['/', '/?utm_source=x', '/#try'])
+    for (const url of [
+      '/',
+      '/?utm_source=x',
+      '/#try',
+      '/examples',
+      '/examples?ui=x',
+      '/examples#umami',
+    ])
       assert.equal(run(url)['Cross-Origin-Embedder-Policy'], 'credentialless', url)
     for (const url of OTHERS) assert.deepEqual(run(url), {}, url)
   })
@@ -119,7 +145,7 @@ describe('the configuration', () => {
 })
 
 describe('the page cache', () => {
-  test('a stored front page is sent isolated, and a stored other page is not', async () => {
+  test('a stored front page or examples page is sent isolated, and a stored other page is not', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'isolation-cache-'))
     const cache = createPageCache({
       dir,
@@ -127,6 +153,7 @@ describe('the page cache', () => {
       render: async (pathname) => ({ html: `<p>stored ${pathname}</p>` }),
     })
     await cache.store('/')
+    await cache.store('/examples')
     await cache.store('/how-to')
     const live = (req, res) => res.end(`<p>live ${req.url}</p>`)
     try {
@@ -140,6 +167,13 @@ describe('the page cache', () => {
         assert.equal(tagged.body, home.body)
         assert.equal(tagged.headers[COEP], 'credentialless')
 
+        const examples = await get(`${base}/examples`)
+        assert.equal(examples.headers['x-docs-cache'], 'HIT')
+        assert.match(examples.body, /stored \/examples/)
+        assert.equal(examples.headers[COOP], 'same-origin')
+        assert.equal(examples.headers[COEP], 'credentialless')
+        assert.equal((await get(`${base}/examples?utm_source=x`)).headers[COEP], 'credentialless')
+
         const other = await get(`${base}/how-to`)
         assert.equal(other.headers['x-docs-cache'], 'HIT')
         assert.equal(other.headers[COOP], undefined)
@@ -150,10 +184,14 @@ describe('the page cache', () => {
     }
   })
 
-  test('a live front page is sent isolated, and a live other page is not', async () => {
+  test('a live front page or examples page is sent isolated, and a live other page is not', async () => {
     const live = (req, res) => res.end('<p>live</p>')
     await withServer(createHandler({ cache: null, live }), async (base) => {
-      assert.equal((await get(`${base}/`)).headers[COEP], 'credentialless')
+      for (const pathname of ISOLATED) {
+        const page = await get(`${base}${pathname}`)
+        assert.equal(page.headers[COOP], 'same-origin', pathname)
+        assert.equal(page.headers[COEP], 'credentialless', pathname)
+      }
       for (const pathname of ['/how-to', '/playground', '/modules'])
         assert.equal((await get(`${base}${pathname}`)).headers[COEP], undefined, pathname)
     })

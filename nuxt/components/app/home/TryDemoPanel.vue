@@ -1,6 +1,8 @@
 <template>
-  <!-- Nothing here points off the site until the demo starts: the poster is
-       the site's own file, and the frame is mounted only once Start is pressed.
+  <!-- The Browser demo points nowhere off the site until the demo starts: its
+       poster is the site's own file, and the frame is mounted only once Start
+       is pressed. An example from the registry may keep its poster elsewhere,
+       and the examples list draws this panel only once a reader runs one.
        Lifted over the page, the same element turns into a dialog, with no
        element around the frame added or taken away, so the frame never reloads. -->
   <div
@@ -200,8 +202,8 @@ export default {
     // What runs, as the poster's headline begins: "A whole Druxt site,
     // running in this tab".
     description: { type: String, default: 'A whole Druxt site' },
-    // The site's own image behind the poster's text, none for a demo that
-    // has no image of its own.
+    // The image behind the poster's text: the site's own for the Umami
+    // demo, the registry's for an example, and none for a demo without one.
     poster: { type: String, default: '' },
     // The same in a wide window, none to show the one image at every width.
     posterWide: { type: String, default: '' },

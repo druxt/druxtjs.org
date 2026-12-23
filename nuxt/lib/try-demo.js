@@ -4,8 +4,9 @@
  *
  * Plain JavaScript with no Vue, so the state machine is tested on its own.
  * components/app/home/TryDemo.vue drives it for the Browser demo section an
- * editor places on a Canvas page, and components/app/home/TryDemoPanel.vue
- * draws each state.
+ * editor places on a Canvas page, and for the example a reader picks from
+ * the examples list, and components/app/home/TryDemoPanel.vue draws each
+ * state.
  *
  * The demo is a plain iframe on StackBlitz's embed address. What the page can
  * observe is the frame's own `load` event: StackBlitz's editor has loaded.
@@ -23,12 +24,12 @@
  * that opens it on StackBlitz in a tab of its own.
  *
  * StackBlitz runs the frame only inside a page that is cross-origin
- * isolated itself. server/isolation.js sends the front page with the headers
- * for that, and the frame asks StackBlitz for an isolated embed (`corp=1`).
- * A reader who reached the front page by client-side navigation is in a
- * document without them, so Start reloads the page once first: see
- * startAction(). On any other page the panel cannot be isolated, and Start
- * fails at once with a link that opens the demo in a new tab.
+ * isolated itself. server/isolation.js sends the front page and the examples
+ * page with the headers for that, and the frame asks StackBlitz for an
+ * isolated embed (`corp=1`). A reader who reached one of them by client-side
+ * navigation is in a document without them, so Start reloads the page once
+ * first: see startAction(). On any other page the panel cannot be isolated,
+ * and Start fails at once with a link that opens the demo in a new tab.
  */
 
 import { ISOLATED_PATHS } from '../server/isolation.js'
@@ -66,7 +67,8 @@ export const DEMO = {
   // embedded WebContainer project only on a page that is cross-origin
   // isolated itself (Cross-Origin-Opener-Policy and
   // Cross-Origin-Embedder-Policy), which server/isolation.js sends for the
-  // front page alone. Turn it off if that page can no longer be isolated.
+  // front page and the examples page. Turn it off if those pages can no
+  // longer be isolated.
   embed: true,
 }
 
@@ -110,6 +112,53 @@ export const demoFor = ({ repo, branch } = {}) => {
   // GitHub names a repository whatever its case.
   if (named.toLowerCase() === DEMO.repo.toLowerCase()) return { ...DEMO, branch: ref || DEMO.branch }
   return { ...DEMO, repo: named, branch: ref, file: undefined, poster: '', posterWide: '', title: named }
+}
+
+/** How StackBlitz's embed can show a project: its preview, its editor, or the two side by side. */
+const EMBED_VIEWS = ['preview', 'editor', 'both']
+
+/**
+ * A poster's address, when it is one the panel may draw: a path on the site,
+ * or a secure address elsewhere.
+ *
+ * @param {*} value - The address as it was given.
+ * @returns {string} The address, or nothing.
+ */
+const image = (value) => (typeof value === 'string' && /^(https:\/\/|\/(?!\/))/.test(value) ? value : '')
+
+/**
+ * The demo for a description that names all of it, as the examples registry
+ * describes each example: its repository and branch, the file its editor
+ * opens on, how the embed shows it, its poster images, and the title and
+ * description the panel shows. Nothing is taken from the Umami demo but the
+ * embed's own options.
+ *
+ * A description whose repository is not written as "owner/name", or whose
+ * branch has a `.` or `..` part, is no demo. It is never swapped for another
+ * repository or branch, because the panel would then run something other
+ * than what it was said to.
+ *
+ * @param {{ repo?: string, branch?: string, file?: string, view?: string, poster?: string, posterWide?: string, title?: string, description?: string }} [described] - The demo as it is described.
+ * @returns {object|null} The demo, shaped as DEMO, or null.
+ */
+export const demoFrom = (described) => {
+  const { repo, branch, file, view, poster, posterWide, title, description } = described || {}
+  const named = text(repo)
+  if (!named || !REPOSITORY.test(named) || dotted(named)) return null
+  const ref = text(branch)
+  if (branch != null && typeof branch !== 'string') return null
+  if (ref && dotted(ref)) return null
+  return {
+    ...DEMO,
+    repo: named,
+    branch: ref,
+    file: text(file),
+    view: EMBED_VIEWS.includes(view) ? view : DEMO.view,
+    poster: image(poster),
+    posterWide: image(posterWide),
+    title: text(title) || named,
+    description: text(description) || DEMO.description,
+  }
 }
 
 /**
@@ -168,7 +217,7 @@ export const keptStartAction = (kept, demo, now, place = 0, path = '/') => {
  * sends it the headers, by server/isolation.js.
  *
  * @param {string} pathname - The page's path.
- * @returns {boolean} True for the front page alone.
+ * @returns {boolean} True for the front page and the examples page.
  */
 export const isolable = (pathname) => ISOLATED_PATHS.includes(pathname)
 

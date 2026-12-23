@@ -173,21 +173,23 @@ that turns off the camera, microphone and location, plus HSTS when the request
 came over HTTPS. The site sends no `X-Frame-Options`, because Drupal's preview
 frames the site.
 
-The front page alone is also sent `Cross-Origin-Opener-Policy: same-origin`
-and `Cross-Origin-Embedder-Policy: credentialless`, stored copy or live
-render. Its demo runs in a StackBlitz frame, and StackBlitz runs one only in
-a page that is cross-origin isolated. `credentialless` lets a cross-origin
-image or script with no `Cross-Origin-Resource-Policy` header still load,
-without cookies. `nuxt/server/isolation.js` holds the rule.
+The front page and the examples page, `/examples`, are also sent
+`Cross-Origin-Opener-Policy: same-origin` and
+`Cross-Origin-Embedder-Policy: credentialless`, stored copy or live render.
+No other page is. Each runs a demo in a StackBlitz frame, and StackBlitz
+runs one only in a page that is cross-origin isolated. `credentialless` lets
+a cross-origin image or script with no `Cross-Origin-Resource-Policy` header
+still load, without cookies. `nuxt/server/isolation.js` holds the rule.
 
-The demo is the Browser demo Canvas component, `try-demo`. Its repository
-and branch are inputs, the Umami demo when left empty. Start runs the
-demo in the page, and Full window lifts it over the page. Only the front page is isolated. On any other
-page, Start shows the failed state at once, with a link that opens the demo
-on StackBlitz in a new tab. A reader who came to that page from the front
-page without a full load is still in an isolated document, and the demo
-starts there. To run a demo in the page somewhere else, add
-its path to `ISOLATED_PATHS`.
+The front page's demo is the Browser demo Canvas component, `try-demo`. Its
+repository and branch are inputs, the Umami demo when left empty. Start runs
+the demo in the page, and Full window lifts it over the page. The examples
+page's demo is whichever example a reader runs from the Examples component's
+list, in the same panel. On a page that is not isolated, Start shows the
+failed state at once, with a link that opens the demo on StackBlitz in a new
+tab. A reader who came to that page from an isolated one without a full load
+is still in an isolated document, and the demo starts there. To run a demo
+in the page somewhere else, add its path to `ISOLATED_PATHS`.
 
 Every environment except production also sends
 `X-Robots-Tag: noindex, nofollow`. The header is also sent on any
