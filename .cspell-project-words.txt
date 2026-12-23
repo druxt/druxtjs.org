@@ -63,6 +63,7 @@ nvmrc
 onecol
 opencode
 pathauto
+pbody
 phpcodesniffer
 phpize
 pidfile

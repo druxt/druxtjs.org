@@ -9,6 +9,10 @@ Druxt 1.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- A reader can collapse the documentation sidebar, which leaves a strip of icons 3.5rem wide. From 1024px wide, a button on the sidebar collapses it and expands it again, and the content column takes the width. The strip has an icon for each section, with the current section marked, and one for the search. The browser stores the choice, and the next page is drawn with it from the start.
+
 ### Fixed
 
 - Storybook starts again. Its image runs Node 24, as the site's image does, and the site's server middleware loads there. On Node 16 each request to Storybook failed, and the starting page stayed up.

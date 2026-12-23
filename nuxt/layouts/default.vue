@@ -188,21 +188,24 @@ export default {
 <style scoped>
 /* Plain CSS, because this Tailwind version does not convert the
    underscore-as-space in a multi-token arbitrary value such as
-   grid-cols-[17rem_minmax(0,1fr)]. */
+   grid-cols-[auto_minmax(0,1fr)].
+
+   The sidebar's column is `auto`: components/app/Sidebar.vue sets its own
+   width, 17rem or the 3.5rem strip, and the content column takes the rest. */
 @media (min-width: 1024px) {
   .docs-grid {
     display: grid;
-    grid-template-columns: 17rem minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
   }
 }
 
 @media (min-width: 1280px) {
   .docs-grid {
-    grid-template-columns: 17rem minmax(0, 1fr) 15rem;
+    grid-template-columns: auto minmax(0, 1fr) 15rem;
   }
 
   .docs-grid-wide {
-    grid-template-columns: 17rem minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
   }
 }
 </style>
