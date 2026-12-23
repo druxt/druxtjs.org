@@ -28,6 +28,7 @@ Druxt 1.0.0.
 
 ### Fixed
 
+- The header fits a window 1280 pixels wide. From that width it draws the section links in a row, and with the search box beside them the page scrolled sideways. Between 1280 and 1536 pixels the search is an icon.
 - Storybook starts again. Its image runs Node 24, as the site's image does, and the site's server middleware loads there. On Node 16 each request to Storybook failed, and the starting page stayed up.
 - Storybook shows its stories. The front page's cross-origin isolation headers also reached Storybook's own front page, and a browser refuses to load the story preview into an isolated page.
 - Storybook's memory use levels off while stories are opened. After a browser closed a story, Storybook's server kept that story's hot-reload stream and everything written to it, until the server ran out of memory.

@@ -25,10 +25,11 @@
 
       <div class="flex-1" />
 
-      <!-- Wide enough for the longest shortcut bubble, so the label truncates instead of pushing it out. -->
+      <!-- Wide enough for the longest shortcut bubble, so the label truncates instead of pushing it out.
+           From `xl` to `2xl` the section links take its place and the icon below stands in. -->
       <button
         type="button"
-        class="hidden sm:flex items-center gap-2 h-9 pl-3 pr-2 w-44 rounded-btn border border-base-300 bg-base-200 text-sm text-base-content/70 hover:border-primary hover:text-base-content transition-colors"
+        class="hidden sm:flex xl:hidden 2xl:flex items-center gap-2 h-9 pl-3 pr-2 w-44 rounded-btn border border-base-300 bg-base-200 text-sm text-base-content/70 hover:border-primary hover:text-base-content transition-colors"
         @click="$emit('open-search')"
       >
         <AppIconSearch class="w-4 h-4 flex-shrink-0" />
@@ -37,7 +38,7 @@
       </button>
       <button
         type="button"
-        class="sm:hidden btn btn-ghost btn-square btn-sm"
+        class="sm:hidden xl:inline-flex 2xl:hidden btn btn-ghost btn-square btn-sm"
         aria-label="Search"
         @click="$emit('open-search')"
       >
