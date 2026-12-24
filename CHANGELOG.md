@@ -9,6 +9,11 @@ Druxt 1.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- While a deploy builds the new frontend, the site serves the pages the previous build rendered, read only. Search and the playground come back once the new build is up, typically a minute or two later.
+- The MCP server, `llms.txt`, `llms-full.txt` and `sitemap.xml` answer during a deploy too, from a copy of the docs the previous build saved.
+
 ### Fixed
 
 - Storybook starts again. Its image runs Node 24, as the site's image does, and the site's server middleware loads there. On Node 16 each request to Storybook failed, and the starting page stayed up.
@@ -17,6 +22,10 @@ Druxt 1.0.0.
 - The start script logs the status code it gets from Storybook while it waits. It logged nothing when every response was an error.
 - Storybook leaves Canvas's editor to the site. With `CANVAS_SITE_URL` set, the handlers for Canvas's components and its draft sessions were mounted on Storybook's host as well.
 - The logo's story in Storybook draws the logo at the width the front page gives it. It filled the preview.
+- The MCP server keeps the last docs it read while Drupal is away. It answered every call with an error once its five-minute copy ran out.
+- A page keeps its stored copy when Drupal fails while the page is rendered again. The copy was deleted, so a page that came due while a deploy updated Drupal showed an error until Drupal was back.
+- A build that fails is tried again without a restart while the previous build's pages are being served. The container restarted, and every request made during the restart failed.
+- The old frontend answers for five more seconds after a deploy replaces it, so a request sent as the traffic moves isn't dropped.
 
 ### Security
 

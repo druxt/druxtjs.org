@@ -6,7 +6,16 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { existsSync, mkdtempSync, rmSync, utimesSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { brotliDecompressSync, gunzipSync } from 'node:zlib'
@@ -34,7 +43,10 @@ const {
   serviceRoute,
   waitForBackend,
 } = require('../nuxt/server/backend.js')
+const { buildUntilUp } = require('../nuxt/server/build.js')
 const { PAGE, createStartingHandler } = require('../nuxt/server/starting.js')
+const { createSnapshots, readSnapshot, stripScripts } = require('../nuxt/server/snapshot.js')
+const { createDocsServices } = require('../nuxt/server/docs-services.js')
 const { HINT } = require('../nuxt/lib/entity-operations.js')
 
 // Serve a request listener on a free port for the length of one callback.
@@ -236,6 +248,34 @@ describe('createPageCache', () => {
         'cache: /gone not stored: 404',
         'cache: /moved not stored: redirect',
       ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('keeps a page, and its compressed copies, while the backend is failing', async () => {
+    const dir = tempDir()
+    try {
+      let result = { html: 'good' }
+      const lines = []
+      const cache = createPageCache({
+        dir,
+        ttl: 60000,
+        render: async () => result,
+        log: (line) => lines.push(line),
+      })
+      await cache.store('/a')
+      for (const statusCode of [500, 502, 503, 504]) {
+        result = { html: 'error page', error: { statusCode } }
+        assert.equal(await cache.store('/a'), null)
+        const page = await cache.read('/a')
+        assert.equal(String(page && page.body), 'good', `the page is kept after a ${statusCode}`)
+        assert.ok(existsSync(`${cache.fileFor('/a')}.br`))
+        assert.ok(existsSync(`${cache.fileFor('/a')}.gz`))
+        assert.equal(lines.at(-1), `cache: /a not stored: ${statusCode}`)
+      }
+      assert.equal(await cache.store('/never-stored'), null)
+      assert.equal(existsSync(cache.fileFor('/never-stored')), false)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -1362,5 +1402,370 @@ describe('starting page', () => {
       assert.ok(html.includes(words), words)
     }
     assert.equal(/<(?:script|link|img)[^>]+(?:src|href)=/.test(html), false)
+  })
+})
+
+describe('snapshot of the last build', () => {
+  const PAGE_HTML = [
+    '<!doctype html><html><head>',
+    '<link rel="stylesheet" href="/_nuxt/css/site.css">',
+    '<link rel="preload" href="/_nuxt/app.js" as="script">',
+    '<script type="application/ld+json">{"@type":"WebSite"}</script>',
+    '</head><body><a href="/guide">Guide</a>',
+    '<script>window.__NUXT__={}</script><script src="/_nuxt/app.js" defer></script>',
+    '</body></html>',
+  ].join('')
+
+  // A page cache and a build's client assets, as a running build has them.
+  const source = () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'snapshot-source-'))
+    const pagesDir = path.join(dir, 'pages')
+    const clientDir = path.join(dir, 'client')
+    for (const route of ['', 'guide']) {
+      mkdirSync(path.join(pagesDir, route), { recursive: true })
+      writeFileSync(path.join(pagesDir, route, 'index.html'), PAGE_HTML)
+      writeFileSync(path.join(pagesDir, route, 'index.html.br'), 'compressed')
+    }
+    mkdirSync(path.join(clientDir, 'css'), { recursive: true })
+    writeFileSync(path.join(clientDir, 'css', 'site.css'), 'body{color:red}')
+    writeFileSync(path.join(clientDir, 'app.js'), 'run()')
+    return { dir, pagesDir, clientDir }
+  }
+
+  test('strips the scripts and keeps the structured data', () => {
+    const html = stripScripts(PAGE_HTML)
+    assert.equal(/<script(?![^>]*ld\+json)/.test(html), false)
+    assert.equal(html.includes('app.js'), false)
+    assert.ok(html.includes('application/ld+json'))
+    assert.ok(html.includes('/_nuxt/css/site.css'))
+    assert.ok(html.includes('<a href="/guide">Guide</a>'))
+  })
+
+  test('keeps the pages and the stylesheets, and only complete copies', async () => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    let clock = 1000
+    const snapshots = createSnapshots({ root, now: () => clock })
+    try {
+      assert.equal(readSnapshot({ root }), null, 'nothing to read before a snapshot')
+
+      const first = await snapshots.publish({ pagesDir, clientDir, revision: 'abc123' })
+      assert.equal(path.basename(first), '1000')
+      assert.deepEqual(JSON.parse(readFileSync(path.join(first, 'READY'), 'utf8')).pages, 2)
+      assert.equal(existsSync(path.join(first, '_nuxt', 'app.js')), false, 'no scripts')
+      assert.equal(
+        existsSync(path.join(first, 'pages', 'index.html.br')),
+        false,
+        'plain copies only'
+      )
+
+      // An unfinished copy is never read, whatever its name.
+      mkdirSync(path.join(root, '5000', 'pages'), { recursive: true })
+      writeFileSync(path.join(root, '5000', 'pages', 'index.html'), 'half')
+      const reader = readSnapshot({ root })
+      assert.equal(reader.dir, first)
+
+      assert.equal(reader.page('/').toString(), stripScripts(PAGE_HTML))
+      assert.ok(reader.page('/guide'))
+      assert.equal(reader.page('/missing'), null)
+      assert.equal(reader.page('/../../etc/passwd'), null)
+      assert.deepEqual(reader.asset('/_nuxt/css/site.css'), {
+        body: Buffer.from('body{color:red}'),
+        type: 'text/css; charset=utf-8',
+      })
+      assert.equal(reader.asset('/_nuxt/app.js'), null)
+      assert.equal(reader.asset('/_nuxt/../pages/index.html'), null)
+      assert.equal(reader.asset('/elsewhere/site.css'), null)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('keeps the newest two, and reads the newest', async () => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    let clock = 1000
+    const snapshots = createSnapshots({ root, now: () => clock })
+    try {
+      for (const at of [1000, 2000, 3000]) {
+        clock = at
+        await snapshots.publish({ pagesDir, clientDir })
+      }
+      assert.deepEqual(readdirSync(root).sort(), ['2000', '3000'])
+      assert.equal(path.basename(readSnapshot({ root }).dir), '3000')
+      // A root given relative to the working directory reads the same.
+      assert.ok(readSnapshot({ root: path.relative(process.cwd(), root) }).page('/guide'))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('removes an unfinished copy once it is too old to be one still being written', async () => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    const hour = 60 * 60 * 1000
+    try {
+      for (const at of [hour, 9 * hour])
+        mkdirSync(path.join(root, `.partial-${at}-1`), { recursive: true })
+      await createSnapshots({ root, now: () => 9 * hour + 1000 }).publish({ pagesDir, clientDir })
+      assert.deepEqual(readdirSync(root).sort(), [
+        `.partial-${9 * hour}-1`,
+        String(9 * hour + 1000),
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('a copy that is removed while it is written is never taken as complete', async (t) => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    const lines = []
+    const files = require('fs').promises
+    const copyFile = files.copyFile
+    // Another server cleans up between the pages and the assets.
+    t.mock.method(files, 'copyFile', async (from, to) => {
+      for (const name of readdirSync(root)) rmSync(path.join(root, name), { recursive: true })
+      mkdirSync(path.dirname(to), { recursive: true })
+      return copyFile.call(files, from, to)
+    })
+    try {
+      const snapshots = createSnapshots({ root, log: (line) => lines.push(line) })
+      assert.equal(await snapshots.publish({ pagesDir, clientDir }), null)
+      assert.equal(readSnapshot({ root }), null)
+      assert.deepEqual(readdirSync(root), [])
+      assert.match(lines.join(), /not kept/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('a copy that is still being removed is never taken as complete', async (t) => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    const files = require('fs').promises
+    const { copyFile, rm } = files
+    const hour = 60 * 60 * 1000
+    // The removal has taken one page and nothing else yet.
+    const removal = t.mock.method(files, 'rm', async (target) =>
+      rmSync(path.join(target, 'pages', 'index.html'), { force: true })
+    )
+    let paused = false
+    t.mock.method(files, 'copyFile', async (from, to) => {
+      if (!paused) {
+        // Two hours pass here, and another server cleans up.
+        paused = true
+        const other = createSnapshots({ root, now: () => 3 * hour })
+        assert.ok(await other.publish({ pagesDir, clientDir }))
+        assert.equal(removal.mock.callCount(), 1)
+        mkdirSync(path.dirname(to), { recursive: true })
+      }
+      return copyFile.call(files, from, to)
+    })
+    try {
+      const slow = createSnapshots({ root, now: () => hour })
+      assert.equal(await slow.publish({ pagesDir, clientDir }), null)
+      assert.equal(existsSync(path.join(root, String(hour))), false)
+      assert.equal(path.basename(readSnapshot({ root }).dir), String(3 * hour))
+
+      // What an interrupted removal left goes with the next cleanup.
+      removal.mock.mockImplementation(rm)
+      await createSnapshots({ root, now: () => 5 * hour }).publish({ pagesDir, clientDir })
+      assert.deepEqual(readdirSync(root).sort(), [String(3 * hour), String(5 * hour)].sort())
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('keeps nothing before any page is rendered', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'snapshot-empty-'))
+    const lines = []
+    try {
+      const snapshots = createSnapshots({
+        root: path.join(dir, 'snapshots'),
+        log: (line) => lines.push(line),
+      })
+      assert.equal(
+        await snapshots.publish({
+          pagesDir: path.join(dir, 'none'),
+          clientDir: path.join(dir, 'none'),
+        }),
+        null
+      )
+      assert.equal(existsSync(path.join(dir, 'snapshots')), false)
+      assert.match(lines.join(), /no rendered pages/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('the starting phase serves the snapshot where it has a page', async () => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    try {
+      await createSnapshots({ root }).publish({ pagesDir, clientDir })
+      const state = { phase: 'building', since: '2026-12-17T00:00:00.000Z' }
+      const staticDir = path.join(dir, 'static')
+      mkdirSync(staticDir)
+      writeFileSync(path.join(staticDir, 'icon.png'), 'png')
+      writeFileSync(path.join(staticDir, 'notes.md'), 'not an asset')
+      const handler = createStartingHandler(state, {
+        headers: { Link: LLMS_LINK },
+        snapshot: readSnapshot({ root, staticDir }),
+      })
+      await withServer(handler, async (base) => {
+        const page = await request(`${base}/guide`)
+        assert.equal(page.status, 200)
+        assert.equal(page.headers['x-docs-cache'], 'SNAPSHOT')
+        assert.equal(page.headers['cache-control'], 'no-store')
+        assert.equal(page.headers.link, LLMS_LINK)
+        assert.equal(page.body.includes('app.js'), false)
+
+        const css = await request(`${base}/_nuxt/css/site.css`)
+        assert.equal(css.status, 200)
+        assert.equal(css.headers['content-type'], 'text/css; charset=utf-8')
+
+        // The image's own static files, which a page links to.
+        const icon = await request(`${base}/icon.png`)
+        assert.equal(icon.status, 200)
+        assert.equal(icon.headers['content-type'], 'image/png')
+
+        // What the snapshot lacks gets the starting page, as before.
+        for (const target of [
+          '/missing',
+          '/_nuxt/app.js',
+          '/notes.md',
+          '/../snapshots/1000/READY',
+        ]) {
+          assert.equal((await request(`${base}${target}`)).status, 503, target)
+        }
+        assert.equal((await request(`${base}/guide`, { method: 'POST' })).status, 503)
+        assert.equal((await request(`${base}/__status`)).status, 200)
+        assert.equal((await request(`${base}/guide`, { method: 'HEAD' })).body, '')
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  // The docs list goes with the pages, so what needs only the list answers
+  // from the moment the new pod takes the port.
+  test('the starting phase answers /mcp and the indexes from the saved docs', async () => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    const docs = [
+      {
+        route: '/how-to/proxy',
+        title: 'Proxy',
+        description: 'Proxy Drupal.',
+        section: 'how-to',
+        content: 'Set up the proxy.',
+      },
+    ]
+    try {
+      await createSnapshots({ root }).publish({ pagesDir, clientDir, docs })
+      const snapshot = readSnapshot({ root })
+      assert.deepEqual(await snapshot.docs(), docs)
+      const origin = 'https://example.test'
+      const services = createDocsServices({ corpus: snapshot.docs, origin })
+      const state = { phase: 'building', since: '2026-12-17T00:00:00.000Z' }
+      const headers = { Link: LLMS_LINK }
+      await withServer(
+        createStartingHandler(state, { headers, snapshot, services }),
+        async (base) => {
+          const call = await fetch(`${base}/mcp`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'tools/call',
+              params: { name: 'get_doc', arguments: { path: '/how-to/proxy' } },
+            }),
+          })
+          assert.equal(call.status, 200)
+          assert.equal(call.headers.get('link'), LLMS_LINK)
+          assert.match(JSON.stringify(await call.json()), /Set up the proxy/)
+          assert.match((await request(`${base}/llms.txt`)).body, /how-to\/proxy/)
+          assert.match((await request(`${base}/sitemap.xml`)).body, /how-to\/proxy/)
+          assert.equal((await request(`${base}/mcp/server-card`)).status, 200)
+          // A browser's GET is for the page at the same path, not the server.
+          assert.equal((await request(`${base}/mcp`)).status, 503)
+        }
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('reads the saved docs again after a read fails', async () => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    const docs = [{ route: '/how-to/proxy' }]
+    try {
+      const copy = await createSnapshots({ root }).publish({ pagesDir, clientDir, docs })
+      const snapshot = readSnapshot({ root })
+      const file = path.join(copy, 'docs.json')
+      const saved = readFileSync(file)
+      rmSync(file)
+      await assert.rejects(snapshot.docs())
+      writeFileSync(file, saved)
+      assert.deepEqual(await snapshot.docs(), docs)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('a copy from before the docs were saved has none', async () => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    try {
+      await createSnapshots({ root }).publish({ pagesDir, clientDir })
+      assert.equal(readSnapshot({ root }).docs, null)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('buildUntilUp', () => {
+  const attempts = (failures) => {
+    const calls = []
+    return {
+      calls,
+      wait: async () => calls.push('wait'),
+      build: async () => {
+        calls.push('build')
+        if (calls.filter((call) => call === 'build').length <= failures)
+          throw new Error('nuxt build exited with 1')
+      },
+    }
+  }
+
+  test('waits for Drupal again and builds again while there are pages to serve', async () => {
+    const { calls, wait, build } = attempts(2)
+    const lines = []
+    await buildUntilUp({ wait, build, retry: true, delay: 0, log: (line) => lines.push(line) })
+    assert.deepEqual(calls, ['wait', 'build', 'wait', 'build', 'wait', 'build'])
+    assert.deepEqual(lines, [
+      'the build failed, trying again in 0s: nuxt build exited with 1',
+      'the build failed, trying again in 0s: nuxt build exited with 1',
+    ])
+  })
+
+  test('pauses between attempts', async () => {
+    const { wait, build } = attempts(1)
+    const started = Date.now()
+    await buildUntilUp({ wait, build, retry: true, delay: 60 })
+    assert.ok(Date.now() - started >= 55)
+  })
+
+  test('gives up on the first failure when there is nothing to serve', async () => {
+    const { calls, wait, build } = attempts(1)
+    await assert.rejects(
+      buildUntilUp({ wait, build, retry: false, delay: 0 }),
+      /nuxt build exited with 1/
+    )
+    assert.deepEqual(calls, ['wait', 'build'])
   })
 })
