@@ -9,6 +9,13 @@ Druxt 1.0.0.
 
 ## [Unreleased]
 
+<!-- A released entry keeps the words it was reviewed with, so a newer rule
+in the prose lint does not rewrite the record. Vale reads the Unreleased
+section only. -->
+<!-- vale off -->
+
+## [0.25.0] - 2026-12-25
+
 ### Added
 
 - While a deploy builds the new frontend, the site serves the pages the previous build rendered, read only. Search and the playground come back once the new build is up, typically a minute or two later.
@@ -32,11 +39,6 @@ Druxt 1.0.0.
 
 - http-proxy-middleware moves to 2.0.12 for a security advisory. A client that asked the frontend for a WebSocket and then reset the connection stopped the server.
 - ws moves to 7.5.16 for a security advisory. Nuxt Content loads it on the server, and a client that kept sending pings without reading the answers could use up its memory.
-
-<!-- A released entry keeps the words it was reviewed with, so a newer rule
-in the prose lint does not rewrite the record. Vale reads the Unreleased
-section only. -->
-<!-- vale off -->
 
 ## [0.24.1] - 2026-12-22
 
