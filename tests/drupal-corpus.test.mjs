@@ -596,6 +596,51 @@ describe('artefacts', () => {
     assert.deepEqual(await routes(), ['/page-3'])
   })
 
+  test('every caller waiting on a read that fails gets the last good corpus', async () => {
+    let fail = false
+    const artefacts = serve({
+      ttl: 20,
+      fetchDocs: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        if (fail) throw new Error('Drupal is down')
+        return corpusOf(['/how-to/proxy'])
+      },
+    })
+    await artefacts.corpus()
+    fail = true
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    const answers = await Promise.all([artefacts.corpus(), artefacts.corpus()])
+    assert.deepEqual(
+      answers.map((docs) => docs.map((doc) => doc.route)),
+      [['/how-to/proxy'], ['/how-to/proxy']]
+    )
+  })
+
+  test('an index built from the last good corpus is rebuilt once Drupal answers', async () => {
+    let reads = 0
+    let fail = false
+    const artefacts = serve({
+      ttl: 300,
+      retry: 40,
+      fetchDocs: async () => {
+        reads += 1
+        if (fail) throw new Error('Drupal is down')
+        return corpusOf([`/page-${reads}`])
+      },
+    })
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    const handler = createHandler({ cache: null, artefacts, live: (req, res) => res.end() })
+    await withServer(handler, async (base) => {
+      assert.match((await get(`${base}/sitemap.xml`)).body, /page-1/)
+      fail = true
+      await wait(320)
+      assert.match((await get(`${base}/sitemap.xml`)).body, /page-1/)
+      fail = false
+      await wait(60)
+      assert.match((await get(`${base}/sitemap.xml`)).body, /page-3/)
+    })
+  })
+
   // The defect this guards: the fetcher used to swallow a Drupal failure and
   // answer with an empty list, which the cache then held as a good corpus.
   // The two are wired together here rather than with an injected stub, so a

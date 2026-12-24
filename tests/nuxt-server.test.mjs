@@ -1500,6 +1500,23 @@ describe('snapshot of the last build', () => {
     }
   })
 
+  test('removes an unfinished copy once it is too old to be one still being written', async () => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    const hour = 60 * 60 * 1000
+    try {
+      for (const at of [hour, 9 * hour])
+        mkdirSync(path.join(root, `.partial-${at}-1`), { recursive: true })
+      await createSnapshots({ root, now: () => 9 * hour + 1000 }).publish({ pagesDir, clientDir })
+      assert.deepEqual(readdirSync(root).sort(), [
+        `.partial-${9 * hour}-1`,
+        String(9 * hour + 1000),
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test('keeps nothing before any page is rendered', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'snapshot-empty-'))
     const lines = []
@@ -1616,6 +1633,24 @@ describe('snapshot of the last build', () => {
           assert.equal((await request(`${base}/mcp`)).status, 503)
         }
       )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('reads the saved docs again after a read fails', async () => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    const docs = [{ route: '/how-to/proxy' }]
+    try {
+      const copy = await createSnapshots({ root }).publish({ pagesDir, clientDir, docs })
+      const snapshot = readSnapshot({ root })
+      const file = path.join(copy, 'docs.json')
+      const saved = readFileSync(file)
+      rmSync(file)
+      await assert.rejects(snapshot.docs())
+      writeFileSync(file, saved)
+      assert.deepEqual(await snapshot.docs(), docs)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

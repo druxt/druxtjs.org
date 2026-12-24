@@ -30,6 +30,9 @@ const READY = 'READY'
 // The docs pages `/mcp` and the indexes are answered from.
 const DOCS = 'docs.json'
 
+// How old an unfinished snapshot is before it is taken as abandoned, in milliseconds.
+const ABANDONED = 60 * 60 * 1000
+
 // Scripts are what the snapshot leaves out. Structured data stays: it is
 // read by search engines, not run.
 const SCRIPT = /<script\b(?![^>]*\btype=["']?application\/ld\+json)[^>]*>[\s\S]*?<\/script>/gi
@@ -176,15 +179,15 @@ const createSnapshots = ({ root, keep = 2, now = Date.now, log = () => {} }) => 
     }
   }
 
-  // The newest complete snapshots stay. So does anything newer than the
-  // newest, which another pod may be writing.
+  // The newest complete snapshots stay. So does an unfinished one until it is
+  // an hour old: this pod or another may still be writing it.
   const prune = async () => {
     const kept = new Set(complete(root).slice(0, keep))
     const newest = Math.max(0, ...[...kept].map(Number))
     const names = await fs.promises.readdir(root).catch(() => [])
     for (const name of names) {
       const partial = /^\.partial-(\d+)-/.exec(name)
-      const old = STAMP.test(name) ? !kept.has(name) && Number(name) < newest : partial && Number(partial[1]) < newest
+      const old = STAMP.test(name) ? !kept.has(name) && Number(name) < newest : partial && Number(partial[1]) < now() - ABANDONED
       if (old) await fs.promises.rm(path.join(root, name), { recursive: true, force: true }).catch(() => {})
     }
   }
@@ -252,7 +255,16 @@ const readSnapshot = ({ root, staticDir = null }) => {
   const docsFile = path.join(dir, DOCS)
   const docs = fs.existsSync(docsFile)
     ? () => {
-        reading = reading || fs.promises.readFile(docsFile, 'utf8').then(JSON.parse)
+        reading =
+          reading ||
+          fs.promises
+            .readFile(docsFile, 'utf8')
+            .then(JSON.parse)
+            .catch((error) => {
+              // Read again on the next request.
+              reading = null
+              throw error
+            })
         return reading
       }
     : null

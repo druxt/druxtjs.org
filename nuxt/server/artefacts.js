@@ -70,33 +70,39 @@ const createArtefacts = ({
   let building = null
   let corpusHeld = null
 
-  // One corpus read serves every artefact for the length of the time to
-  // live. Without this a cold start queries Drupal for the whole corpus
-  // three times, once per artefact, and concurrent crawlers multiply it.
-  const corpus = async () => {
-    if (corpusHeld && Date.now() - corpusHeld.at < ttl) return corpusHeld.docs
-    if (building) return building
-    building = (async () => {
-      if (readCorpus) {
-        corpusHeld = { docs: await readCorpus(), at: Date.now() }
-        return corpusHeld.docs
-      }
-      const generated = readGenerated(contentDir)
-      const authored = await fetchDocs(baseUrl, { log })
-      const merged = mergeCorpus(authored, generated)
-      log(`artefacts: ${authored.length} authored and ${generated.length} generated pages, ${merged.length} merged`)
-      corpusHeld = { docs: merged, at: Date.now() }
-      return merged
-    })()
+  const load = async () => {
+    if (readCorpus) return readCorpus()
+    const generated = readGenerated(contentDir)
+    const authored = await fetchDocs(baseUrl, { log })
+    const merged = mergeCorpus(authored, generated)
+    log(`artefacts: ${authored.length} authored and ${generated.length} generated pages, ${merged.length} merged`)
+    return merged
+  }
+
+  const read = async () => {
     try {
-      return await building
+      corpusHeld = { docs: await load(), at: Date.now() }
     } catch (error) {
       // The last good list, while Drupal is away: `/mcp` reads this on every
       // call, and an old page beats none. Tried again after `retry`.
       if (!corpusHeld) throw error
       log(`artefacts: keeping the last pages read: ${error.message}`)
       corpusHeld.at = Date.now() - ttl + retry
-      return corpusHeld.docs
+    }
+    return corpusHeld.docs
+  }
+
+  // One corpus read serves every artefact for the length of the time to
+  // live. Without this a cold start queries Drupal for the whole corpus
+  // three times, once per artefact, and concurrent crawlers multiply it.
+  const corpus = async () => {
+    if (corpusHeld && Date.now() - corpusHeld.at < ttl) return corpusHeld.docs
+    if (building) return building
+    // Shared, the fallback included, so every caller waiting on a read that
+    // fails gets the same answer.
+    building = read()
+    try {
+      return await building
     } finally {
       building = null
     }
@@ -122,7 +128,9 @@ const createArtefacts = ({
     // the file with one page misread still beats no file.
     const problems = check ? check(docs, body) : []
     if (problems.length) log(`artefacts: ${pathname} outline broken: ${problems.join('; ')}`)
-    held.set(pathname, { body, at: Date.now() })
+    // As old as the pages it is built from, so an index built while Drupal is
+    // away is built again as soon as they are.
+    held.set(pathname, { body, at: corpusHeld.at })
     return body
   }
 
