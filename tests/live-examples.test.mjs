@@ -5,6 +5,7 @@
 
 import { describe, test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 const m = await import('../nuxt/utils/live-examples.js')
 
@@ -504,5 +505,12 @@ describe('a component or module named in a link', () => {
   test('is not a module when it wraps one', () => {
     assert.equal(m.isComponent('Druxt'), true)
     assert.equal(m.isModule('Druxt'), false)
+  })
+})
+
+describe('the Try it card on a module page', () => {
+  test('is a new card for each package, so none carries over to the next module', () => {
+    const page = readFileSync(new URL('../nuxt/pages/modules/_.vue', import.meta.url), 'utf8')
+    assert.match(page, /<DruxtExample :key="pkg" :pkg="pkg" \/>/)
   })
 })
