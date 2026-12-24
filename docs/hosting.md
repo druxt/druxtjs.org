@@ -138,6 +138,10 @@ playground and anything else that runs in the browser waits for the new
 build. Without a volume, or before any build has left a copy, every request
 gets the starting page, as before.
 
+If the build fails, the server keeps answering from the copy and builds again
+after `START_FAIL_GRACE`. Without a copy it exits, and Lagoon starts a new
+container. The log says `the build failed, trying again` each time.
+
 The old container keeps answering for `DOCS_STOP_DELAY` seconds after Lagoon
 tells it to stop. Lagoon still sends it requests until the route has moved.
 
@@ -170,6 +174,10 @@ once. The
 generated pages refresh once their stored copy is older than the time to
 live: the next request gets the old copy and renders the new one.
 
+When a page renders with a server error, its last copy stays, so readers don't
+see an error while Drupal restarts. The copy goes when the page is gone or has
+moved.
+
 | Variable                 | Default                        | What it does                                                 |
 | ------------------------ | ------------------------------ | ------------------------------------------------------------ |
 | `DRUXT_BASE_URL`         | `http://nginx:8080`            | The Drupal URL the server requests                           |
@@ -180,7 +188,7 @@ live: the next request gets the old copy and renders the new one.
 | `DOCS_WARM`              | On                             | `0` skips rendering every page at start and after a clear    |
 | `DOCS_WARM_DELAY`        | `5`                            | Seconds after a clear before the pages render again          |
 | `DOCS_WARM_TIMEOUT`      | `120`                          | Seconds the first render may hold the starting page          |
-| `START_FAIL_GRACE`       | `30`                           | Seconds the failed page shows before the container exits     |
+| `START_FAIL_GRACE`       | `30`                           | Seconds between a failed build and the next try, or the exit |
 | `DOCS_SNAPSHOT_DIR`      | `/app/.snapshots` in the image | Where the copies for the next build go; empty turns them off |
 | `DOCS_SNAPSHOT_INTERVAL` | `900`                          | Seconds between copies                                       |
 | `DOCS_STOP_DELAY`        | `5`                            | Seconds the old container answers after it is told to stop   |

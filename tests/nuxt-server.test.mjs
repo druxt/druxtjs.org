@@ -43,6 +43,7 @@ const {
   serviceRoute,
   waitForBackend,
 } = require('../nuxt/server/backend.js')
+const { buildUntilUp } = require('../nuxt/server/build.js')
 const { PAGE, createStartingHandler } = require('../nuxt/server/starting.js')
 const { createSnapshots, readSnapshot, stripScripts } = require('../nuxt/server/snapshot.js')
 const { createDocsServices } = require('../nuxt/server/docs-services.js')
@@ -247,6 +248,34 @@ describe('createPageCache', () => {
         'cache: /gone not stored: 404',
         'cache: /moved not stored: redirect',
       ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('keeps a page, and its compressed copies, while the backend is failing', async () => {
+    const dir = tempDir()
+    try {
+      let result = { html: 'good' }
+      const lines = []
+      const cache = createPageCache({
+        dir,
+        ttl: 60000,
+        render: async () => result,
+        log: (line) => lines.push(line),
+      })
+      await cache.store('/a')
+      for (const statusCode of [500, 502, 503, 504]) {
+        result = { html: 'error page', error: { statusCode } }
+        assert.equal(await cache.store('/a'), null)
+        const page = await cache.read('/a')
+        assert.equal(String(page && page.body), 'good', `the page is kept after a ${statusCode}`)
+        assert.ok(existsSync(`${cache.fileFor('/a')}.br`))
+        assert.ok(existsSync(`${cache.fileFor('/a')}.gz`))
+        assert.equal(lines.at(-1), `cache: /a not stored: ${statusCode}`)
+      }
+      assert.equal(await cache.store('/never-stored'), null)
+      assert.equal(existsSync(cache.fileFor('/never-stored')), false)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -1601,5 +1630,47 @@ describe('snapshot of the last build', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('buildUntilUp', () => {
+  const attempts = (failures) => {
+    const calls = []
+    return {
+      calls,
+      wait: async () => calls.push('wait'),
+      build: async () => {
+        calls.push('build')
+        if (calls.filter((call) => call === 'build').length <= failures)
+          throw new Error('nuxt build exited with 1')
+      },
+    }
+  }
+
+  test('waits for Drupal again and builds again while there are pages to serve', async () => {
+    const { calls, wait, build } = attempts(2)
+    const lines = []
+    await buildUntilUp({ wait, build, retry: true, delay: 0, log: (line) => lines.push(line) })
+    assert.deepEqual(calls, ['wait', 'build', 'wait', 'build', 'wait', 'build'])
+    assert.deepEqual(lines, [
+      'the build failed, trying again in 0s: nuxt build exited with 1',
+      'the build failed, trying again in 0s: nuxt build exited with 1',
+    ])
+  })
+
+  test('pauses between attempts', async () => {
+    const { wait, build } = attempts(1)
+    const started = Date.now()
+    await buildUntilUp({ wait, build, retry: true, delay: 60 })
+    assert.ok(Date.now() - started >= 55)
+  })
+
+  test('gives up on the first failure when there is nothing to serve', async () => {
+    const { calls, wait, build } = attempts(1)
+    await assert.rejects(
+      buildUntilUp({ wait, build, retry: false, delay: 0 }),
+      /nuxt build exited with 1/
+    )
+    assert.deepEqual(calls, ['wait', 'build'])
   })
 })

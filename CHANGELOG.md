@@ -23,6 +23,8 @@ Druxt 1.0.0.
 - Storybook leaves Canvas's editor to the site. With `CANVAS_SITE_URL` set, the handlers for Canvas's components and its draft sessions were mounted on Storybook's host as well.
 - The logo's story in Storybook draws the logo at the width the front page gives it. It filled the preview.
 - The MCP server keeps the last docs it read while Drupal is away. It answered every call with an error once its five-minute copy ran out.
+- A page keeps its stored copy when Drupal fails while the page is rendered again. The copy was deleted, so a page that came due while a deploy updated Drupal showed an error until Drupal was back.
+- A build that fails is tried again without a restart while the previous build's pages are being served. The container restarted, and every request made during the restart failed.
 - The old frontend answers for five more seconds after a deploy replaces it, so a request sent as the traffic moves isn't dropped.
 
 <!-- A released entry keeps the words it was reviewed with, so a newer rule
