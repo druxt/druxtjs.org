@@ -98,3 +98,14 @@ export const saveSidebar = (collapsed, win) => {
     // Storage is blocked: the choice lasts until the next full page load.
   }
 }
+
+/**
+ * How far the page's footer has come up into the window under the sidebar's
+ * column. The sidebar is made shorter by this much, so its top stays under
+ * the header where the footer would have pushed it out of the window.
+ *
+ * @param {number} bottom - The column's bottom edge, in pixels from the top of the window.
+ * @param {number} height - The window's height, in pixels.
+ * @returns {number} Whole pixels: 0 while the column reaches the bottom of the window.
+ */
+export const sidebarClip = (bottom, height) => Math.max(0, Math.ceil(height - bottom))

@@ -9,9 +9,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
-const { SIDEBAR_KEY, sidebarMode, sidebarSnippet, readSidebar, saveSidebar } = await import(
-  '../nuxt/utils/sidebar.js'
-)
+const { SIDEBAR_KEY, sidebarMode, sidebarSnippet, readSidebar, saveSidebar, sidebarClip } =
+  await import('../nuxt/utils/sidebar.js')
 
 const read = (file) => readFileSync(new URL(`../nuxt/${file}`, import.meta.url), 'utf8')
 
@@ -276,4 +275,61 @@ test('Storybook has a story for the collapsed sidebar', () => {
   assert.match(stories, /export const Collapsed = /)
   assert.match(stories, /setAttribute\('data-sidebar-default', 'collapsed'\)/)
   assert.match(stories, /removeAttribute\('data-sidebar-default'\)/)
+})
+
+// The sidebar is as tall as the window under the header, and stays there
+// while the page scrolls. At the end of a page the footer comes up under its
+// column. The sidebar gets shorter by as much, where before the footer pushed
+// its top out of the window.
+describe('the sidebar stays in the window at the end of a page', () => {
+  const sidebar = read('components/app/Sidebar.vue')
+
+  test('the clip is how far the footer has come up into the window', () => {
+    // The column's bottom edge, from the top of the window, and the window's height.
+    assert.equal(sidebarClip(800, 800), 0)
+    assert.equal(sidebarClip(509, 800), 291)
+    // A part of a pixel counts as a whole one, so the sidebar never overhangs.
+    assert.equal(sidebarClip(508.4, 800), 292)
+  })
+
+  test('there is none while the column runs past the bottom of the window', () => {
+    assert.equal(sidebarClip(2144, 800), 0)
+    assert.equal(sidebarClip(800.5, 800), 0)
+  })
+
+  test('the sidebar is shorter by the clip, and its column keeps the height it had', () => {
+    assert.match(sidebar, /\.sidebar-docs \{[^}]*min-height: calc\(100vh - 4rem\);/)
+    assert.match(
+      sidebar,
+      /\.sidebar-docs > aside \{[^}]*height: calc\(100vh - 4rem - var\(--sidebar-clip, 0px\)\);/
+    )
+    // The utility class set a height the clip could not change.
+    assert.doesNotMatch(sidebar, /lg:h-\[calc\(100vh-4rem\)\]/)
+  })
+
+  test("the component measures the clip on a scroll, a resize and a change in the page's height", () => {
+    assert.match(
+      sidebar,
+      /sidebarClip\(this\.\$el\.getBoundingClientRect\(\)\.bottom, window\.innerHeight\)/
+    )
+    assert.match(sidebar, /style\.setProperty\('--sidebar-clip', /)
+    assert.match(sidebar, /addEventListener\('scroll', this\.fitSoon, \{ passive: true \}\)/)
+    assert.match(sidebar, /addEventListener\('resize', this\.fitSoon\)/)
+    assert.match(sidebar, /new ResizeObserver\(this\.fitSoon\)/)
+  })
+
+  test('only beside the content, and it stops when the sidebar goes', () => {
+    assert.match(sidebar, /if \(this\.docs\) \{\s*this\.fit\(\)/)
+    assert.match(sidebar, /removeEventListener\('scroll', this\.fitSoon\)/)
+    assert.match(sidebar, /removeEventListener\('resize', this\.fitSoon\)/)
+    assert.match(sidebar, /this\.sizeObserver\.disconnect\(\)/)
+    assert.match(sidebar, /cancelAnimationFrame\(this\.fitFrame\)/)
+  })
+
+  test('the strip has no scrollbar to take a quarter of its width', () => {
+    assert.match(
+      sidebar,
+      /html\[data-sidebar='collapsed'\] \.sidebar-docs > aside \{[^}]*scrollbar-width: none;/
+    )
+  })
 })

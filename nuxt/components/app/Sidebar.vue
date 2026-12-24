@@ -11,7 +11,8 @@
         // `invisible` when closed, not only translated off-screen: a
         // transform alone would leave the drawer's links in the tab order.
         open ? 'translate-x-0' : '-translate-x-full invisible',
-        docs ? 'lg:sticky lg:top-16 lg:z-auto lg:h-[calc(100vh-4rem)] lg:translate-x-0 lg:visible' : '',
+        // The height beside the content is set in the styles below.
+        docs ? 'lg:sticky lg:top-16 lg:z-auto lg:translate-x-0 lg:visible' : '',
       ]"
       :aria-label="docs ? 'Documentation navigation' : 'Site navigation'"
     >
@@ -91,7 +92,7 @@
 <script>
 import { documentContext } from '~/utils/content'
 import { MAC_SHORTCUT, searchShortcut } from '~/utils/platform'
-import { readSidebar, saveSidebar } from '~/utils/sidebar'
+import { readSidebar, saveSidebar, sidebarClip } from '~/utils/sidebar'
 
 export default {
   // The menu inside is drawn by a Drupal block, several components down, and
@@ -144,13 +145,46 @@ export default {
       this.collapsed = readSidebar(document.documentElement)
     })
     this.modeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-sidebar'] })
+    // Beside the content, the sidebar gives way to the footer at the end of
+    // a page. The column is as tall as the content, so its height changes
+    // when the page's does.
+    if (this.docs) {
+      this.fit()
+      window.addEventListener('scroll', this.fitSoon, { passive: true })
+      window.addEventListener('resize', this.fitSoon)
+      if (window.ResizeObserver) {
+        this.sizeObserver = new ResizeObserver(this.fitSoon)
+        this.sizeObserver.observe(this.$el)
+      }
+    }
   },
 
   beforeDestroy() {
     if (this.modeObserver) this.modeObserver.disconnect()
+    if (this.sizeObserver) this.sizeObserver.disconnect()
+    window.removeEventListener('scroll', this.fitSoon)
+    window.removeEventListener('resize', this.fitSoon)
+    if (this.fitFrame) cancelAnimationFrame(this.fitFrame)
   },
 
   methods: {
+    /** Make the sidebar shorter by as much as the footer has come up into the window. */
+    fit() {
+      const clip = sidebarClip(this.$el.getBoundingClientRect().bottom, window.innerHeight)
+      if (clip === this.clip) return
+      this.clip = clip
+      this.$el.style.setProperty('--sidebar-clip', `${clip}px`)
+    },
+
+    /** The same, once for each frame however many events ask. */
+    fitSoon() {
+      if (this.fitFrame) return
+      this.fitFrame = requestAnimationFrame(() => {
+        this.fitFrame = null
+        this.fit()
+      })
+    },
+
     /** Collapse or expand the sidebar, and keep the choice for the next page. */
     toggle() {
       this.collapsed = !readSidebar(document.documentElement)
@@ -177,12 +211,19 @@ export default {
    column's width. Below 1024px the sidebar is the drawer, in its full form,
    and none of this applies. */
 @media (min-width: 1024px) {
+  /* The column is at least as tall as the window under the header, whatever
+     height the sidebar inside it has. */
   .sidebar-docs {
     width: 17rem;
+    min-height: calc(100vh - 4rem);
   }
 
+  /* As tall as the window under the header, less what the footer covers at
+     the end of a page: the component sets `--sidebar-clip`. The top stays
+     under the header, and what does not fit scrolls inside. */
   .sidebar-docs > aside {
     width: 100%;
+    height: calc(100vh - 4rem - var(--sidebar-clip, 0px));
     overflow-x: hidden;
   }
 
@@ -196,6 +237,11 @@ export default {
      first paint, set by the inline script in nuxt.config.js. */
   html[data-sidebar='collapsed'] .sidebar-docs {
     width: 3.5rem;
+  }
+
+  /* A scrollbar would take a quarter of the strip. It still scrolls. */
+  html[data-sidebar='collapsed'] .sidebar-docs > aside {
+    scrollbar-width: none;
   }
 
   html[data-sidebar='collapsed'] .sidebar-docs .sidebar-body {
