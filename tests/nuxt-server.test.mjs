@@ -44,6 +44,7 @@ const {
   waitForBackend,
 } = require('../nuxt/server/backend.js')
 const { buildUntilUp } = require('../nuxt/server/build.js')
+const { createShareCards } = require('../nuxt/server/share-cards.js')
 const { PAGE, createStartingHandler } = require('../nuxt/server/starting.js')
 const { createSnapshots, readSnapshot, stripScripts } = require('../nuxt/server/snapshot.js')
 const { createDocsServices } = require('../nuxt/server/docs-services.js')
@@ -1725,6 +1726,51 @@ describe('snapshot of the last build', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('createShareCards', () => {
+  const cards = ({ corpus, render = async (docs) => docs.length }) => {
+    const lines = []
+    return {
+      lines,
+      ...createShareCards({ corpus, render, delay: 0, log: (line) => lines.push(line) }),
+    }
+  }
+
+  test('draws the cards later when Drupal could not list the pages during the build', async () => {
+    let calls = 0
+    const corpus = async () => {
+      if (++calls < 3) throw new Error('no answer')
+      return ['/a', '/b']
+    }
+    const { lines, draw, finish } = cards({ corpus })
+    await draw()
+    assert.deepEqual(lines, ['share cards not rendered: no answer'])
+    await finish()
+    assert.deepEqual(lines.slice(1), [
+      'share cards not rendered: no answer',
+      'rendered 2 share cards',
+    ])
+  })
+
+  test('leaves cards that are drawn alone', async () => {
+    let calls = 0
+    const { draw, finish } = cards({ corpus: async () => [++calls] })
+    await draw()
+    await finish()
+    assert.equal(calls, 1)
+  })
+
+  test('gives up after its attempts, and never rejects', async () => {
+    let calls = 0
+    const render = async () => {
+      calls++
+      throw new Error('no fonts')
+    }
+    const { finish } = cards({ corpus: async () => [], render })
+    await finish(4)
+    assert.equal(calls, 4)
   })
 })
 

@@ -17,6 +17,7 @@ const { createHandler, createPageCache, LLMS_LINK, renderForStore } = require('.
 const { createArtefacts } = require('./artefacts')
 const { createDocsMcp, createMcpDiscovery } = require('./docs-mcp')
 const { createDocsServices } = require('./docs-services')
+const { createShareCards } = require('./share-cards')
 const { createSnapshots, readSnapshot } = require('./snapshot')
 const { createStartingHandler } = require('./starting')
 const { createWarmer } = require('./warm')
@@ -121,16 +122,16 @@ const main = async () => {
     }
   }
 
-  const build = async () => {
-    setPhase('building')
-    // The share cards, as `nuxt generate` writes them. A child process, because
-    // satori and resvg crash when required through a patched module loader, so
-    // the corpus is handed over as a file rather than in memory. Not run
-    // synchronously, since the server answers requests meanwhile.
-    try {
+  // The share cards, as `nuxt generate` writes them. A child process, because
+  // satori and resvg crash when required through a patched module loader, so
+  // the corpus is handed over as a file rather than in memory. Not run
+  // synchronously, since the server answers requests meanwhile.
+  const shareCards = createShareCards({
+    corpus: artefacts.corpus,
+    render: async (docs) => {
       const corpusFile = path.join(rootDir, '.cache', 'corpus.json')
       fs.mkdirSync(path.dirname(corpusFile), { recursive: true })
-      fs.writeFileSync(corpusFile, JSON.stringify(await artefacts.corpus()))
+      fs.writeFileSync(corpusFile, JSON.stringify(docs))
       const { stdout } = await promisify(execFile)(
         process.execPath,
         [
@@ -142,10 +143,14 @@ const main = async () => {
         ],
         { encoding: 'utf8' },
       )
-      log(`rendered ${stdout.trim()} share cards`)
-    } catch (error) {
-      log(`share cards not rendered: ${error.message}`)
-    }
+      return stdout.trim()
+    },
+    log,
+  })
+
+  const build = async () => {
+    setPhase('building')
+    await shareCards.draw()
 
     const started = Date.now()
     await nuxt(['build'])
@@ -221,6 +226,8 @@ const main = async () => {
 
   handler = watched
   log(`serving ${env.SITE_ORIGIN || `http://${host}:${port}`}`)
+  // Drupal has answered every page by now, so it can list them.
+  shareCards.finish()
 
   // Keep this build's pages for the next one, once warmed and then every so
   // often, so the copy the next build serves is a recent one.

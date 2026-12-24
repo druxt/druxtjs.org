@@ -26,6 +26,7 @@ Druxt 1.0.0.
 - A page keeps its stored copy when Drupal fails while the page is rendered again. The copy was deleted, so a page that came due while a deploy updated Drupal showed an error until Drupal was back.
 - A build that fails is tried again without a restart while the previous build's pages are being served. The container restarted, and every request made during the restart failed.
 - The old frontend answers for five more seconds after a deploy replaces it, so a request sent as the traffic moves isn't dropped.
+- Pages have their share images again. Drupal often couldn't list the pages in time just after a deploy, and the images were then left out until the next one. They are now drawn once the site is up.
 
 ### Security
 
