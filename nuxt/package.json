@@ -75,6 +75,7 @@
     "druxt-schema": "0.13.0",
     "druxt-site": "0.16.0",
     "druxt-views": "0.24.0",
+    "http-proxy-middleware": "2.0.12",
     "vue-template-compiler": "2.7.16",
     "ws": "7.5.11"
   },

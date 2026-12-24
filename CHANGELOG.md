@@ -18,6 +18,10 @@ Druxt 1.0.0.
 - Storybook leaves Canvas's editor to the site. With `CANVAS_SITE_URL` set, the handlers for Canvas's components and its draft sessions were mounted on Storybook's host as well.
 - The logo's story in Storybook draws the logo at the width the front page gives it. It filled the preview.
 
+### Security
+
+- http-proxy-middleware moves to 2.0.12 for a security advisory. A client that asked the frontend for a WebSocket and then reset the connection stopped the server.
+
 <!-- A released entry keeps the words it was reviewed with, so a newer rule
 in the prose lint does not rewrite the record. Vale reads the Unreleased
 section only. -->
