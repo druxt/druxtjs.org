@@ -21,7 +21,7 @@ final class SitePagesTest extends UnitTestCase {
    */
   public function testEachPageIsBuiltFromTheSitesComponents(): void {
     $pages = SitePages::pages();
-    self::assertSame(['/mcp', '/playground'], array_keys($pages));
+    self::assertSame(['/mcp', '/playground', '/examples'], array_keys($pages));
     foreach ($pages as $alias => $page) {
       self::assertNotSame('', $page['title'], $alias);
       self::assertNotSame('', $page['description'], $alias);
@@ -37,7 +37,8 @@ final class SitePagesTest extends UnitTestCase {
   public function testFormattedTextKeepsToWhatCanvasAllows(): void {
     foreach (SitePages::pages() as $alias => $page) {
       foreach ($page['components'] as [$id, $inputs]) {
-        if (!isset($inputs['text'])) {
+        // The examples list's text is plain, and has no format.
+        if (!is_array($inputs['text'] ?? NULL)) {
           continue;
         }
         self::assertSame('canvas_html_block', $inputs['text']['format'], "$alias $id");
@@ -90,7 +91,7 @@ final class SitePagesTest extends UnitTestCase {
    */
   public function testAPageIsCreatedWithNoLayout(): void {
     $items = [['uuid' => 'uuid-1', 'component_id' => 'js.playground', 'component_version' => 'v2', 'inputs' => '[]']];
-    foreach (SitePages::pages() as $alias => $definition) {
+    foreach (array_diff_key(SitePages::pages(), ['/examples' => TRUE]) as $alias => $definition) {
       $values = SitePages::values($definition, $items, 2);
       self::assertSame($definition['title'], $values['title'], $alias);
       self::assertSame($definition['description'], $values['description'], $alias);
@@ -100,6 +101,22 @@ final class SitePagesTest extends UnitTestCase {
       self::assertArrayHasKey('layout', $values, $alias);
       self::assertNull($values['layout'], $alias);
     }
+  }
+
+  /**
+   * The examples page is the examples list, as a landing page.
+   */
+  public function testTheExamplesPageIsTheListOnLandingLayout(): void {
+    $definition = SitePages::pages()['/examples'];
+    self::assertSame([
+      ['js.examples', [
+        'heading' => 'Run an example',
+        'text' => 'Each example is a Druxt app on a mock Drupal. Run one in this tab, or open its code.',
+      ],
+      ],
+    ], $definition['components']);
+    self::assertSame('landing', SitePages::values($definition, [], 2)['layout']);
+    self::assertSame(1, SitePages::values($definition, [], 2)['status']);
   }
 
 }

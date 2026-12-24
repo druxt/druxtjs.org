@@ -33,9 +33,9 @@ final class SitePages {
   /**
    * Returns the pages, by path alias.
    *
-   * @return array<string, array{title: string, description: string, components: array<int, array{0: string, 1: array<string, mixed>}>}>
+   * @return array<string, array{title: string, description: string, layout?: string, components: array<int, array{0: string, 1: array<string, mixed>}>}>
    *   Each page's title, description and components, a component being its
-   *   ID and its inputs.
+   *   ID and its inputs. A page with a layout states it.
    */
   public static function pages(): array {
     $mcp = 'A read-only server your coding agent can search and read, so it answers from these docs instead of from memory.';
@@ -85,6 +85,18 @@ final class SitePages {
           ],
         ],
       ],
+      '/examples' => [
+        'title' => 'Examples',
+        'description' => 'Druxt example apps, from Drupal CMS sites to a plain Vue app. Run one in your browser, or open its code.',
+        'layout' => 'landing',
+        'components' => [
+          ['js.examples', [
+            'heading' => 'Run an example',
+            'text' => 'Each example is a Druxt app on a mock Drupal. Run one in this tab, or open its code.',
+          ],
+          ],
+        ],
+      ],
     ];
   }
 
@@ -120,12 +132,13 @@ final class SitePages {
   /**
    * The values a page is created with.
    *
-   * The page states that it has no layout. The pages production has were
-   * created before a Canvas page had one, and the frontend draws each as it
-   * always did. A site that creates them now gets the same pages: left out,
-   * the field's default would make each a landing page.
+   * A page whose definition names no layout states that it has none. The
+   * pages production has were created before a Canvas page had one, and the
+   * frontend draws each as it always did. A site that creates them now gets
+   * the same pages: left out, the field's default would make each a landing
+   * page.
    *
-   * @param array{title: string, description: string} $definition
+   * @param array{title: string, description: string, layout?: string} $definition
    *   The page, as pages() returns it.
    * @param array<int, array<string, string>> $items
    *   The page's component items, as items() built them.
@@ -142,7 +155,7 @@ final class SitePages {
       'components' => $items,
       'owner' => $owner,
       'status' => 1,
-      'layout' => NULL,
+      'layout' => $definition['layout'] ?? NULL,
     ];
   }
 

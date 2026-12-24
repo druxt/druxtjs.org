@@ -873,3 +873,15 @@ function druxtjsorg_deploy_home_examples_link(): string {
   $relink($storage->load($id));
   return $result;
 }
+
+/**
+ * Creates the examples page on a site whose other Canvas pages are there.
+ *
+ * Production ran the site pages hook before SitePages had this page, and a
+ * hook that has run does not run again on a copy of its database. The name
+ * sorts after the hook that installs the layout field, since the page has a
+ * layout. Runs again without effect: a page that exists is left as it is.
+ */
+function druxtjsorg_deploy_examples_page(): string {
+  return druxtjsorg_deploy_canvas_site_pages();
+}
