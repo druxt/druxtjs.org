@@ -14,6 +14,7 @@ const { deploymentReady, resolveOrigin, waitForBackend } = require('./backend')
 const { createHandler, createPageCache, LLMS_LINK, renderForStore } = require('./page-cache')
 const { createArtefacts } = require('./artefacts')
 const { createDocsMcp, createMcpDiscovery } = require('./docs-mcp')
+const { createDocsServices } = require('./docs-services')
 const { createSnapshots, readSnapshot } = require('./snapshot')
 const { createStartingHandler } = require('./starting')
 const { createWarmer } = require('./warm')
@@ -42,7 +43,12 @@ const setPhase = (phase) => {
 const snapshotRoot = env.DOCS_SNAPSHOT_DIR || ''
 const snapshot = snapshotRoot ? readSnapshot({ root: snapshotRoot, staticDir: path.join(rootDir, 'static') }) : null
 if (snapshot) log(`serving the previous build's pages from ${snapshot.dir} until this one is up`)
-let handler = createStartingHandler(state, { headers: { Link: LLMS_LINK }, snapshot })
+const services =
+  snapshot && snapshot.docs
+    ? createDocsServices({ corpus: snapshot.docs, origin: resolveOrigin(env) || 'https://druxtjs.org', log })
+    : null
+const headers = { Link: LLMS_LINK, ...(env.LAGOON_ENVIRONMENT_TYPE === 'production' ? {} : { 'X-Robots-Tag': 'noindex' }) }
+let handler = createStartingHandler(state, { headers, snapshot, services })
 const server = http.createServer((req, res) => handler(req, res))
 // The loaded Nuxt app, closed before the process exits.
 let nuxtApp = null
@@ -206,8 +212,9 @@ const main = async () => {
   // often, so the copy the next build serves is a recent one.
   if (snapshotRoot && cache) {
     const snapshots = createSnapshots({ root: snapshotRoot, log })
-    const keep = () =>
+    const keep = async () =>
       snapshots.publish({
+        docs: await artefacts.corpus().catch(() => null),
         pagesDir: env.DOCS_CACHE_DIR || path.join(rootDir, '.cache', 'pages'),
         clientDir: path.join(rootDir, '.nuxt', 'dist', 'client'),
         revision: env.LAGOON_GIT_SHA || null,
@@ -219,9 +226,16 @@ const main = async () => {
 
 // Nuxt closes first, so its modules finish their shutdown work, such as
 // removing the preview target, before the process exits.
+//
+// Lagoon sends SIGTERM as it takes the pod out of the route, and requests
+// still arrive until the route has caught up, so those are answered first.
+// All of it fits in the 30 seconds before the pod is killed.
+const stopDelay = Number(env.DOCS_STOP_DELAY || 5) * 1000
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, async () => {
-    setTimeout(() => process.exit(0), 10000).unref()
+    const delay = signal === 'SIGTERM' ? stopDelay : 0
+    setTimeout(() => process.exit(0), delay + 10000).unref()
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
     if (nuxtApp) await nuxtApp.close().catch(() => {})
     server.close(() => process.exit(0))
   })

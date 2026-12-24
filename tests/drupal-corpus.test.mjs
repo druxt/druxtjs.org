@@ -569,6 +569,33 @@ describe('artefacts', () => {
     })
   })
 
+  // `/mcp` reads the corpus on every call, so a Drupal that is restarting
+  // must not take the docs server down with it.
+  test('the corpus stays the last good one while Drupal fails, and is read again after', async () => {
+    let reads = 0
+    let fail = false
+    const artefacts = serve({
+      ttl: 20,
+      retry: 40,
+      fetchDocs: async () => {
+        reads += 1
+        if (fail) throw new Error('Drupal is down')
+        return corpusOf([`/page-${reads}`])
+      },
+    })
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    const routes = async () => (await artefacts.corpus()).map((doc) => doc.route)
+    assert.deepEqual(await routes(), ['/page-1'])
+    fail = true
+    await wait(30)
+    assert.deepEqual(await routes(), ['/page-1'])
+    assert.deepEqual(await routes(), ['/page-1'])
+    assert.equal(reads, 2, 'one read for the length of the retry')
+    fail = false
+    await wait(60)
+    assert.deepEqual(await routes(), ['/page-3'])
+  })
+
   // The defect this guards: the fetcher used to swallow a Drupal failure and
   // answer with an empty list, which the cache then held as a good corpus.
   // The two are wired together here rather than with an injected stub, so a

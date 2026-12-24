@@ -119,21 +119,27 @@ at `/app/.snapshots`. It does this once it has rendered every page, and
 again every `DOCS_SNAPSHOT_INTERVAL`. The copy leaves out every script, since
 the API they call isn't served until the new build is up. It keeps the
 structured data and the stylesheets and images the pages load from
-`/_nuxt/`. The volume keeps the two newest copies.
+`/_nuxt/`, and it holds the docs list that `/mcp` reads. The volume keeps
+the two newest copies.
 
 Until the new build serves, it answers from the newest copy:
 
-| Request                                    | Answer                                                 |
-| ------------------------------------------ | ------------------------------------------------------ |
-| A page the copy contains                   | The copy, with `X-Docs-Cache: SNAPSHOT` and `no-store` |
-| A stylesheet or image under `/_nuxt/`      | The copy's file                                        |
-| An image or icon from `nuxt/static/`       | The file, from the new image                           |
-| Anything else, `/__status` and every write | As before: the starting page, or the phase             |
+| Request                                     | Answer                                                 |
+| ------------------------------------------- | ------------------------------------------------------ |
+| A page the copy contains                    | The copy, with `X-Docs-Cache: SNAPSHOT` and `no-store` |
+| A stylesheet or image under `/_nuxt/`       | The copy's file                                        |
+| An image or icon from `nuxt/static/`        | The file, from the new image                           |
+| `/mcp` and its discovery documents          | The MCP server, over the copy's docs list              |
+| `llms.txt`, `llms-full.txt`, `sitemap.xml`  | Built from the copy's docs list                        |
+| Anything else, `/__status` and other writes | As before: the starting page, or the phase             |
 
 Links work as ordinary page loads, each answered from the copy. Search, the
 playground and anything else that runs in the browser waits for the new
 build. Without a volume, or before any build has left a copy, every request
 gets the starting page, as before.
+
+The old container keeps answering for `DOCS_STOP_DELAY` seconds after Lagoon
+tells it to stop. Lagoon still sends it requests until the route has moved.
 
 ## The page cache
 
@@ -177,6 +183,7 @@ live: the next request gets the old copy and renders the new one.
 | `START_FAIL_GRACE`       | `30`                           | Seconds the failed page shows before the container exits     |
 | `DOCS_SNAPSHOT_DIR`      | `/app/.snapshots` in the image | Where the copies for the next build go; empty turns them off |
 | `DOCS_SNAPSHOT_INTERVAL` | `900`                          | Seconds between copies                                       |
+| `DOCS_STOP_DELAY`        | `5`                            | Seconds the old container answers after it is told to stop   |
 
 The `nuxt` route the table's default names is picked from `LAGOON_ROUTES` at
 startup. The route for `druxtjs.org` comes first and `www.druxtjs.org`
@@ -337,7 +344,9 @@ claude mcp add --transport http druxt https://druxtjs.org/mcp
 ```
 
 It has no credentials or sessions, and only serves pages the site already
-publishes.
+publishes. It reads them from Drupal every five minutes, and keeps the last ones
+while Drupal is away. During a deploy it reads
+[the previous build's copy](#the-previous-builds-pages).
 
 `server.json` is its entry in the [MCP Registry](https://registry.modelcontextprotocol.io).
 The name `org.druxtjs/docs` is authorised by a TXT record on `druxtjs.org`. Raise

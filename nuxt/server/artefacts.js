@@ -48,7 +48,9 @@ const isArtefact = (method, pathname) =>
  * @param {string} options.contentDir - The generated content tree.
  * @param {string} options.origin - The origin URLs are written against.
  * @param {number} [options.ttl] - Milliseconds a built artefact is held.
+ * @param {number} [options.retry] - Milliseconds before a failed read is tried again.
  * @param {Function} [options.log] - Logs a line.
+ * @param {Function} [options.readCorpus] - Resolves to the documents, in place of reading Drupal and the content tree.
  * @param {Function} [options.fetchDocs] - The Drupal reader, for tests.
  * @param {Function} [options.readGenerated] - The content-tree reader, for tests.
  * @returns {{ isArtefact: Function, corpus: Function, handle: Function }} The server.
@@ -58,7 +60,9 @@ const createArtefacts = ({
   contentDir,
   origin,
   ttl = 300000,
+  retry = 30000,
   log = () => {},
+  readCorpus = null,
   fetchDocs = fetchDrupalDocs,
   readGenerated = readContent,
 }) => {
@@ -73,6 +77,10 @@ const createArtefacts = ({
     if (corpusHeld && Date.now() - corpusHeld.at < ttl) return corpusHeld.docs
     if (building) return building
     building = (async () => {
+      if (readCorpus) {
+        corpusHeld = { docs: await readCorpus(), at: Date.now() }
+        return corpusHeld.docs
+      }
       const generated = readGenerated(contentDir)
       const authored = await fetchDocs(baseUrl, { log })
       const merged = mergeCorpus(authored, generated)
@@ -82,6 +90,13 @@ const createArtefacts = ({
     })()
     try {
       return await building
+    } catch (error) {
+      // The last good list, while Drupal is away: `/mcp` reads this on every
+      // call, and an old page beats none. Tried again after `retry`.
+      if (!corpusHeld) throw error
+      log(`artefacts: keeping the last pages read: ${error.message}`)
+      corpusHeld.at = Date.now() - ttl + retry
+      return corpusHeld.docs
     } finally {
       building = null
     }

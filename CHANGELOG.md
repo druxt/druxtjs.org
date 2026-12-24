@@ -9,6 +9,11 @@ Druxt 1.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- While a deploy builds the new frontend, the site serves the pages the previous build rendered, read only. Search and the playground come back once the new build is up, typically a minute or two later.
+- The MCP server, `llms.txt`, `llms-full.txt` and `sitemap.xml` answer during a deploy too, from a copy of the docs the previous build saved.
+
 ### Fixed
 
 - Storybook starts again. Its image runs Node 24, as the site's image does, and the site's server middleware loads there. On Node 16 each request to Storybook failed, and the starting page stayed up.
@@ -17,6 +22,8 @@ Druxt 1.0.0.
 - The start script logs the status code it gets from Storybook while it waits. It logged nothing when every response was an error.
 - Storybook leaves Canvas's editor to the site. With `CANVAS_SITE_URL` set, the handlers for Canvas's components and its draft sessions were mounted on Storybook's host as well.
 - The logo's story in Storybook draws the logo at the width the front page gives it. It filled the preview.
+- The MCP server keeps the last docs it read while Drupal is away. It answered every call with an error once its five-minute copy ran out.
+- The old frontend answers for five more seconds after a deploy replaces it, so a request sent as the traffic moves isn't dropped.
 
 <!-- A released entry keeps the words it was reviewed with, so a newer rule
 in the prose lint does not rewrite the record. Vale reads the Unreleased
@@ -84,7 +91,6 @@ section only. -->
 - The deprecations pages of Druxt, DruxtEntity, DruxtMenu and DruxtRouter are generated from each package's deprecation records, from Druxt 0.26.0, where they were written by hand. Every link a deprecation warning prints opens its entry, and each entry gives the version it was deprecated in and what to use instead, with the version that removes it where one is set.
 - An API page's description is the page's opening paragraphs, led by the package name, where it was one sentence that many pages shared. A deprecated component's description says what the component does before it says the component is deprecated.
 - The title of a class or a typedef in the API reference says which it is, such as `DruxtMenu class (druxt-menu)`. A class and the component named after it had the same title.
-- While a deploy builds the new frontend, the site serves the pages the previous build rendered, read only. Search and the playground come back once the new build is up, typically a minute or two later.
 
 ### Fixed
 

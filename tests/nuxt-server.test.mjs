@@ -45,6 +45,7 @@ const {
 } = require('../nuxt/server/backend.js')
 const { PAGE, createStartingHandler } = require('../nuxt/server/starting.js')
 const { createSnapshots, readSnapshot, stripScripts } = require('../nuxt/server/snapshot.js')
+const { createDocsServices } = require('../nuxt/server/docs-services.js')
 const { HINT } = require('../nuxt/lib/entity-operations.js')
 
 // Serve a request listener on a free port for the length of one callback.
@@ -1536,6 +1537,67 @@ describe('snapshot of the last build', () => {
         assert.equal((await request(`${base}/__status`)).status, 200)
         assert.equal((await request(`${base}/guide`, { method: 'HEAD' })).body, '')
       })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  // The docs list goes with the pages, so what needs only the list answers
+  // from the moment the new pod takes the port.
+  test('the starting phase answers /mcp and the indexes from the saved docs', async () => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    const docs = [
+      {
+        route: '/how-to/proxy',
+        title: 'Proxy',
+        description: 'Proxy Drupal.',
+        section: 'how-to',
+        content: 'Set up the proxy.',
+      },
+    ]
+    try {
+      await createSnapshots({ root }).publish({ pagesDir, clientDir, docs })
+      const snapshot = readSnapshot({ root })
+      assert.deepEqual(await snapshot.docs(), docs)
+      const origin = 'https://example.test'
+      const services = createDocsServices({ corpus: snapshot.docs, origin })
+      const state = { phase: 'building', since: '2026-12-17T00:00:00.000Z' }
+      const headers = { Link: LLMS_LINK }
+      await withServer(
+        createStartingHandler(state, { headers, snapshot, services }),
+        async (base) => {
+          const call = await fetch(`${base}/mcp`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'tools/call',
+              params: { name: 'get_doc', arguments: { path: '/how-to/proxy' } },
+            }),
+          })
+          assert.equal(call.status, 200)
+          assert.equal(call.headers.get('link'), LLMS_LINK)
+          assert.match(JSON.stringify(await call.json()), /Set up the proxy/)
+          assert.match((await request(`${base}/llms.txt`)).body, /how-to\/proxy/)
+          assert.match((await request(`${base}/sitemap.xml`)).body, /how-to\/proxy/)
+          assert.equal((await request(`${base}/mcp/server-card`)).status, 200)
+          // A browser's GET is for the page at the same path, not the server.
+          assert.equal((await request(`${base}/mcp`)).status, 503)
+        }
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('a copy from before the docs were saved has none', async () => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    try {
+      await createSnapshots({ root }).publish({ pagesDir, clientDir })
+      assert.equal(readSnapshot({ root }).docs, null)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

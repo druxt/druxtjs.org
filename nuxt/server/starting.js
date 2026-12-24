@@ -22,11 +22,19 @@ const STEPS = ['waiting', 'building', 'starting']
  *   the site's describedby link, which the app sends once it has the port.
  * @param {object|null} [options.snapshot] - The previous build's pages, from
  *   `readSnapshot`, served in place of the starting page where it has them.
+ * @param {Function|null} [options.services] - The docs services, from
+ *   `createDocsServices`: `/mcp` and the indexes, which need no build.
  * @returns {Function} A request listener.
  */
-const createStartingHandler = (state, { headers = {}, snapshot = null } = {}) => (req, res) => {
+const createStartingHandler = (state, { headers = {}, snapshot = null, services = null } = {}) => (req, res) => {
   const pathname = String(req.url || '/').split('?')[0]
   const reading = req.method === 'GET' || req.method === 'HEAD'
+
+  // The docs services write a head of their own, so these go on first.
+  if (services) {
+    for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
+    if (services(req, res, pathname)) return undefined
+  }
 
   // The previous build's copy of a page, without its scripts, until this
   // build can render it. Not to be kept by anything: the next request after

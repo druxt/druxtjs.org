@@ -12,7 +12,8 @@
  * served until the new build is up. Links still work as ordinary page loads,
  * each answered from the snapshot. The stylesheets and the other assets the
  * pages load from `/_nuxt/` are copied with them, since the new build's
- * assets carry other names.
+ * assets carry other names. The list of docs pages goes too, so `/mcp` and
+ * the machine-readable indexes answer throughout.
  *
  * Each copy is written under a temporary name and renamed into place once
  * complete, so a reader never sees half of one.
@@ -25,6 +26,9 @@ const STAMP = /^\d+$/
 
 // Marks a snapshot as complete, and says what it holds.
 const READY = 'READY'
+
+// The docs pages `/mcp` and the indexes are answered from.
+const DOCS = 'docs.json'
 
 // Scripts are what the snapshot leaves out. Structured data stays: it is
 // read by search engines, not run.
@@ -128,10 +132,11 @@ const createSnapshots = ({ root, keep = 2, now = Date.now, log = () => {} }) => 
    * @param {object} source - What to copy.
    * @param {string} source.pagesDir - The page cache's directory.
    * @param {string} source.clientDir - The build's client assets, served at `/_nuxt/`.
+   * @param {object[]} [source.docs] - The docs pages, as `/mcp` reads them.
    * @param {string} [source.revision] - The revision the build is from.
    * @returns {Promise<string|null>} The snapshot's directory, or null when there was nothing to copy.
    */
-  const publish = async ({ pagesDir, clientDir, revision = null }) => {
+  const publish = async ({ pagesDir, clientDir, docs = null, revision = null }) => {
     const pages = (await walk(pagesDir)).filter((rel) => path.basename(rel) === 'index.html')
     if (!pages.length) {
       log('snapshot: no rendered pages to keep yet')
@@ -154,6 +159,7 @@ const createSnapshots = ({ root, keep = 2, now = Date.now, log = () => {} }) => 
         await fs.promises.mkdir(path.dirname(target), { recursive: true })
         await fs.promises.copyFile(path.join(clientDir, rel), target)
       }
+      if (docs && docs.length) await fs.promises.writeFile(path.join(partial, DOCS), JSON.stringify(docs))
       await fs.promises.writeFile(
         path.join(partial, READY),
         JSON.stringify({ revision, pages: pages.length, at: new Date(Number(stamp)).toISOString() }),
@@ -196,7 +202,7 @@ const createSnapshots = ({ root, keep = 2, now = Date.now, log = () => {} }) => 
  * @param {string} options.root - The volume snapshots are kept on.
  * @param {string} [options.staticDir] - The site's `static/` files, which
  *   this image holds already: the icons and images a page links to.
- * @returns {{ dir: string, page: Function, asset: Function }|null} The reader, or null when there is no snapshot.
+ * @returns {{ dir: string, page: Function, asset: Function, docs: Function|null }|null} The reader, or null when there is no snapshot.
  */
 const readSnapshot = ({ root, staticDir = null }) => {
   const [newest] = complete(root)
@@ -240,7 +246,18 @@ const readSnapshot = ({ root, staticDir = null }) => {
     }
   }
 
-  return { dir, page, asset }
+  // The docs pages, read once and on the first request for them. Null for a
+  // copy with none, which an earlier release may have left.
+  let reading = null
+  const docsFile = path.join(dir, DOCS)
+  const docs = fs.existsSync(docsFile)
+    ? () => {
+        reading = reading || fs.promises.readFile(docsFile, 'utf8').then(JSON.parse)
+        return reading
+      }
+    : null
+
+  return { dir, page, asset, docs }
 }
 
 module.exports = { createSnapshots, readSnapshot, stripScripts }
