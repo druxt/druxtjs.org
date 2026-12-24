@@ -6,7 +6,7 @@ dependencies:
     - canvas.js_component.try-demo
   module:
     - link
-active_version: 0919c74fd788092e
+active_version: 4e4a3c72262482cf
 versioned_properties:
   active:
     settings:
@@ -43,7 +43,7 @@ versioned_properties:
           field_widget: string_textfield
           default_value:
             -
-              value: 'The example apps page has more reference apps, each on the same Umami demo content.'
+              value: 'There are more examples to run, from Drupal CMS sites to a plain Vue app.'
           expression: ℹ︎string␟value
           derived_schema_metadata:
             string_shape: {  }
@@ -55,7 +55,7 @@ versioned_properties:
           field_widget: string_textfield
           default_value:
             -
-              value: 'Explore the example apps'
+              value: 'See all the examples'
           expression: ℹ︎string␟value
           derived_schema_metadata:
             string_shape: {  }

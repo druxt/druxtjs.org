@@ -24,7 +24,8 @@ Druxt 1.0.0.
 
 ### Changed
 
-- `/how-to/example-apps` redirects to `/examples`, which took its place. The Browser demo's button goes to `/examples` when an editor gives it no address. A demo already on a page keeps the link it was given.
+- `/how-to/example-apps` redirects to `/examples`, which took its place. The Browser demo's button goes to `/examples` when an editor gives it no address.
+- The front page's "Built with Druxt" section goes to the examples. Its button is "See all the examples", and its text says what they are. The `home_examples_link` deploy hook changes the section on a site that already has it. A text or a link an editor changed stays as it is. The Browser demo and Showcase components start with the same button.
 
 ### Fixed
 

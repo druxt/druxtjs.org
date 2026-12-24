@@ -34,6 +34,15 @@ final class HomeDemo {
   private const KEPT = ['heading', 'link_text', 'link_url'];
 
   /**
+   * The text and the link the demo had before the examples had a page.
+   */
+  private const BEFORE_EXAMPLES = [
+    'detail' => 'The example apps page has more reference apps, each on the same Umami demo content.',
+    'link_text' => 'Explore the example apps',
+    'link_url' => '/how-to/example-apps',
+  ];
+
+  /**
    * The demo's own inputs: its text, and the repository StackBlitz runs.
    *
    * @return array<string, string>
@@ -43,8 +52,8 @@ final class HomeDemo {
     return [
       'heading' => 'Built with Druxt',
       'text' => 'The Umami demo is a whole Druxt site on a mock Drupal. Start it and it runs in this tab.',
-      'detail' => 'The example apps page has more reference apps, each on the same Umami demo content.',
-      'link_text' => 'Explore the example apps',
+      'detail' => 'There are more examples to run, from Drupal CMS sites to a plain Vue app.',
+      'link_text' => 'See all the examples',
       'link_url' => '/examples',
       'repository' => 'druxt/druxt-drupal-mock-umami',
       'branch' => '0.x',
@@ -109,6 +118,54 @@ final class HomeDemo {
       return $items;
     }
     return NULL;
+  }
+
+  /**
+   * Sends a page's browser demo to the examples.
+   *
+   * The demo's text and its button were about the example apps page, which
+   * the examples took the place of. Each of the three inputs changes only
+   * where it is still what an earlier release gave it. One an editor
+   * changed, emptied or bound to a field of the page stays as it is.
+   *
+   * @param array<int, array<string, mixed>> $items
+   *   The page's component items.
+   *
+   * @return array<int, array<string, mixed>>|null
+   *   The items, or NULL when there is nothing to do: the page has no demo,
+   *   or none of the demo's inputs is an earlier release's.
+   */
+  public static function relink(array $items): ?array {
+    $now = self::inputs();
+    $changed = FALSE;
+    foreach ($items as $delta => $item) {
+      if (($item['component_id'] ?? NULL) !== self::DEMO) {
+        continue;
+      }
+      $was = is_string($item['inputs'] ?? NULL) ? json_decode($item['inputs'], TRUE) : ($item['inputs'] ?? NULL);
+      if (!is_array($was)) {
+        continue;
+      }
+      $inputs = $was;
+      foreach (self::BEFORE_EXAMPLES as $prop => $before) {
+        $value = $was[$prop] ?? NULL;
+        if ($value === $before) {
+          $inputs[$prop] = $now[$prop];
+        }
+        // A link stored as the link field's own value has its address under
+        // `uri`, which the field writes with a scheme for a path of the site.
+        // One with options, such as a query, is an editor's.
+        elseif ($prop === 'link_url' && is_array($value) && empty($value['options'])
+          && in_array($value['uri'] ?? NULL, [$before, 'internal:' . $before], TRUE)) {
+          $inputs[$prop]['uri'] = str_replace($before, $now[$prop], $value['uri']);
+        }
+      }
+      if ($inputs !== $was) {
+        $items[$delta]['inputs'] = json_encode($inputs, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $changed = TRUE;
+      }
+    }
+    return $changed ? $items : NULL;
   }
 
 }

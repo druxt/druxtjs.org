@@ -1564,6 +1564,11 @@ describe('the Browser demo component', () => {
   test('its examples are the Umami demo, linked to the examples list', () => {
     assert.equal(example('heading'), 'Built with Druxt')
     assert.equal(example('link_url'), '/examples')
+    assert.equal(example('link_text'), 'See all the examples')
+    assert.equal(
+      example('detail'),
+      'There are more examples to run, from Drupal CMS sites to a plain Vue app.'
+    )
     assert.equal(example('repository'), m.DEMO.repo)
     assert.equal(example('branch'), m.DEMO.branch)
     assert.match(
@@ -1577,17 +1582,42 @@ describe('the Browser demo component', () => {
       loadYaml(readFileSync(new URL(`../drupal/config/sync/${name}.yml`, import.meta.url), 'utf8'))
     assert.deepEqual(config('canvas.js_component.try-demo').props.link_url.examples, ['/examples'])
     const component = config('canvas.component.js.try-demo')
-    const link = (version) =>
-      component.versioned_properties[version].settings.prop_field_definitions.link_url
-        .default_value[0].uri
+    const input = (version, prop) =>
+      component.versioned_properties[version].settings.prop_field_definitions[prop].default_value[0]
+    const link = (version) => input(version, 'link_url').uri
     assert.equal(link('active'), '/examples')
+    assert.equal(input('active', 'link_text').value, example('link_text'))
+    assert.equal(input('active', 'detail').value, example('detail'))
     // A demo an editor placed earlier names the version it was placed with,
     // which Canvas keeps beside the active one.
     const before = '255b001586c34771'
     assert.equal(link(before), '/how-to/example-apps')
+    assert.equal(input(before, 'link_text').value, 'Explore the example apps')
     assert.match(component.active_version, /^[0-9a-f]{16}$/)
     assert.notEqual(component.active_version, before)
     assert.deepEqual(Object.keys(component.versioned_properties), ['active', before])
+  })
+
+  test("both of Drupal's Showcases link to the examples list, and keep the version placed before", () => {
+    const config = (name) =>
+      loadYaml(readFileSync(new URL(`../drupal/config/sync/${name}.yml`, import.meta.url), 'utf8'))
+    const active = ['canvas.component.js.showcase', 'canvas.component.sdc.druxtjsorg.showcase'].map(
+      (name) => {
+        const component = config(name)
+        const input = (version, prop) =>
+          component.versioned_properties[version].settings.prop_field_definitions[prop]
+            .default_value[0]
+        const before = '3127d54c9a48e71e'
+        assert.deepEqual(Object.keys(component.versioned_properties), ['active', before], name)
+        assert.equal(input('active', 'link_text').value, 'See all the examples', name)
+        assert.equal(input('active', 'link_url').uri, '/examples', name)
+        assert.equal(input(before, 'link_text').value, 'Explore the example apps', name)
+        assert.equal(input(before, 'link_url').uri, '/how-to/example-apps', name)
+        return component.active_version
+      }
+    )
+    // A page moves from one to the other only when both are at one version.
+    assert.equal(active[0], active[1])
   })
 
   test('a button an editor gave no address goes to the examples list', () => {
@@ -1610,7 +1640,7 @@ describe('the Browser demo component', () => {
     assert.match(html, /<span role="status"[^>]*>Not started<\/span>/)
     assert.match(html, /A whole Druxt site, running in this tab/)
     assert.deepEqual(buttons(html), ['Start the demo'])
-    assert.deepEqual(links(html)[0], ['Explore the example apps', '/examples'])
+    assert.deepEqual(links(html)[0], ['See all the examples', '/examples'])
     assert.doesNotMatch(html, /<iframe|role="dialog"/)
     assert.deepEqual(requested(html), [m.DEMO.posterWide, m.DEMO.poster])
   })
@@ -1618,7 +1648,7 @@ describe('the Browser demo component', () => {
   test('with no inputs, the Umami demo and no button', async () => {
     const html = await render({})
     assert.match(html, /Umami demo · a Druxt site on a mock Drupal/)
-    assert.doesNotMatch(html, /Explore the example apps/)
+    assert.doesNotMatch(html, /See all the examples/)
     assert.equal(html, await render({ repository: m.DEMO.repo, branch: '0.x' }))
   })
 

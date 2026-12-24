@@ -22,12 +22,12 @@ props:
     title: Detail
     description: 'A smaller second paragraph.'
     examples:
-      - 'The example apps page has more reference apps, each on the same Umami demo content.'
+      - 'There are more examples to run, from Drupal CMS sites to a plain Vue app.'
   link_text:
     type: string
     title: 'Button text'
     examples:
-      - 'Explore the example apps'
+      - 'See all the examples'
   link_url:
     type: string
     format: uri-reference

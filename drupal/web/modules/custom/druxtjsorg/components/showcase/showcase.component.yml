@@ -30,13 +30,13 @@ props:
       type: string
       title: Button text
       examples:
-        - Explore the example apps
+        - See all the examples
     link_url:
       type: string
       title: Link
       format: uri-reference
       examples:
-        - /how-to/example-apps
+        - /examples
     image_src:
       type: string
       title: Image path

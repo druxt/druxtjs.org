@@ -502,10 +502,19 @@ which now redirects to `/examples`. The server sends a request for the old
 path on before it serves anything, whether or not Drupal still has a
 published page there. A link inside the site is followed in the browser,
 without a request to the server. It shows the old page while Drupal has it
-published, and an error page once it is unpublished. Point the site's own
-links at `/examples` first, which are the Browser demo's button on the
-front page and the link in the docs menu, and then unpublish the old page.
-A published page stays in the sitemap, `llms.txt` and the search index.
+published, and an error page once it is unpublished. Point the link in the
+docs menu at `/examples` first, and then unpublish the old page. A
+published page stays in the sitemap, `llms.txt` and the search index.
+
+A rollout changes the front page's own link. The section with the Browser
+demo is stored with the page, so the component's new defaults don't reach
+it. The `home_examples_link` deploy hook puts the new text, button and link
+in the section, and changes an input only where it is still an earlier
+release's default. It leaves the page as it is, and logs that it did, while
+Canvas has changes to it that are not published. Publish or discard those
+changes, then edit the section in Canvas. When a workspace is editing the
+page, the hook changes it in that workspace, and the live page follows when
+the workspace publishes.
 
 ### A Canvas page at a path of its own
 
