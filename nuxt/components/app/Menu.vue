@@ -11,6 +11,7 @@
           isActive(item) ? 'bg-base-200 text-primary-focus font-semibold' : 'text-base-content/80 hover:text-base-content',
         ]"
         :aria-current="isCurrent(item) ? 'page' : null"
+        :title="sidebar.collapsed ? item.text : null"
         v-bind="item.props"
       >
         <component
@@ -18,7 +19,14 @@
           v-if="item.icon && icons"
           class="inline-block w-5 h-5 mr-2 stroke-current opacity-70"
         />
-        {{ item.text }}
+        <!-- Drawn only where the sidebar is a strip of icons, for an item
+             with no icon of its own. -->
+        <AppIconGuide
+          v-else-if="icons"
+          class="menu-icon-fallback hidden w-5 h-5 stroke-current opacity-70"
+        />
+        <!-- The strip hides the text from view and keeps it as the icon's name. -->
+        <span class="menu-label">{{ item.text }}</span>
       </component>
 
       <!-- Children of the active section only; no v-show flash on first paint. -->
@@ -60,6 +68,10 @@
 
 <script>
 export default {
+  // Provided by the sidebar, which collapses to a strip of icons: an item
+  // then takes its text as a tooltip.
+  inject: { sidebar: { default: () => ({ collapsed: false }) } },
+
   props: {
     /** Render nested children for the active section. */
     children: { type: Boolean, default: false },

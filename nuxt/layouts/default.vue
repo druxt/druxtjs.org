@@ -80,6 +80,8 @@ import { badgeOf, titleOf } from '~/lib/version-badge'
 import { generatedCrumbs } from '~/utils/crumbs'
 import { modulePkgs } from '~/components/app/icon/module'
 import canvasLayout from '~/modules/canvas-headless/layout'
+import { layoutAt, pageGrid } from '~/utils/page-layout'
+import { applySidebar } from '~/utils/sidebar'
 
 export default {
   data() {
@@ -92,6 +94,15 @@ export default {
       searchOpen: false,
       /** Element to return focus to when the drawer closes. */
       restoreFocusTo: null,
+    }
+  },
+
+  // A landing page asks for the collapsed sidebar on the root element, in the
+  // HTML the server sends: the inline script in nuxt.config.js reads it before
+  // first paint, and a reader's stored choice wins over it.
+  head() {
+    return {
+      htmlAttrs: this.sidebarDefault ? { 'data-sidebar-default': this.sidebarDefault } : {},
     }
   },
 
@@ -111,8 +122,12 @@ export default {
       const { text: title } = ($store.state.recent || []).find((o) => (o.to || '').replace(/(.)\/$/, '$1') === path) || {}
       return generatedCrumbs({ path, menu: $store.state.menu, modules: $store.state.modules || [], packages: modulePkgs, title })
     },
-    /** The playground and the examples page have no prose to cap and no headings to list. */
-    wide: ({ $route }) => ['/playground', '/examples'].includes($route.path.replace(/\/$/, '')),
+    /** The grid for the layout an editor chose for a Canvas page, which middleware/page-layout.js read. */
+    grid: ({ $route, $store }) => pageGrid(layoutAt($store.state.pageLayouts, $route.path), $route.path),
+    /** A wide page has no prose to cap and no headings to list. */
+    wide: ({ grid }) => grid.wide,
+    /** The sidebar's default on this page, for a reader with no stored choice: `collapsed`, or null. */
+    sidebarDefault: ({ bare, isDocs, grid }) => (!bare && isDocs && grid.sidebar) || null,
   },
 
   methods: {
@@ -138,6 +153,13 @@ export default {
       if (to.path !== from.path) {
         window.scrollTo({ top: 0, behavior: 'instant' })
       }
+    },
+
+    // A navigation between a landing page and any other changes the default.
+    // The inline script ran for the page the reader arrived on, so the mode is
+    // set again here: a reader with a stored choice keeps it.
+    sidebarDefault(value) {
+      applySidebar(value, window)
     },
 
     /**
@@ -188,21 +210,24 @@ export default {
 <style scoped>
 /* Plain CSS, because this Tailwind version does not convert the
    underscore-as-space in a multi-token arbitrary value such as
-   grid-cols-[17rem_minmax(0,1fr)]. */
+   grid-cols-[auto_minmax(0,1fr)].
+
+   The sidebar's column is `auto`: components/app/Sidebar.vue sets its own
+   width, 17rem or the 3.5rem strip, and the content column takes the rest. */
 @media (min-width: 1024px) {
   .docs-grid {
     display: grid;
-    grid-template-columns: 17rem minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
   }
 }
 
 @media (min-width: 1280px) {
   .docs-grid {
-    grid-template-columns: 17rem minmax(0, 1fr) 15rem;
+    grid-template-columns: auto minmax(0, 1fr) 15rem;
   }
 
   .docs-grid-wide {
-    grid-template-columns: 17rem minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
   }
 }
 </style>

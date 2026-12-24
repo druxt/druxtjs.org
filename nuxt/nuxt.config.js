@@ -17,6 +17,7 @@ const failedRoutes = []
 
 import { SITE_NAME, SITE_DESCRIPTION, SITE_ORIGIN, docTypeExpression } from './lib/site'
 import { GA_MEASUREMENT_ID, analyticsSnippet } from './lib/analytics'
+import { sidebarSnippet } from './utils/sidebar'
 
 /**
  * The version the badge names: `druxt` at the documentation's pinned commit,
@@ -134,6 +135,14 @@ export default {
           "(function(){try{var k='druxt-color-mode';var p=localStorage.getItem(k)||'system';var v=p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p;document.documentElement.setAttribute('data-theme',v)}catch(e){}})()",
         pbody: true,
       },
+      // Sets data-sidebar before first paint, from the reader's stored choice.
+      // The server sends the sidebar expanded to everyone, and the styles in
+      // components/app/Sidebar.vue collapse it from the attribute.
+      {
+        hid: 'druxt-sidebar-init',
+        innerHTML: sidebarSnippet(),
+        pbody: true,
+      },
       // vue-meta re-runs this script on every client-side navigation, so each
       // page re-fires gtag('config'); adding a page_view plugin double-counts.
       // The hostname gate keeps Lagoon's own routes out of the property: they
@@ -151,6 +160,7 @@ export default {
     ],
     __dangerouslyDisableSanitizersByTagID: {
       'druxt-theme-init': ['innerHTML'],
+      'druxt-sidebar-init': ['innerHTML'],
       ...(isProduction ? { 'ga-init': ['innerHTML'] } : {}),
     },
   },
@@ -353,8 +363,9 @@ export default {
     },
   },
 
-  // Before any page: an editor's URL names the revision the page is read at.
-  router: { middleware: ['editor-view'] },
+  // Before any page: an editor's URL names the revision the page is read at,
+  // and a Canvas page's layout is read for the grid the site draws it in.
+  router: { middleware: ['editor-view', 'page-layout'] },
 
   // @nuxtjs/auth-next: a signed-in editor is sent back to the page they
   // started from, or home. The sign-in and callback pages are druxt-auth's.

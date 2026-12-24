@@ -42,6 +42,7 @@ hsts
 hverlin
 intelephense
 knip
+langcode
 lastmod
 libfreetype
 libjpeg
@@ -63,6 +64,7 @@ nvmrc
 onecol
 opencode
 pathauto
+pbody
 phpcodesniffer
 phpize
 pidfile

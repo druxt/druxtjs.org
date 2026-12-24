@@ -282,6 +282,32 @@ function druxtjsorg_deploy_consumer_preview_layouts(): string {
 }
 
 /**
+ * Installs the Layout field on Canvas pages.
+ *
+ * CanvasPageLayoutHooks declares the field, and a site installed from then
+ * on gets its columns with the entity. A database with Canvas pages from
+ * before has none. The columns are added empty, so a page that exists keeps
+ * no layout, which the frontend draws as it drew the page before, until an
+ * editor chooses one. A deploy hook for the same reason as the paragraph
+ * field above.
+ */
+function druxtjsorg_deploy_canvas_page_layout(): string {
+  if (!\Drupal::entityTypeManager()->hasDefinition('canvas_page')) {
+    return 'Canvas is not installed; nothing to install.';
+  }
+  $manager = \Drupal::entityDefinitionUpdateManager();
+  if ($manager->getFieldStorageDefinition('layout', 'canvas_page')) {
+    return 'The Canvas page layout field was already installed.';
+  }
+  $definitions = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('canvas_page');
+  if (!isset($definitions['layout'])) {
+    return 'Canvas pages declare no layout field; nothing to install.';
+  }
+  $manager->installFieldStorageDefinition('layout', 'canvas_page', 'druxtjsorg', $definitions['layout']);
+  return 'Installed the layout field on Canvas pages.';
+}
+
+/**
  * Adds the columns consumer_node_preview 1.0.0-rc1 gives preview targets.
  *
  * The release adds a last seen time to each preview target, and its update
@@ -520,13 +546,7 @@ function druxtjsorg_deploy_canvas_site_pages(): string {
           continue 2;
         }
       }
-      $page = $storage->create([
-        'title' => $definition['title'],
-        'description' => $definition['description'],
-        'components' => $items,
-        'owner' => $owner ? $owner->id() : 0,
-        'status' => 1,
-      ]);
+      $page = $storage->create(SitePages::values($definition, $items, $owner ? (int) $owner->id() : 0));
       $violations = $page->validate();
       if (count($violations)) {
         $skip(sprintf('The Canvas page at %s was not created, it does not validate: %s', $alias, strip_tags((string) $violations->get(0)->getMessage())));

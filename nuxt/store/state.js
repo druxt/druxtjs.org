@@ -96,6 +96,11 @@ export default () => ({
   // Table of contents for the current document, read by components/app/Toc.vue.
   toc: [],
 
+  // The layout of each Canvas page an editor chose one for, `landing` or
+  // `documentation`, by the page's path. Set by middleware/page-layout.js
+  // before the page renders, and read by layouts/default.vue for its route.
+  pageLayouts: {},
+
   // Recent search queries, read by components/app/Search.vue.
   searches: [],
 

@@ -21,6 +21,13 @@ export default {
     state.toc = toc || []
   },
 
+  /** A path's layout. Only a path with a layout is kept. */
+  setPageLayout(state, { path, layout }) {
+    const layouts = { ...state.pageLayouts }
+    delete layouts[path]
+    state.pageLayouts = layout ? { ...layouts, [path]: layout } : layouts
+  },
+
   /** The revision the editor is viewing: 'published', 'working-copy' or 'id:<vid>'. */
   setEditorVersion(state, version) {
     state.editor = { ...state.editor, version: version || 'published' }

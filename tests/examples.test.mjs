@@ -1675,11 +1675,11 @@ describe('the Examples Canvas component', () => {
     assert.deepEqual(folder.dependencies.config, [...folder.dependencies.config].sort())
   })
 
-  test('the examples page has the whole column, as the playground has', () => {
-    assert.match(
-      read('nuxt/layouts/default.vue'),
-      /wide: \(\{ \$route \}\) =>\s*\['\/playground', '\/examples'\]\.includes\(/
-    )
+  test('the examples page has the whole column from its Landing layout', async () => {
+    // The page is a Canvas page, and a new one starts as Landing: the wide
+    // column, with the sidebar as its strip of icons.
+    const { pageGrid } = await import('../nuxt/utils/page-layout.js')
+    assert.deepEqual(pageGrid('landing', '/examples'), { wide: true, sidebar: 'collapsed' })
   })
 
   test('the page an editor places it on is one the server isolates, so an example runs in the page', () => {
