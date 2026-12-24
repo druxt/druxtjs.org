@@ -5,6 +5,7 @@
 
 import { describe, test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 
 const m = await import('../nuxt/utils/live-examples.js')
@@ -509,8 +510,42 @@ describe('a component or module named in a link', () => {
 })
 
 describe('the Try it card on a module page', () => {
+  const nuxt = createRequire(new URL('../nuxt/package.json', import.meta.url))
+  const Vue = nuxt('vue')
+  const { parseComponent, compileToFunctions } = nuxt('vue-template-compiler')
+
+  /** The first node with a tag, in a rendered tree. */
+  const find = (node, tag) =>
+    node.tag === tag
+      ? node
+      : (node.children || []).reduce((found, child) => found || find(child, tag), null)
+
   test('is a new card for each package, so none carries over to the next module', () => {
     const page = readFileSync(new URL('../nuxt/pages/modules/_.vue', import.meta.url), 'utf8')
-    assert.match(page, /<DruxtExample :key="pkg" :pkg="pkg" \/>/)
+    Vue.config.productionTip = false
+    Vue.config.devtools = false
+    // One page, kept from one module to the next, as the router keeps it.
+    // Only its own tree is drawn, so the site's components are plain tags.
+    const vm = new Vue({
+      ...compileToFunctions(parseComponent(page).template.content),
+      data: {
+        pkg: 'breadcrumb',
+        document: {},
+        hero: null,
+        live: true,
+        inModuleHeader: true,
+        parts: {},
+      },
+    })
+    Vue.config.ignoredElements = [/^(App|Druxt)/]
+    const first = find(vm._render(), 'DruxtExample')
+    vm.pkg = 'entity'
+    const next = find(vm._render(), 'DruxtExample')
+
+    assert.equal(first.data.attrs.pkg, 'breadcrumb')
+    assert.equal(next.data.attrs.pkg, 'entity')
+    // Vue keeps a component whose tag and key are both unchanged.
+    assert.notEqual(next.key, undefined)
+    assert.notEqual(next.key, first.key)
   })
 })
