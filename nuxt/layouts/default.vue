@@ -80,7 +80,7 @@ import { badgeOf, titleOf } from '~/lib/version-badge'
 import { generatedCrumbs } from '~/utils/crumbs'
 import { modulePkgs } from '~/components/app/icon/module'
 import canvasLayout from '~/modules/canvas-headless/layout'
-import { pageGrid } from '~/utils/page-layout'
+import { layoutAt, pageGrid } from '~/utils/page-layout'
 import { applySidebar } from '~/utils/sidebar'
 
 export default {
@@ -123,7 +123,7 @@ export default {
       return generatedCrumbs({ path, menu: $store.state.menu, modules: $store.state.modules || [], packages: modulePkgs, title })
     },
     /** The grid for the layout an editor chose for a Canvas page, which middleware/page-layout.js read. */
-    grid: ({ $route, $store }) => pageGrid($store.state.pageLayout, $route.path),
+    grid: ({ $route, $store }) => pageGrid(layoutAt($store.state.pageLayouts, $route.path), $route.path),
     /** A wide page has no prose to cap and no headings to list. */
     wide: ({ grid }) => grid.wide,
     /** The sidebar's default on this page, for a reader with no stored choice: `collapsed`, or null. */

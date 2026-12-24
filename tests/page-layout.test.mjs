@@ -10,7 +10,7 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const { PAGE_LAYOUTS, layoutOf, canvasPageOf, readPageLayout, pageGrid } = await import(
+const { PAGE_LAYOUTS, layoutOf, layoutAt, canvasPageOf, readPageLayout, pageGrid } = await import(
   '../nuxt/utils/page-layout.js'
 )
 const { SIDEBAR_KEY, applySidebar } = await import('../nuxt/utils/sidebar.js')
@@ -30,9 +30,9 @@ const canvasRoute = (extra = {}) => ({
 const page = (layout) => ({ data: { type: CANVAS, id: ID, attributes: { title: 'Page', layout } } })
 
 // A store that records what the middleware asks it for.
-const storeWith = ({ resolved, resource, layout = null, fail } = {}) => {
+const storeWith = ({ resolved, resource, layouts = {}, fail } = {}) => {
   const store = {
-    state: { pageLayout: layout },
+    state: { pageLayouts: layouts },
     dispatched: [],
     committed: [],
     dispatch: async (action, payload) => {
@@ -42,11 +42,20 @@ const storeWith = ({ resolved, resource, layout = null, fail } = {}) => {
     },
     commit: (mutation, payload) => {
       store.committed.push([mutation, payload])
-      if (mutation === 'setPageLayout') store.state.pageLayout = payload
+      if (mutation === 'setPageLayout') setPageLayout(store.state, payload)
     },
   }
   return store
 }
+
+// The store's own mutation, read from its source: the store is a Nuxt module.
+const setPageLayout = new Function(
+  'state',
+  '{ path, layout }',
+  /setPageLayout\(state, \{ path, layout \}\) \{\n([\s\S]*?)\n {2}\},/.exec(
+    read('store/mutations.js')
+  )?.[1] ?? "throw new Error('the store has no setPageLayout')"
+)
 
 const at = (path, name = 'druxt-router') => ({ name, path, fullPath: path, meta: [{}] })
 
@@ -110,6 +119,20 @@ describe('canvasPageOf', () => {
   })
 })
 
+describe('layoutAt', () => {
+  test('is the layout kept for a path, in either spelling of it', () => {
+    const layouts = { '/examples': 'landing' }
+    assert.equal(layoutAt(layouts, '/examples'), 'landing')
+    assert.equal(layoutAt(layouts, '/examples/'), 'landing')
+  })
+
+  test('is null for a path with none', () => {
+    assert.equal(layoutAt({ '/examples': 'landing' }, '/mcp'), null)
+    assert.equal(layoutAt({}, '/'), null)
+    assert.equal(layoutAt(undefined, '/examples'), null)
+  })
+})
+
 describe('readPageLayout', () => {
   test("keeps a Canvas page's layout in the store before the page renders", async () => {
     const store = storeWith({ resolved: canvasRoute(), resource: page('landing') })
@@ -120,50 +143,87 @@ describe('readPageLayout', () => {
       // The resource DruxtEntity reads next, from the store.
       ['druxt/getResource', { type: CANVAS, id: ID, prefix: 'en' }],
     ])
-    assert.equal(store.state.pageLayout, 'landing')
+    assert.equal(layoutAt(store.state.pageLayouts, '/examples'), 'landing')
   })
 
   test('resolves the path with its query, as DruxtRouter does', async () => {
     const store = storeWith({ resolved: canvasRoute(), resource: page('documentation') })
     await readPageLayout({ route: { ...at('/examples'), fullPath: '/examples?revision=4' }, store })
     assert.deepEqual(store.dispatched[0], ['druxtRouter/getRoute', '/examples?revision=4'])
-    assert.equal(store.state.pageLayout, 'documentation')
+    assert.equal(layoutAt(store.state.pageLayouts, '/examples'), 'documentation')
   })
 
-  test('a page with no layout clears the one before it', async () => {
-    const store = storeWith({ resolved: canvasRoute(), resource: page(null), layout: 'landing' })
+  test('a page whose layout an editor took away has none', async () => {
+    const store = storeWith({
+      resolved: canvasRoute(),
+      resource: page(null),
+      layouts: { '/mcp': 'landing' },
+    })
     await readPageLayout({ route: at('/mcp'), store })
-    assert.equal(store.state.pageLayout, null)
+    assert.equal(layoutAt(store.state.pageLayouts, '/mcp'), null)
+    assert.deepEqual(store.state.pageLayouts, {})
   })
 
-  test('a route DruxtRouter does not answer asks for nothing, and clears the layout', async () => {
+  test('the page on screen keeps its layout while the next page loads', async () => {
+    // The route changes only when the next page is ready. Until then the
+    // layout still draws the page the reader is leaving.
+    const store = storeWith({ layouts: { '/examples': 'landing' } })
+    await readPageLayout({ route: at('/api/packages/druxt', 'api-packages-all'), store })
+    assert.equal(layoutAt(store.state.pageLayouts, '/examples'), 'landing')
+    assert.equal(layoutAt(store.state.pageLayouts, '/api/packages/druxt'), null)
+  })
+
+  test('a navigation the reader left does not change the page they went to', async () => {
+    // The reader opens a landing page, and a documentation page before the
+    // first has answered. The first answer arrives last.
+    const store = storeWith()
+    const slow = new Promise((resolve) => setTimeout(resolve, 20))
+    store.dispatch = async (action, payload) => {
+      if (action === 'druxtRouter/getRoute') {
+        return payload === '/examples'
+          ? canvasRoute()
+          : canvasRoute({ props: { langcode: 'en', type: 'node--doc_page', uuid: ID } })
+      }
+      await slow
+      return page('landing')
+    }
+    const left = readPageLayout({ route: at('/examples'), store })
+    await readPageLayout({ route: at('/how-to/proxy'), store })
+    await left
+    assert.equal(layoutAt(store.state.pageLayouts, '/how-to/proxy'), null)
+    assert.equal(layoutAt(store.state.pageLayouts, '/examples'), 'landing')
+  })
+
+  test('a route DruxtRouter does not answer asks for nothing, and has no layout', async () => {
     for (const name of ['api-packages-all', 'login', 'druxt-router-not', null]) {
-      const store = storeWith({ layout: 'landing' })
+      const store = storeWith({ layouts: { '/api/packages/druxt': 'landing' } })
       await readPageLayout({ route: at('/api/packages/druxt', name), store })
       assert.deepEqual(store.dispatched, [], String(name))
-      assert.equal(store.state.pageLayout, null, String(name))
+      assert.equal(layoutAt(store.state.pageLayouts, '/api/packages/druxt'), null, String(name))
     }
   })
 
   test("a language's own route is DruxtRouter's too", async () => {
     const store = storeWith({ resolved: canvasRoute(), resource: page('landing') })
     await readPageLayout({ route: at('/fr/examples', 'druxt-router__fr'), store })
-    assert.equal(store.state.pageLayout, 'landing')
+    assert.equal(layoutAt(store.state.pageLayouts, '/fr/examples'), 'landing')
+    // Each language's path has its own.
+    assert.equal(layoutAt(store.state.pageLayouts, '/examples'), null)
   })
 
-  test('a documentation page reads no resource, and clears the layout', async () => {
+  test('a documentation page reads no resource, and has no layout', async () => {
     const resolved = canvasRoute({ props: { langcode: 'en', type: 'node--doc_page', uuid: ID } })
-    const store = storeWith({ resolved, layout: 'landing' })
+    const store = storeWith({ resolved, layouts: { '/how-to/proxy': 'landing' } })
     await readPageLayout({ route: at('/how-to/proxy'), store })
     assert.deepEqual(store.dispatched, [['druxtRouter/getRoute', '/how-to/proxy']])
-    assert.equal(store.state.pageLayout, null)
+    assert.equal(layoutAt(store.state.pageLayouts, '/how-to/proxy'), null)
   })
 
   test('a path that redirects reads no resource: the path it redirects to is read next', async () => {
     const store = storeWith({
       resolved: canvasRoute({ isHomePath: true }),
       resource: page('landing'),
-      layout: 'landing',
+      layouts: { '/home': 'landing' },
     })
     const asked = []
     const redirectOf = (path, resolved) => {
@@ -173,19 +233,22 @@ describe('readPageLayout', () => {
     await readPageLayout({ route: at('/home'), store, redirectOf })
     assert.deepEqual(asked, [['/home', true]])
     assert.deepEqual(store.dispatched, [['druxtRouter/getRoute', '/home']])
-    assert.equal(store.state.pageLayout, null)
+    assert.equal(layoutAt(store.state.pageLayouts, '/home'), null)
   })
 
   test('a path that does not redirect is read', async () => {
     const store = storeWith({ resolved: canvasRoute(), resource: page('landing') })
     await readPageLayout({ route: at('/examples'), store, redirectOf: () => false })
-    assert.equal(store.state.pageLayout, 'landing')
+    assert.equal(layoutAt(store.state.pageLayouts, '/examples'), 'landing')
   })
 
   test('a path Drupal answers with an error clears the layout', async () => {
-    const store = storeWith({ resolved: { error: { statusCode: 404 } }, layout: 'landing' })
+    const store = storeWith({
+      resolved: { error: { statusCode: 404 } },
+      layouts: { '/gone': 'landing' },
+    })
     await readPageLayout({ route: at('/gone'), store })
-    assert.equal(store.state.pageLayout, null)
+    assert.equal(layoutAt(store.state.pageLayouts, '/gone'), null)
   })
 
   test("a read that fails leaves the page to answer for it, with today's layout", async () => {
@@ -193,30 +256,32 @@ describe('readPageLayout', () => {
       const store = storeWith({
         resolved: canvasRoute(),
         resource: page('landing'),
-        layout: 'landing',
+        layouts: { '/examples': 'landing' },
         fail,
       })
       await assert.doesNotReject(readPageLayout({ route: at('/examples'), store }), fail)
-      assert.equal(store.state.pageLayout, null, fail)
+      assert.equal(layoutAt(store.state.pageLayouts, '/examples'), null, fail)
     }
     const refused = storeWith({
       resolved: canvasRoute(),
       resource: { error: { statusCode: 403 } },
-      layout: 'landing',
+      layouts: { '/examples': 'landing' },
     })
     await readPageLayout({ route: at('/examples'), store: refused })
-    assert.equal(refused.state.pageLayout, null)
+    assert.equal(layoutAt(refused.state.pageLayouts, '/examples'), null)
   })
 
   test('commits nothing when the layout has not changed', async () => {
     const store = storeWith({
       resolved: canvasRoute(),
       resource: page('landing'),
-      layout: 'landing',
+      layouts: { '/examples': 'landing' },
     })
-    await readPageLayout({ route: at('/examples'), store })
+    // The same page with its path's other spelling.
+    await readPageLayout({ route: at('/examples/'), store })
     assert.deepEqual(store.committed, [])
-    const none = storeWith()
+    // A page with no layout is not kept, so a documentation page commits nothing.
+    const none = storeWith({ layouts: { '/examples': 'landing' } })
     await readPageLayout({ route: at('/login', 'login'), store: none })
     assert.deepEqual(none.committed, [])
   })
@@ -254,17 +319,17 @@ describe('the site reads the layout before any page renders', () => {
     assert.match(middleware, /\$druxtRouter\(\)\.getRedirect\(/)
   })
 
-  test('the store starts with no layout, and has a mutation for it', () => {
-    assert.match(read('store/state.js'), /^ {2}pageLayout: null,$/m)
-    const state = { pageLayout: null }
-    const set = /setPageLayout\(state, layout\) \{\n([\s\S]*?)\n {2}\},/.exec(
-      read('store/mutations.js')
-    )?.[1]
-    assert.ok(set, 'the store has setPageLayout')
-    new Function('state', 'layout', set)(state, 'landing')
-    assert.equal(state.pageLayout, 'landing')
-    new Function('state', 'layout', set)(state, undefined)
-    assert.equal(state.pageLayout, null)
+  test('the store starts with no layouts, and keeps one for each path that has one', () => {
+    assert.match(read('store/state.js'), /^ {2}pageLayouts: \{\},$/m)
+    const state = { pageLayouts: {} }
+    const first = state.pageLayouts
+    setPageLayout(state, { path: '/examples', layout: 'landing' })
+    setPageLayout(state, { path: '/mcp', layout: 'documentation' })
+    assert.deepEqual(state.pageLayouts, { '/examples': 'landing', '/mcp': 'documentation' })
+    // A new object each time, so what reads it is told.
+    assert.notEqual(state.pageLayouts, first)
+    setPageLayout(state, { path: '/examples', layout: null })
+    assert.deepEqual(state.pageLayouts, { '/mcp': 'documentation' })
   })
 })
 
@@ -272,10 +337,10 @@ describe('the layout', () => {
   const layout = read('layouts/default.vue')
 
   test("draws the grid the page's layout asks for", () => {
-    assert.match(layout, /import \{ pageGrid \} from '~\/utils\/page-layout'/)
+    assert.match(layout, /import \{ layoutAt, pageGrid \} from '~\/utils\/page-layout'/)
     assert.match(
       layout,
-      /grid: \(\{ \$route, \$store \}\) => pageGrid\(\$store\.state\.pageLayout, \$route\.path\)/
+      /grid: \(\{ \$route, \$store \}\) =>\s*pageGrid\(layoutAt\(\$store\.state\.pageLayouts, \$route\.path\), \$route\.path\)/
     )
     assert.match(layout, /wide: \(\{ grid \}\) => grid\.wide/)
     // The hard-coded list moved to pageGrid, as the fallback.

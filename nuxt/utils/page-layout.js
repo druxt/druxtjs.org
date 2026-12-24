@@ -10,6 +10,11 @@
  * draws its grid before the page's own component has read that resource, so
  * middleware/page-layout.js reads it first, through the store, and the page
  * then finds it there.
+ *
+ * The store keeps a layout for each path that has one. The middleware runs
+ * for a path before the route changes to it, and a read can answer after the
+ * reader has gone elsewhere, so one layout for "the current page" would be
+ * drawn on the wrong page. The site's layout reads the one for its own route.
  */
 
 /** The values of a Canvas page's `layout` field. */
@@ -33,6 +38,23 @@ export const layoutOf = (resource) => {
 }
 
 /**
+ * The key a path's layout is kept under: the path without a trailing slash.
+ *
+ * @param {string} path - A route's path.
+ * @returns {string} The key.
+ */
+const keyOf = (path) => String(path).replace(/(.)\/$/, '$1')
+
+/**
+ * The layout the store keeps for a path.
+ *
+ * @param {object} [layouts] - The store's `pageLayouts`.
+ * @param {string} path - A route's path.
+ * @returns {?string} `landing`, `documentation`, or null for a path with neither.
+ */
+export const layoutAt = (layouts, path) => (layouts || {})[keyOf(path)] || null
+
+/**
  * The Canvas page a path resolves to, as the query DruxtEntity reads it with.
  *
  * The same type, id and language prefix, so the two reads are one request.
@@ -49,8 +71,9 @@ export const canvasPageOf = (resolved, route) => {
 }
 
 /**
- * Reads the layout of the page a route names into the store, before the
- * page renders. Any route that is not a Canvas page clears it.
+ * Reads the layout of the page a route names into the store, under the
+ * route's path, before the page renders. A route that is not a Canvas page
+ * has none, and the store keeps nothing for it.
  *
  * Both reads go through the store. DruxtRouter's own middleware resolves the
  * same path next, and DruxtEntity reads the same resource after it, and each
@@ -64,8 +87,9 @@ export const canvasPageOf = (resolved, route) => {
  * @returns {Promise<void>}
  */
 export const readPageLayout = async ({ route, store, redirectOf }) => {
+  const path = keyOf(route.path)
   const set = (layout) => {
-    if (store.state.pageLayout !== layout) store.commit('setPageLayout', layout)
+    if (layoutAt(store.state.pageLayouts, path) !== layout) store.commit('setPageLayout', { path, layout })
   }
   // Only DruxtRouter's routes are Drupal's: `druxt-router`, and one per language.
   if (!/^druxt-router(__|$)/.test(route.name || '')) return set(null)

@@ -21,9 +21,11 @@ export default {
     state.toc = toc || []
   },
 
-  /** The current page's layout, or null for a page with none. */
-  setPageLayout(state, layout) {
-    state.pageLayout = layout || null
+  /** A path's layout. Only a path with a layout is kept. */
+  setPageLayout(state, { path, layout }) {
+    const layouts = { ...state.pageLayouts }
+    delete layouts[path]
+    state.pageLayouts = layout ? { ...layouts, [path]: layout } : layouts
   },
 
   /** The revision the editor is viewing: 'published', 'working-copy' or 'id:<vid>'. */
