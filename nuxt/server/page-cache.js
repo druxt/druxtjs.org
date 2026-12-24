@@ -169,9 +169,11 @@ const createPageCache = ({ dir, ttl, render, log = () => {} }) => {
       const { html, error, redirected, cacheControl } = (await render(pathname)) || {}
       const kept = !forbidsStore(cacheControl)
       if (!html || error || redirected || !kept) {
-        // Gone, moved, failing or not to be kept: the next request renders live.
+        // Gone, moved or not to be kept: the next request renders live. A
+        // server error says nothing about the page, so its last copy stays.
         const reason = error ? error.statusCode || 'error' : redirected ? 'redirect' : !kept ? 'no-store' : 'empty'
         log(`cache: ${pathname} not stored: ${reason}`)
+        if (error && error.statusCode >= 500) return null
         await Promise.all(['', ...ENCODINGS.map((e) => e.suffix)].map((s) => fs.promises.rm(file + s, { force: true })))
         return null
       }

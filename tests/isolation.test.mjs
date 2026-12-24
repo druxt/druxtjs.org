@@ -7,13 +7,17 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import http from 'node:http'
 import path from 'node:path'
 
 const require = createRequire(import.meta.url)
-const { isolationHeaders, isolationMiddleware } = require('../nuxt/server/isolation.js')
+const {
+  isolationHeaders,
+  isolationMiddleware,
+  serverMiddleware,
+} = require('../nuxt/server/isolation.js')
 const { createHandler, createPageCache } = require('../nuxt/server/page-cache.js')
 
 const COOP = 'cross-origin-opener-policy'
@@ -83,6 +87,34 @@ describe('the header rule', () => {
     for (const url of ['/', '/?utm_source=x', '/#try'])
       assert.equal(run(url)['Cross-Origin-Embedder-Policy'], 'credentialless', url)
     for (const url of OTHERS) assert.deepEqual(run(url), {}, url)
+  })
+})
+
+// Storybook mounts the configuration's server middleware on its own server,
+// where `/` is its manager, and an isolated manager cannot frame its preview.
+describe('the configuration', () => {
+  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
+
+  test("mounts the middleware on Nuxt's server", () => {
+    for (const script of ['/app/node_modules/nuxt/bin/nuxt.js', '/app/server/start.js', undefined])
+      assert.deepEqual(serverMiddleware(['node', script]), [isolationMiddleware], String(script))
+  })
+
+  test("mounts none on Storybook's", () => {
+    for (const script of [
+      '/app/node_modules/@nuxtjs/storybook/bin/nuxt-storybook.js',
+      '/app/node_modules/.bin/nuxt-storybook',
+      'C:\\app\\node_modules\\.bin\\nuxt-storybook',
+    ])
+      assert.deepEqual(serverMiddleware(['node', script, '--ci']), [], script)
+  })
+
+  test('takes its server middleware from that rule', () => {
+    assert.match(read('nuxt/nuxt.config.js'), /^ {2}serverMiddleware: serverMiddleware\(\),$/m)
+  })
+
+  test("names the binary that the hosted Storybook's start script runs", () => {
+    assert.match(read('nuxt/server/storybook.js'), /'bin', 'nuxt-storybook\.js'\)/)
   })
 })
 

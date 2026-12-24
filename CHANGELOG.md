@@ -14,6 +14,32 @@ in the prose lint does not rewrite the record. Vale reads the Unreleased
 section only. -->
 <!-- vale off -->
 
+## [0.25.0] - 2026-12-25
+
+### Added
+
+- While a deploy builds the new frontend, the site serves the pages the previous build rendered, read only. Search and the playground come back once the new build is up, typically a minute or two later.
+- The MCP server, `llms.txt`, `llms-full.txt` and `sitemap.xml` answer during a deploy too, from a copy of the docs the previous build saved.
+
+### Fixed
+
+- Storybook starts again. Its image runs Node 24, as the site's image does, and the site's server middleware loads there. On Node 16 each request to Storybook failed, and the starting page stayed up.
+- Storybook shows its stories. The front page's cross-origin isolation headers also reached Storybook's own front page, and a browser refuses to load the story preview into an isolated page.
+- Storybook's memory use levels off while stories are opened. After a browser closed a story, Storybook's server kept that story's hot-reload stream and everything written to it, until the server ran out of memory.
+- The start script logs the status code it gets from Storybook while it waits. It logged nothing when every response was an error.
+- Storybook leaves Canvas's editor to the site. With `CANVAS_SITE_URL` set, the handlers for Canvas's components and its draft sessions were mounted on Storybook's host as well.
+- The logo's story in Storybook draws the logo at the width the front page gives it. It filled the preview.
+- The MCP server keeps the last docs it read while Drupal is away. It answered every call with an error once its five-minute copy ran out.
+- A page keeps its stored copy when Drupal fails while the page is rendered again. The copy was deleted, so a page that came due while a deploy updated Drupal showed an error until Drupal was back.
+- A build that fails is tried again without a restart while the previous build's pages are being served. The container restarted, and every request made during the restart failed.
+- The old frontend answers for five more seconds after a deploy replaces it, so a request sent as the traffic moves isn't dropped.
+- Pages have their share images again. Drupal often couldn't list the pages in time just after a deploy, and the images were then left out until the next one. They are now drawn once the site is up.
+
+### Security
+
+- http-proxy-middleware moves to 2.0.12 for a security advisory. A client that asked the frontend for a WebSocket and then reset the connection stopped the server.
+- ws moves to 7.5.16 for a security advisory. Nuxt Content loads it on the server, and a client that kept sending pings without reading the answers could use up its memory.
+
 ## [0.24.1] - 2026-12-22
 
 ### Fixed

@@ -14,6 +14,8 @@
  * see lib/try-demo.js.
  */
 
+const { underStorybook } = require('./under-storybook')
+
 /** The headers that make a document cross-origin isolated. */
 const ISOLATION_HEADERS = {
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -45,4 +47,16 @@ const isolationMiddleware = (req, res, next) => {
   next()
 }
 
-module.exports = { ISOLATION_HEADERS, ISOLATED_PATHS, isolationHeaders, isolationMiddleware }
+/**
+ * The server middleware Nuxt's configuration mounts: the isolation, except
+ * under Storybook.
+ *
+ * There `/` is Storybook's manager. Its preview frame is sent without these
+ * headers, and a browser refuses to load such a frame into an isolated page.
+ *
+ * @param {string[]} [argv] - The process's arguments.
+ * @returns {Function[]} The middleware.
+ */
+const serverMiddleware = (argv = process.argv) => (underStorybook(argv) ? [] : [isolationMiddleware])
+
+module.exports = { ISOLATION_HEADERS, ISOLATED_PATHS, isolationHeaders, isolationMiddleware, serverMiddleware }

@@ -424,3 +424,49 @@ describe('Canvas Headless content', () => {
     assert.throws(() => toDocument({ root: 'missing', elements: {} }, { core, jsonRender, own }))
   })
 })
+
+// Storybook loads the site's Nuxt configuration and mounts its modules'
+// server middleware on a host of its own. Canvas's editor previews through
+// the site, so its handlers are not for that host.
+describe('Canvas Headless and Storybook', () => {
+  const { enabled } = createRequire(import.meta.url)('../nuxt/modules/canvas-headless/index.js')
+  const env = { CANVAS_SITE_URL: 'https://cms.example' }
+  const site = ['node', '/app/server/start.js']
+
+  test('it is on for the site where CANVAS_SITE_URL names Drupal', () => {
+    assert.equal(enabled(env, site), true)
+    assert.equal(enabled(env, ['node', '/app/node_modules/nuxt/bin/nuxt.js', 'dev']), true)
+  })
+
+  test('it is off without CANVAS_SITE_URL', () => {
+    assert.equal(enabled({}, site), false)
+    assert.equal(enabled({ CANVAS_SITE_URL: '' }, site), false)
+  })
+
+  test('it is off under Storybook, with CANVAS_SITE_URL set', () => {
+    for (const script of [
+      '/app/node_modules/@nuxtjs/storybook/bin/nuxt-storybook.js',
+      '/app/node_modules/.bin/nuxt-storybook',
+    ])
+      assert.equal(enabled(env, ['node', script, '--ci']), false, script)
+  })
+
+  test('the module adds nothing when it is off', () => {
+    const module = createRequire(import.meta.url)('../nuxt/modules/canvas-headless/index.js')
+    const calls = []
+    const nuxtModule = new Proxy(
+      { options: { rootDir: '/app' } },
+      {
+        get: (target, key) => target[key] || ((...args) => calls.push([key, args])),
+      }
+    )
+    const before = process.env.CANVAS_SITE_URL
+    delete process.env.CANVAS_SITE_URL
+    try {
+      module.call(nuxtModule)
+    } finally {
+      if (before !== undefined) process.env.CANVAS_SITE_URL = before
+    }
+    assert.deepEqual(calls, [])
+  })
+})

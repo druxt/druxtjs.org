@@ -1,7 +1,7 @@
 {
   "name": "druxtjs-org",
   "description": "The Fully Decoupled Drupal Framework",
-  "version": "0.24.1",
+  "version": "0.25.0",
   "private": true,
   "scripts": {
     "cypress:open": "npx cypress open --project test",
@@ -75,8 +75,9 @@
     "druxt-schema": "0.13.0",
     "druxt-site": "0.16.0",
     "druxt-views": "0.24.0",
+    "http-proxy-middleware": "2.0.12",
     "vue-template-compiler": "2.7.16",
-    "ws": "7.5.11"
+    "ws": "7.5.16"
   },
   "packageManager": "yarn@3.8.7",
   "engines": {
