@@ -1540,6 +1540,43 @@ describe('snapshot of the last build', () => {
     }
   })
 
+  test('a copy that is still being removed is never taken as complete', async (t) => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    const files = require('fs').promises
+    const { copyFile, rm } = files
+    const hour = 60 * 60 * 1000
+    // The removal has taken one page and nothing else yet.
+    const removal = t.mock.method(files, 'rm', async (target) =>
+      rmSync(path.join(target, 'pages', 'index.html'), { force: true })
+    )
+    let paused = false
+    t.mock.method(files, 'copyFile', async (from, to) => {
+      if (!paused) {
+        // Two hours pass here, and another server cleans up.
+        paused = true
+        const other = createSnapshots({ root, now: () => 3 * hour })
+        assert.ok(await other.publish({ pagesDir, clientDir }))
+        assert.equal(removal.mock.callCount(), 1)
+        mkdirSync(path.dirname(to), { recursive: true })
+      }
+      return copyFile.call(files, from, to)
+    })
+    try {
+      const slow = createSnapshots({ root, now: () => hour })
+      assert.equal(await slow.publish({ pagesDir, clientDir }), null)
+      assert.equal(existsSync(path.join(root, String(hour))), false)
+      assert.equal(path.basename(readSnapshot({ root }).dir), String(3 * hour))
+
+      // What an interrupted removal left goes with the next cleanup.
+      removal.mock.mockImplementation(rm)
+      await createSnapshots({ root, now: () => 5 * hour }).publish({ pagesDir, clientDir })
+      assert.deepEqual(readdirSync(root).sort(), [String(3 * hour), String(5 * hour)].sort())
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test('keeps nothing before any page is rendered', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'snapshot-empty-'))
     const lines = []

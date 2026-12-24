@@ -33,6 +33,9 @@ const WRITING = 'WRITING'
 // The docs pages `/mcp` and the indexes are answered from.
 const DOCS = 'docs.json'
 
+// Starts the name of a snapshot that is being removed.
+const REMOVED = '.removed-'
+
 // How old an unfinished snapshot is before it is taken as abandoned, in milliseconds.
 const ABANDONED = 60 * 60 * 1000
 
@@ -195,8 +198,25 @@ const createSnapshots = ({ root, keep = 2, now = Date.now, log = () => {} }) => 
     for (const name of names) {
       const partial = /^\.partial-(\d+)-/.exec(name)
       const old = STAMP.test(name) ? !kept.has(name) && Number(name) < newest : partial && Number(partial[1]) < now() - ABANDONED
-      if (old) await fs.promises.rm(path.join(root, name), { recursive: true, force: true }).catch(() => {})
+      if (old) await remove(name)
+      // Left by a removal that was interrupted.
+      else if (name.startsWith(REMOVED)) await discard(name)
     }
+  }
+
+  const discard = (name) => fs.promises.rm(path.join(root, name), { recursive: true, force: true }).catch(() => {})
+
+  // Moved aside first, in one step. Files are deleted one at a time, and a
+  // writer that carried on meanwhile could keep a copy with pages missing.
+  const remove = async (name) => {
+    const aside = `${REMOVED}${now()}-${process.pid}-${name}`
+    try {
+      await fs.promises.rename(path.join(root, name), path.join(root, aside))
+    } catch (e) {
+      // Finished or removed by another server since the directory was read.
+      return
+    }
+    await discard(aside)
   }
 
   return { publish }
