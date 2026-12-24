@@ -1517,6 +1517,29 @@ describe('snapshot of the last build', () => {
     }
   })
 
+  test('a copy that is removed while it is written is never taken as complete', async (t) => {
+    const { dir, pagesDir, clientDir } = source()
+    const root = path.join(dir, 'snapshots')
+    const lines = []
+    const files = require('fs').promises
+    const copyFile = files.copyFile
+    // Another server cleans up between the pages and the assets.
+    t.mock.method(files, 'copyFile', async (from, to) => {
+      for (const name of readdirSync(root)) rmSync(path.join(root, name), { recursive: true })
+      mkdirSync(path.dirname(to), { recursive: true })
+      return copyFile.call(files, from, to)
+    })
+    try {
+      const snapshots = createSnapshots({ root, log: (line) => lines.push(line) })
+      assert.equal(await snapshots.publish({ pagesDir, clientDir }), null)
+      assert.equal(readSnapshot({ root }), null)
+      assert.deepEqual(readdirSync(root), [])
+      assert.match(lines.join(), /not kept/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test('keeps nothing before any page is rendered', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'snapshot-empty-'))
     const lines = []

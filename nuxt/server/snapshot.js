@@ -27,6 +27,9 @@ const STAMP = /^\d+$/
 // Marks a snapshot as complete, and says what it holds.
 const READY = 'READY'
 
+// The same file until then.
+const WRITING = 'WRITING'
+
 // The docs pages `/mcp` and the indexes are answered from.
 const DOCS = 'docs.json'
 
@@ -148,6 +151,13 @@ const createSnapshots = ({ root, keep = 2, now = Date.now, log = () => {} }) => 
     const stamp = String(now())
     const partial = path.join(root, `.partial-${stamp}-${process.pid}`)
     try {
+      // Renamed to READY at the end. A cleanup that removes this copy while it
+      // is being written takes the file with it, and the rename then fails.
+      await fs.promises.mkdir(partial, { recursive: true })
+      await fs.promises.writeFile(
+        path.join(partial, WRITING),
+        JSON.stringify({ revision, pages: pages.length, at: new Date(Number(stamp)).toISOString() }),
+      )
       for (const rel of pages) {
         const html = await fs.promises.readFile(path.join(pagesDir, rel), 'utf8')
         const target = path.join(partial, 'pages', rel)
@@ -163,10 +173,7 @@ const createSnapshots = ({ root, keep = 2, now = Date.now, log = () => {} }) => 
         await fs.promises.copyFile(path.join(clientDir, rel), target)
       }
       if (docs && docs.length) await fs.promises.writeFile(path.join(partial, DOCS), JSON.stringify(docs))
-      await fs.promises.writeFile(
-        path.join(partial, READY),
-        JSON.stringify({ revision, pages: pages.length, at: new Date(Number(stamp)).toISOString() }),
-      )
+      await fs.promises.rename(path.join(partial, WRITING), path.join(partial, READY))
       const dir = path.join(root, stamp)
       await fs.promises.rename(partial, dir)
       log(`snapshot: kept ${pages.length} pages for the next build to serve`)
