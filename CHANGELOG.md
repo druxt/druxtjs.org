@@ -9,6 +9,10 @@ Druxt 1.0.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- The contributing guide at `/how-to/contributing` loads. It answered 404, because the image build never copied the page in.
+
 <!-- A released entry keeps the words it was reviewed with, so a newer rule
 in the prose lint does not rewrite the record. Vale reads the Unreleased
 section only. -->

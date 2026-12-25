@@ -97,3 +97,15 @@ describe('the generated source links', () => {
     )
   })
 })
+
+describe('the contributing guide', () => {
+  // docgen copies it into how-to/ and says nothing when that folder is
+  // missing, as it is in a fresh destination.
+  test('has a folder to be copied into, and the image build stops without it', () => {
+    const image = readFileSync(new URL('../lagoon/nuxt.dockerfile', import.meta.url), 'utf8')
+    assert.match(
+      image,
+      /mkdir -p \/generated\/how-to[^]*druxt-docgen\.js --destination \/generated[^]*test -s \/generated\/how-to\/contributing\.md/
+    )
+  })
+})

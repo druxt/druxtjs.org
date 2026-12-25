@@ -7,8 +7,12 @@ RUN git init -q /src \
   && git -C /src fetch -q --depth 1 "$(node -p "require('/tmp/docs-source.json').repository")" "$(node -p "const p = require('/tmp/docs-source.json'); p.docgenRef || p.ref")" \
   && git -C /src checkout -q FETCH_HEAD
 WORKDIR /src
+# docgen copies the contributing guide into how-to/, and says nothing when that
+# folder is missing, so it is made first and the guide is checked for after.
 RUN corepack enable && yarn install --immutable && yarn build \
-  && DRUXT_DOCS_REF="$(git -C /src rev-parse HEAD)" node packages/docgen/bin/druxt-docgen.js --destination /generated
+  && mkdir -p /generated/how-to \
+  && DRUXT_DOCS_REF="$(git -C /src rev-parse HEAD)" node packages/docgen/bin/druxt-docgen.js --destination /generated \
+  && test -s /generated/how-to/contributing.md
 
 # The authored markdown the generated pages sit beside, at `ref`. druxt.js no
 # longer carries it, so it stays at the last commit that did.
