@@ -7,6 +7,8 @@
  * `packages/entity/src/components/DruxtField.vue`.
  */
 
+import { isExternal } from './link.js'
+
 const REPO = 'https://github.com/druxt/druxt.js'
 
 /**
@@ -34,4 +36,22 @@ export const apiSourceUrl = (dir, slug, ref = 'HEAD') => {
   const extension = tail[0] === 'components' ? '.vue' : '.js'
   const file = [...tail, slug].join('/') + extension
   return `${REPO}/blob/${ref}/packages/${pkg}/src/${file}`
+}
+
+/**
+ * A parsed document with its relative links pointed at druxt.js, for a page
+ * copied from the root of that repository.
+ *
+ * @param {object} node - A document's body, or a node in it.
+ * @param {string} [ref] - The commit the page was copied from; HEAD without one.
+ * @returns {object} The same body, with a copy of each node that changed.
+ */
+export const repositoryLinks = (node, ref = 'HEAD') => {
+  const { href } = node.props || {}
+  const relative = typeof href === 'string' && href && !/^[#/]/.test(href) && !isExternal(href)
+  return {
+    ...node,
+    ...(relative ? { props: { ...node.props, href: `${REPO}/blob/${ref}/${href.replace(/^\.\//, '')}` } } : {}),
+    ...(node.children ? { children: node.children.map((child) => repositoryLinks(child, ref)) } : {}),
+  }
 }

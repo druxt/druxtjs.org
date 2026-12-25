@@ -8,6 +8,7 @@
 </template>
 
 <script>
+import { repositoryLinks } from '~/utils/api-source'
 import { seoHead } from '~/utils/seo'
 import { documentDescription } from '~/utils/content'
 
@@ -18,7 +19,7 @@ import { documentDescription } from '~/utils/content'
  */
 export default {
   name: 'ContributingPage',
-  async asyncData({ $content, error, route, store }) {
+  async asyncData({ $config, $content, error, route, store }) {
     let document
     try {
       document = await $content('how-to', 'contributing').fetch()
@@ -27,7 +28,8 @@ export default {
     }
     store.commit('addRecent', { text: document.title, to: route.path })
     store.commit('setToc', document.toc || [])
-    return { document }
+    // Its links are to the files beside it in druxt.js.
+    return { document: { ...document, body: repositoryLinks(document.body, $config.druxtSourceRef) } }
   },
   head() {
     return seoHead({ title: this.document.title, description: this.description, path: this.$route.path })
