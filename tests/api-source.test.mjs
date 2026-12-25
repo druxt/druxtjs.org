@@ -7,7 +7,7 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const { apiSourceUrl } = await import('../nuxt/utils/api-source.js')
+const { apiSourceUrl, repositoryLinks } = await import('../nuxt/utils/api-source.js')
 
 const REF = 'e7bddfe32f5c00083a4eb650f1106414279442d3'
 const REPO = `https://github.com/druxt/druxt.js/blob/${REF}/packages`
@@ -106,6 +106,48 @@ describe('the contributing guide', () => {
     assert.match(
       image,
       /mkdir -p \/generated\/how-to[^]*druxt-docgen\.js --destination \/generated[^]*test -s \/generated\/how-to\/contributing\.md/
+    )
+  })
+
+  // It is druxt.js's own CONTRIBUTING.md, whose links are to files beside it.
+  test("has its links to druxt.js's files pointed at the repository", () => {
+    const link = (href) => ({
+      type: 'element',
+      tag: 'a',
+      props: { href },
+      children: [{ type: 'text', value: 'x' }],
+    })
+    const linksOf = (node) => [
+      ...(node.props && node.props.href ? [node.props.href] : []),
+      ...(node.children || []).flatMap(linksOf),
+    ]
+    const body = {
+      type: 'root',
+      children: [
+        {
+          type: 'element',
+          tag: 'p',
+          props: {},
+          children: ['AGENTS.md', './RELEASING.md', '.agents/skills/add-changeset/SKILL.md'].map(
+            link
+          ),
+        },
+        ...['#jest', '/how-to/proxy', 'https://jestjs.io', 'mailto:a@example.com'].map(link),
+      ],
+    }
+    assert.deepEqual(linksOf(repositoryLinks(body, REF)), [
+      `https://github.com/druxt/druxt.js/blob/${REF}/AGENTS.md`,
+      `https://github.com/druxt/druxt.js/blob/${REF}/RELEASING.md`,
+      `https://github.com/druxt/druxt.js/blob/${REF}/.agents/skills/add-changeset/SKILL.md`,
+      '#jest',
+      '/how-to/proxy',
+      'https://jestjs.io',
+      'mailto:a@example.com',
+    ])
+    assert.equal(
+      body.children[0].children[0].props.href,
+      'AGENTS.md',
+      'the document itself is left as it was'
     )
   })
 })
