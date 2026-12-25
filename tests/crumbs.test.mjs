@@ -5,7 +5,16 @@
 
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
+
+const nuxt = createRequire(new URL('../nuxt/package.json', import.meta.url))
+const Vue = nuxt('vue')
+const { createRenderer } = nuxt('vue-server-renderer')
+const { parseComponent, compileToFunctions } = nuxt('vue-template-compiler')
+
+Vue.config.productionTip = false
+Vue.config.devtools = false
 
 const { generatedCrumbs } = await import('../nuxt/utils/crumbs.js')
 
@@ -97,5 +106,69 @@ describe('the breadcrumb, the Druxt way', () => {
       /<DruxtBreadcrumb v-else :key="\$route\.path" :value="generatedCrumbs" \/>/
     )
     assert.match(layout, /routed: \(\{ \$route \}\) => \$route\.name === 'druxt-router'/)
+  })
+})
+
+describe('where the breadcrumb is drawn', () => {
+  const read = (path) => readFileSync(new URL(`../nuxt/${path}`, import.meta.url), 'utf8')
+  const link = { props: ['to'], render: (h) => h('a') }
+  const menu = {
+    props: ['items'],
+    render(h) {
+      return h('button', this.$slots.default)
+    },
+  }
+
+  /**
+   * The wrapper's markup for a short trail, on a page with one heading.
+   *
+   * @param {object} [provide] - What the wrapper's parents provide.
+   * @returns {Promise<string>} The markup.
+   */
+  const draw = async (provide) => {
+    const sfc = parseComponent(read('components/druxt/breadcrumb/Default.vue'))
+    const { default: options } = await import(
+      `data:text/javascript;charset=utf-8,${encodeURIComponent(sfc.script.content)}`
+    )
+    const wrapper = {
+      ...options,
+      ...compileToFunctions(sfc.template.content),
+      components: { AppDropdown: menu, NuxtLink: link },
+      // The heading crumb is drawn once the page is in the browser.
+      data: () => ({ ...options.data(), mounted: true }),
+    }
+    const crumbs = [{ text: 'Home', to: '/' }, { text: 'Getting started' }]
+    const app = new Vue({ provide, render: (h) => h(wrapper, { props: { crumbs } }) })
+    app.$route = { path: '/modules/breadcrumb' }
+    wrapper.beforeCreate = function () {
+      this.$route = app.$route
+      this.$store = { state: { menu: [], toc: [{ id: 'try-it', depth: 2, text: 'Try it' }] } }
+    }
+    return createRenderer().renderToString(app)
+  }
+
+  test('the layout has it as the bar under the header, with a crumb for the heading in view', async () => {
+    const html = await draw({ pageBar: true })
+    assert.match(html, /class="[^"]*\bsticky\b/)
+    assert.match(html, /On this page/)
+  })
+
+  test('anywhere else, such as a Try it card, it is a plain trail in the flow', async () => {
+    const html = await draw()
+    assert.match(html, /Getting started/)
+    assert.doesNotMatch(html, /max-w-\[11rem\]/, 'the last crumb is not cut short')
+    assert.doesNotMatch(html, /\bsticky\b|-m[xt]-|translate-y/)
+    assert.doesNotMatch(html, /On this page/)
+  })
+
+  test('the layout provides the bar, and the card has a root of its own that it does not reach', () => {
+    assert.match(read('layouts/default.vue'), /provide: \{ pageBar: true \}/)
+    const card = read('components/global/DruxtExample.vue')
+    const root = card.slice(
+      card.indexOf('this.sandbox = new Vue({'),
+      card.indexOf('this.sandbox.$mount')
+    )
+    assert.ok(root.length)
+    assert.doesNotMatch(root, /\bparent\b|pageBar/)
   })
 })

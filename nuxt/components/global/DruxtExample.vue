@@ -23,9 +23,9 @@
       </label>
 
       <!-- Right on a wide band; left under the picker when the band wraps. -->
-      <label v-if="live && !link" class="sm:ml-auto flex items-center gap-2 text-sm">
+      <label v-if="live && !link" class="sm:ml-auto max-w-full flex items-center gap-2 text-sm">
         <span class="text-base-content/70">Backend</span>
-        <select data-testid="backend" class="select select-sm select-bordered h-[30px] min-h-0 rounded-md text-base lg:text-sm" :value="customOpen ? 'other' : backend" @change="pickBackend($event.target.value)">
+        <select data-testid="backend" class="select select-sm select-bordered h-[30px] min-h-0 min-w-0 flex-shrink rounded-md text-base lg:text-sm" :value="customOpen ? 'other' : backend" @change="pickBackend($event.target.value)">
           <!-- Short, so the reason never widens the select on a phone; the reason is said below. -->
           <optgroup v-for="g in backendGroups" :key="g.key" :label="g.label">
             <option v-for="key in g.backends" :key="key" :value="key" :disabled="!available(key)">

@@ -3,19 +3,21 @@
     DruxtBreadcrumb's crumbs, as the sticky bar under the site header. Crumbs with siblings open
     them through AppDropdown, and the trail ends in a crumb for the heading
     currently in view. On short viewports the bar hides on downward scroll,
-    except where the module tab bar stacks beneath it.
+    except where the module tab bar stacks beneath it. Anywhere but the
+    layout, such as a Try it card, it is a plain trail in the flow.
   -->
   <div
     v-if="trail.length > 1"
-    class="sticky top-16 z-40 -mx-5 sm:-mx-8 lg:-mx-12 -mt-8 lg:-mt-12 mb-8
-           border-b border-base-300 bg-base-100/95 backdrop-blur
-           transition-transform"
-    :class="hidden ? 'translate-y-[-200%]' : ''"
+    :class="pageBar ? [BAR, hidden ? 'translate-y-[-200%]' : ''] : ''"
   >
-    <nav class="px-5 sm:px-8 lg:px-12 h-11 flex items-center gap-1 text-sm" aria-label="Breadcrumb">
+    <nav
+      class="flex items-center gap-1 text-sm"
+      :class="pageBar ? 'px-5 sm:px-8 lg:px-12 h-11' : 'flex-wrap'"
+      aria-label="Breadcrumb"
+    >
       <!-- Ancestors collapse into one menu below sm. -->
       <AppDropdown
-        v-if="ancestorItems.length"
+        v-if="pageBar && ancestorItems.length"
         class="sm:hidden"
         :items="ancestorItems"
         button-class="px-1.5 py-1 text-base-content/70 hover:bg-base-200"
@@ -24,7 +26,7 @@
         <span class="sr-only">Parent pages</span>
       </AppDropdown>
 
-      <ol class="hidden sm:flex items-center gap-1 min-w-0">
+      <ol class="items-center gap-1 min-w-0" :class="pageBar ? 'hidden sm:flex' : 'flex flex-wrap'">
         <li v-for="(crumb, index) of ancestors" :key="crumb.key" class="flex items-center gap-1">
           <span v-if="index" class="text-base-content/40" aria-hidden="true">/</span>
           <AppDropdown
@@ -62,7 +64,8 @@
       </AppDropdown>
       <span
         v-else
-        class="px-1.5 py-1 font-semibold truncate max-w-[11rem] sm:max-w-xs"
+        class="px-1.5 py-1 font-semibold"
+        :class="pageBar ? 'truncate max-w-[11rem] sm:max-w-xs' : ''"
         :aria-current="leaf.current ? 'page' : null"
         v-text="leaf.label"
       />
@@ -72,6 +75,10 @@
 
 <script>
 const SHORT_VIEWPORT = 800
+
+/** The page's own bar: under the header, over the page's padding. */
+const BAR = `sticky top-16 z-40 -mx-5 sm:-mx-8 lg:-mx-12 -mt-8 lg:-mt-12 mb-8
+  border-b border-base-300 bg-base-100/95 backdrop-blur transition-transform`
 
 /** Scroll offset that counts a heading as reached: the sticky stack plus a line. */
 const HEADING_OFFSET = 176
@@ -90,8 +97,13 @@ const trim = (path) => String(path || '').replace(/\/$/, '')
  * other pages from Drupal's docs menu, and a last crumb for the heading in
  * view. A generated page's trail arrives the same way, as the component's
  * value, with the menus only it knows.
+ *
+ * All of that is for the page's own bar, which the layout asks for by
+ * providing `pageBar`. Without it, the crumbs are drawn and nothing else.
  */
 export default {
+  inject: { pageBar: { default: false } },
+
   props: {
     /** DruxtBreadcrumb's crumbs: `{ text, to?, key?, items? }`, the page's own last. */
     crumbs: { type: Array, default: () => [] },
@@ -100,6 +112,7 @@ export default {
   data: () => ({ hidden: false, lastY: 0, activeHeading: null, mounted: false }),
 
   computed: {
+    BAR: () => BAR,
     path: ({ $route }) => trim($route.path) || '/',
     parts: ({ $route }) => $route.path.split('/').filter(Boolean),
 
@@ -147,7 +160,7 @@ export default {
       const trail = (this.crumbs || []).map((crumb, index, all) => {
         const to = crumb.to || undefined
         const at = to || (index === all.length - 1 ? this.path : '')
-        let items = crumb.items
+        let items = this.pageBar ? crumb.items : []
         if (items === undefined && index === 1 && isSection(at)) items = this.sectionItems
         if (items === undefined && index === 2 && this.sectionDocItems.length) items = this.sectionDocItems
         return {
@@ -162,7 +175,7 @@ export default {
       // resolved its ancestors and not the page, as on a 404. No bar then.
       if (!trail.length || trail[trail.length - 1].to) return []
       trail[trail.length - 1].current = true
-      if (!this.headingItems.length) return trail
+      if (!this.pageBar || !this.headingItems.length) return trail
       return trail.concat([{ key: 'headings', label: this.activeHeading || 'On this page', items: this.headingItems }])
     },
 
@@ -200,6 +213,7 @@ export default {
 
   mounted() {
     this.mounted = true
+    if (!this.pageBar) return
     this.onScroll = () => {
       this.spy()
       if (this.pinned || window.innerHeight >= SHORT_VIEWPORT) {
@@ -215,7 +229,7 @@ export default {
   },
 
   beforeDestroy() {
-    window.removeEventListener('scroll', this.onScroll)
+    if (this.onScroll) window.removeEventListener('scroll', this.onScroll)
   },
 
   methods: {

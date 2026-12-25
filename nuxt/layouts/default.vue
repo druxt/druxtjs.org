@@ -82,6 +82,9 @@ import { modulePkgs } from '~/components/app/icon/module'
 import canvasLayout from '~/modules/canvas-headless/layout'
 
 export default {
+  // The layout's breadcrumb is the page's sticky bar; see its wrapper.
+  provide: { pageBar: true },
+
   data() {
     // DruxtRouter's catch-all page has this layout, so the layout asks what
     // a Canvas Headless page of its own asks: whether the editor frames it.

@@ -12,7 +12,8 @@
       <AppProse :document="parts.lead" />
       <section class="my-10">
         <h2 id="try-it" class="text-xl font-semibold">Try it</h2>
-        <DruxtExample :pkg="pkg" />
+        <!-- Keyed, so the next module's page doesn't keep this one's component. -->
+        <DruxtExample :key="pkg" :pkg="pkg" />
       </section>
       <AppProse :document="parts.rest" />
     </template>
