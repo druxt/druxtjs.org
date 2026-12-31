@@ -14,6 +14,100 @@ in the prose lint does not rewrite the record. Vale reads the Unreleased
 section only. -->
 <!-- vale off -->
 
+## [0.25.0] - 2026-12-25
+
+### Added
+
+- While a deploy builds the new frontend, the site serves the pages the previous build rendered, read only. Search and the playground come back once the new build is up, typically a minute or two later.
+- The MCP server, `llms.txt`, `llms-full.txt` and `sitemap.xml` answer during a deploy too, from a copy of the docs the previous build saved.
+
+### Fixed
+
+- Storybook starts again. Its image runs Node 24, as the site's image does, and the site's server middleware loads there. On Node 16 each request to Storybook failed, and the starting page stayed up.
+- Storybook shows its stories. The front page's cross-origin isolation headers also reached Storybook's own front page, and a browser refuses to load the story preview into an isolated page.
+- Storybook's memory use levels off while stories are opened. After a browser closed a story, Storybook's server kept that story's hot-reload stream and everything written to it, until the server ran out of memory.
+- The start script logs the status code it gets from Storybook while it waits. It logged nothing when every response was an error.
+- Storybook leaves Canvas's editor to the site. With `CANVAS_SITE_URL` set, the handlers for Canvas's components and its draft sessions were mounted on Storybook's host as well.
+- The logo's story in Storybook draws the logo at the width the front page gives it. It filled the preview.
+- The MCP server keeps the last docs it read while Drupal is away. It answered every call with an error once its five-minute copy ran out.
+- A page keeps its stored copy when Drupal fails while the page is rendered again. The copy was deleted, so a page that came due while a deploy updated Drupal showed an error until Drupal was back.
+- A build that fails is tried again without a restart while the previous build's pages are being served. The container restarted, and every request made during the restart failed.
+- The old frontend answers for five more seconds after a deploy replaces it, so a request sent as the traffic moves isn't dropped.
+- Pages have their share images again. Drupal often couldn't list the pages in time just after a deploy, and the images were then left out until the next one. They are now drawn once the site is up.
+
+### Security
+
+- http-proxy-middleware moves to 2.0.12 for a security advisory. A client that asked the frontend for a WebSocket and then reset the connection stopped the server.
+- ws moves to 7.5.16 for a security advisory. Nuxt Content loads it on the server, and a client that kept sending pings without reading the answers could use up its memory.
+
+## [0.24.1] - 2026-12-22
+
+### Fixed
+
+- The MCP server, `llms.txt` and `llms-full.txt` give a module page as the site shows it, generated from the Druxt release. They gave Drupal's older copy, so the deprecations pages had nothing on Druxt 0.26.0.
+- A workspace that adds a file, such as an image, can be deployed more than once. Every deploy after the first failed before any content was imported.
+- Reverting a deployed workspace keeps the files that other content uses. It deleted every file the workspace referred to, including images on live pages.
+
+## [0.24.0] - 2026-12-22
+
+### Added
+
+- A component's live example, Try it, sits before the reference on its API page, after the description, examples and list of members. On its module's page it follows the opening description. It used to come after the whole reference.
+- Try it lists the events the component emits, newest first, with a short form of each payload. A form's Submit is answered with an error there, as the example doesn't send changes to Drupal.
+- Druxt has a live example. It offers a module, and that module's props, which Druxt passes on as `propsData`. Each module starts on the content its own card starts on, for each backend. DruxtModule's page offers the module components the card can render.
+- `/sitemap.xml` gives a `<lastmod>` for each page authored in Drupal, from the date Drupal last saved it. The generated reference pages have no date to give and stay without one.
+- A Canvas component, Browser demo, runs the themed Umami demo, a Druxt
+  site on a mock Drupal, in a StackBlitz frame in the page. It is laid out
+  with a heading, text, a detail line and a button to a page of more
+  examples, in the page's column. Under them the demo's poster is in a
+  browser window wider than that column, nine tenths of a wide window.
+  Start runs the demo there, most of the window high, with StackBlitz's
+  editor beside the running site, open on one of its Druxt components. Full
+  window lifts it over the page as a dialog, and Close puts it back in the
+  page, still running, as does Escape while focus is outside the frame. Until Start is pressed the section
+  shows a poster from the site's own files and requests nothing from
+  StackBlitz. A phone, a browser StackBlitz cannot embed the demo in, and a
+  start that fails get a link that opens it on StackBlitz in a new tab. An
+  editor can name another GitHub repository and branch.
+- A rollout puts the Browser demo on the front page, in the Showcase
+  section's place, with that section's heading and button. It does this
+  once, and only to a Showcase section at the top level of a front page
+  that has no Browser demo yet, for any repository. A front page with
+  changes in Canvas that are not published is left as it is, for an editor
+  to swap the section.
+- The front page is cross-origin isolated, which StackBlitz needs to run
+  the demo in a frame. It is sent `Cross-Origin-Opener-Policy: same-origin`
+  and `Cross-Origin-Embedder-Policy: credentialless`, and no other page is.
+  A reader who followed a link to the front page from another page of the
+  site, without a full load, gets one reload when they press Start, since
+  that page was not sent those headers. A front page loaded in full, from
+  a link or the address bar, starts the demo at once. On
+  any other page loaded in full, Start offers the demo on StackBlitz in a
+  new tab. A page reached from the front page without a full load is still
+  isolated, and runs the demo there.
+- GA4 events for the demo, each with the panel's `variant`, the `demo`
+  repository and its `view`, `section` or `overlay`: `start_try_demo`,
+  `reload_try_demo` for a start that reloaded the page, `load_try_demo` and
+  `stop_try_demo` with `seconds`, `fail_try_demo` with a `reason`,
+  `lift_try_demo` and `close_try_demo` as it moves over the
+  page and back, `open_try_demo_stackblitz` with the link's `placement`, and
+  `view_try_demo_source`. They are sent only after a reader allows
+  analytics.
+
+### Changed
+
+- The site runs on Druxt 0.26.0, every package at its release. The API reference and the package changelogs are generated from the 0.26.0 release commit. Its server cache keeps a response once for each value of the headers Drupal's `Vary` names. A signed-in editor's requests skip it even when an `async` interceptor adds the token. A view keeps its exposed filters, its page and its sort in the URL, so the troubleshooting search is `?filter[q]=`, as Drupal names the filter. A link with the old `?q=` is sent on to it.
+- A component's API page lists the events it emits, with when it emits each one and its payload, where it listed only props.
+- The deprecations pages of Druxt, DruxtEntity, DruxtMenu and DruxtRouter are generated from each package's deprecation records, from Druxt 0.26.0, where they were written by hand. Every link a deprecation warning prints opens its entry, and each entry gives the version it was deprecated in and what to use instead, with the version that removes it where one is set.
+- An API page's description is the page's opening paragraphs, led by the package name, where it was one sentence that many pages shared. A deprecated component's description says what the component does before it says the component is deprecated.
+- The title of a class or a typedef in the API reference says which it is, such as `DruxtMenu class (druxt-menu)`. A class and the component named after it had the same title.
+
+### Fixed
+
+- A deploy whose post-rollout task fails no longer leaves the site on its starting page for 15 minutes. The task records the failure, and the frontend builds as soon as Drupal reports it.
+- A module's tab bar sticks right under the site header. A strip of the page showed through between them as the page scrolled.
+- A page's diff against live strikes the words a change removed beside the words that replaced them. A removal that crossed a line break in the source was struck at the end of the block, and a change inside a link, inline code or a possessive left its new words unmarked.
+
 ## [0.23.3] - 2026-12-17
 
 ### Fixed

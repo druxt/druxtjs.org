@@ -14,6 +14,7 @@ dependencies:
     - canvas.component.js.prose
     - canvas.component.js.quickstart-command
     - canvas.component.js.showcase
+    - canvas.component.js.try-demo
     - canvas.component.marker.page_content
     - canvas.component.sdc.navigation.message
     - canvas.component.sdc.navigation.title
@@ -32,6 +33,7 @@ items:
   - js.prose
   - js.quickstart-command
   - js.showcase
+  - js.try-demo
   - marker.page_content
   - sdc.navigation.message
   - sdc.navigation.title

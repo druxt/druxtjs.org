@@ -8,6 +8,9 @@
 # the authored markdown in .docs-source stays at `ref`. druxt.js no longer
 # carries that markdown, so `ref` cannot move with the packages.
 #
+# docgen links each generated page to its source at DRUXT_DOCS_REF, or at HEAD
+# without it, and HEAD moves on after the release. It is given `docgenRef`.
+#
 # The checkout's .mise.toml pins its own Node. It is not this repository's, so
 # mise is told to trust it for this run, alongside whatever is trusted already.
 set -eu
@@ -43,5 +46,5 @@ run() {
 
 run corepack yarn install
 run corepack yarn build
-run node packages/docgen/bin/druxt-docgen.js --destination "$content"
+run env DRUXT_DOCS_REF="$ref" node packages/docgen/bin/druxt-docgen.js --destination "$content"
 echo "Generated pages from druxt.js ${ref} are in .docs-source/docs/nuxt/content, which nuxt/content links to."

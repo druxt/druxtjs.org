@@ -42,6 +42,12 @@ const createProxyHandler = (target, { keepHost = false } = {}) => {
       if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
       res.end('Bad Gateway')
     })
+    // A browser that leaves ends the request to the other server too. Left
+    // open, a stream that never ends, such as Storybook's hot-reload one,
+    // stays in the other server's memory with everything written to it.
+    res.on('close', () => {
+      if (!res.writableFinished) upstream.destroy()
+    })
     req.pipe(upstream)
   }
 }

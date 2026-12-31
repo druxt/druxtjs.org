@@ -58,7 +58,7 @@ const collectionUrl = (baseUrl, bundle = 'doc_page') => {
   // The media is included for an image's alt text alone, which is the only
   // part of an image that reads as text in llms-full.txt.
   params.set('include', 'field_content,field_content.field_media,field_content.field_media.field_media_image')
-  params.set(`fields[node--${bundle}]`, 'title,path,field_description,field_weight,field_content')
+  params.set(`fields[node--${bundle}]`, 'title,path,changed,field_description,field_weight,field_content')
   params.set('fields[media--image]', 'field_media_image')
   params.set('fields[file--file]', 'uri')
   params.set('fields[paragraph--docs_text]', 'field_text')
@@ -224,6 +224,8 @@ const documentOf = (page, byId, issues = []) => {
     description: attributes.field_description || '',
     weight: typeof attributes.field_weight === 'number' ? attributes.field_weight : 0,
     section: alias.split('/').filter(Boolean)[0] || null,
+    // When Drupal last saved the page, which the sitemap gives as lastmod.
+    changed: attributes.changed || null,
     content: bodyOf(page, byId, issues),
   }
 }
@@ -339,7 +341,7 @@ const CANVAS_FRONT_PATH = '/home'
 const canvasCollectionUrl = (baseUrl) => {
   const url = new URL('/jsonapi/canvas_page/canvas_page', baseUrl)
   url.searchParams.set('page[limit]', String(PAGE_SIZE))
-  url.searchParams.set('fields[canvas_page--canvas_page]', 'title,description,path,status,components')
+  url.searchParams.set('fields[canvas_page--canvas_page]', 'title,description,path,status,changed,components')
   return url.href
 }
 
@@ -423,6 +425,7 @@ const canvasDocumentOf = (page) => {
     description: attributes.description || '',
     weight: 0,
     section: alias.split('/').filter(Boolean)[0] || null,
+    changed: attributes.changed || null,
     content: canvasMarkdown(attributes.components, attributes.title),
   }
 }
@@ -476,9 +479,10 @@ const fetchDrupalDocs = async (baseUrl, { fetch = getJson, log = () => {} } = {}
 /**
  * The authored pages and the generated ones as one corpus.
  *
- * A route in both belongs to Drupal: the module pages exist as authored
- * pages and as generated READMEs, and what the site serves is the authored
- * one, so that is what the indexes describe.
+ * A route in both is described by the copy the site serves. That is Drupal's
+ * for an authored page. For a module page it is the file, since
+ * `pages/modules` reads the content tree alone, and the file is generated from
+ * the release the site runs.
  *
  * @param {Array<object>} drupalDocs - Documents from Drupal.
  * @param {Array<object>} generatedDocs - Documents from the content tree.
@@ -487,7 +491,11 @@ const fetchDrupalDocs = async (baseUrl, { fetch = getJson, log = () => {} } = {}
 const mergeCorpus = (drupalDocs, generatedDocs) => {
   const byRoute = new Map()
   for (const doc of generatedDocs || []) byRoute.set(doc.route, doc)
-  for (const doc of drupalDocs || []) byRoute.set(doc.route, doc)
+  const generated = new Set(byRoute.keys())
+  for (const doc of drupalDocs || []) {
+    if (/^\/modules(\/|$)/.test(doc.route) && generated.has(doc.route)) continue
+    byRoute.set(doc.route, doc)
+  }
   return [...byRoute.values()].sort((a, b) => a.route.localeCompare(b.route))
 }
 

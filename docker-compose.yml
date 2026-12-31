@@ -10,6 +10,13 @@ x-environment: &default-environment
 volumes:
   files: {}
   db: {}
+  # The frontend's snapshots of its last build's pages: disposable, since a
+  # running build writes a fresh one, so never backed up.
+  snapshots:
+    labels:
+      lagoon.type: persistent
+      lagoon.persistent.size: 1Gi
+      lagoon.backup: 'false'
 
 services:
   cli:
@@ -80,8 +87,15 @@ services:
       dockerfile: lagoon/nuxt.dockerfile
     labels:
       lagoon.type: node
+      # A volume that outlives each pod: the last build's pages are kept on
+      # it, so the next build can serve them while it builds. An additional
+      # volume, because Lagoon doesn't support changing a deployed service's
+      # type to node-persistent.
+      lagoon.volumes.snapshots.path: /app/.snapshots
     ports:
       - '3000:3000'
+    volumes:
+      - snapshots:/app/.snapshots
     environment:
       <<: *default-environment
 

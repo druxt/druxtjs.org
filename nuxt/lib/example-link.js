@@ -9,7 +9,7 @@
  */
 
 /** The components that render on their own, the playground's COMPONENT_NAMES. */
-const LIVE_COMPONENTS = ['DruxtBlock', 'DruxtBlockRegion', 'DruxtEntity', 'DruxtEntityForm', 'DruxtMenu', 'DruxtView', 'DruxtBreadcrumb', 'DruxtRouter', 'DruxtSite']
+const LIVE_COMPONENTS = ['DruxtBlock', 'DruxtBlockRegion', 'DruxtEntity', 'DruxtEntityForm', 'DruxtMenu', 'DruxtView', 'DruxtBreadcrumb', 'DruxtRouter', 'Druxt', 'DruxtSite']
 
 /** The site's own backends, the keys of the playground's BACKENDS. */
 const BACKEND_IDS = ['site', 'umami', 'mock', 'dashi', 'haven', 'mercury']

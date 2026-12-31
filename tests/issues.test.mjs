@@ -12,7 +12,12 @@ const {
   areaFromQuery,
   chipsOf,
   ISSUE_TYPE,
-  ISSUES_PAGE,
+  ISSUES_VIEW,
+  SEARCH_FILTER,
+  SEARCH_KEY,
+  VIEW_FILTERS,
+  queryWithSearch,
+  searchFromQuery,
   groupByArea,
   issueOf,
   segmentsOf,
@@ -35,15 +40,53 @@ describe('AREAS', () => {
   })
 })
 
-describe('ISSUES_PAGE', () => {
-  test('names each filter it uses by the identifier the view gives it', () => {
+describe('ISSUES_VIEW', () => {
+  test('names the view, and its exposed filters by the identifiers the view gives them', () => {
     const yaml = readFileSync(
       new URL('../drupal/config/sync/views.view.docs_issues.yml', import.meta.url),
       'utf8'
     )
     const identifiers = [...yaml.matchAll(/^ {12}identifier: (\w+)$/gm)].map(([, id]) => id)
-    for (const id of Object.keys(ISSUES_PAGE.filters)) assert.ok(identifiers.includes(id), id)
-    assert.match(yaml, new RegExp(`^id: ${ISSUES_PAGE.viewId}$`, 'm'))
+    assert.deepEqual([...VIEW_FILTERS].sort(), [...identifiers].sort())
+    assert.ok(VIEW_FILTERS.includes(SEARCH_FILTER))
+    assert.equal(SEARCH_KEY, `filter[${SEARCH_FILTER}]`)
+    assert.match(yaml, new RegExp(`^id: ${ISSUES_VIEW.viewId}$`, 'm'))
+  })
+})
+
+describe('searchFromQuery', () => {
+  test('reads the search from the flat key Vue Router gives, and from a nested filter', () => {
+    assert.equal(searchFromQuery({ 'filter[q]': 'cors' }), 'cors')
+    assert.equal(searchFromQuery({ filter: { q: 'cors' } }), 'cors')
+    assert.equal(searchFromQuery({ 'filter[q]': ['cors', 'other'] }), 'cors')
+    assert.equal(searchFromQuery({ q: 'cors' }), '')
+    assert.equal(searchFromQuery({}), '')
+    assert.equal(searchFromQuery(), '')
+  })
+})
+
+describe('queryWithSearch', () => {
+  test('sets the search and keeps the rest of the query', () => {
+    assert.deepEqual(queryWithSearch({ area: 'backend', utm: 'x' }, ' cors '), {
+      area: 'backend',
+      utm: 'x',
+      'filter[q]': 'cors',
+    })
+  })
+
+  test('removes an empty search, the nested form included, and goes back to the first page', () => {
+    assert.deepEqual(queryWithSearch({ 'filter[q]': 'cors', page: '2' }, '  '), {})
+    assert.deepEqual(queryWithSearch({ filter: { q: 'cors', area: 'backend' } }, ''), {
+      filter: { area: 'backend' },
+    })
+    assert.deepEqual(queryWithSearch({ filter: { q: 'cors' } }, 'proxy'), { 'filter[q]': 'proxy' })
+  })
+
+  test('drops the old search key, which the server would turn back into a search', () => {
+    assert.deepEqual(queryWithSearch({ q: 'old', 'filter[q]': 'cors' }, ''), {})
+    assert.deepEqual(queryWithSearch({ q: 'old', 'filter[q]': 'cors' }, 'proxy'), {
+      'filter[q]': 'proxy',
+    })
   })
 })
 
@@ -163,6 +206,13 @@ describe('areaFromQuery', () => {
     assert.equal(areaFromQuery({ area: 'nope' }), '')
     assert.equal(areaFromQuery({}), '')
   })
+
+  test("reads the view's own filter key, flat or nested, after the area key", () => {
+    assert.equal(areaFromQuery({ 'filter[area]': 'backend' }), 'backend')
+    assert.equal(areaFromQuery({ filter: { area: 'backend' } }), 'backend')
+    assert.equal(areaFromQuery({ area: 'install', 'filter[area]': 'backend' }), 'install')
+    assert.equal(areaFromQuery({ 'filter[area]': 'nope' }), '')
+  })
 })
 
 describe('chipsOf', () => {
@@ -197,6 +247,24 @@ describe('chipsOf', () => {
         ],
       ]
     )
+  })
+
+  test("drops the view's own area filter, which would hide issues the chip shows", () => {
+    const shared = {
+      path: '/how-to/troubleshooting',
+      query: { 'filter[area]': 'stale' },
+      params: {},
+    }
+    assert.deepEqual(
+      chipsOf(issues, 'stale', shared).map(({ to }) => to.query),
+      [{}, { area: 'install' }, { area: 'stale' }]
+    )
+    const nested = {
+      path: '/how-to/troubleshooting',
+      query: { filter: { area: 'stale', q: 'x' } },
+      params: {},
+    }
+    assert.deepEqual(chipsOf(issues, '', nested)[0].to.query, { filter: { q: 'x' } })
   })
 
   test("never links an issue's own page, which is not the list", () => {

@@ -18,7 +18,7 @@ services, and `.lagoon.yml` adds the post-rollout task.
 | Service     | Built from                             | What it does                                                                 |
 | ----------- | -------------------------------------- | ---------------------------------------------------------------------------- |
 | `nuxt`      | `lagoon/nuxt.dockerfile`, Node 24      | Serves the site, and proxies Drupal's API and files                          |
-| `storybook` | `lagoon/storybook.dockerfile`, Node 16 | Storybook for the site's components and Druxt's, started once Drupal answers |
+| `storybook` | `lagoon/storybook.dockerfile`, Node 24 | Storybook for the site's components and Druxt's, started once Drupal answers |
 | `nginx`     | `lagoon/nginx.dockerfile`              | Serves Drupal, including its admin pages                                     |
 | `php`       | `lagoon/php.dockerfile`, PHP 8.3       | Runs Drupal for `nginx`, in the same pod                                     |
 | `cli`       | `lagoon/cli.dockerfile`                | Runs the post-rollout task, and `drush` over SSH                             |
@@ -42,7 +42,8 @@ subdomains, are set in `.lagoon.yml`.
 1. Lagoon builds the images. The `nuxt` image clones the druxt.js commit
    pinned in `docs-source.json` and runs docgen, which writes the generated
    pages that `npm run docs:generate` writes locally.
-2. The containers start. Until the app is ready, `nuxt` answers every
+2. The containers start. Until the app is ready, `nuxt` answers a page the
+   previous build left a snapshot of with that snapshot, and every other
    request with the starting page, which says the step it is on.
 3. The post-rollout task, `lagoon/post-rollout.sh`, runs in `cli`. A
    non-production environment first replaces its database with a sanitised
@@ -72,10 +73,14 @@ subdomains, are set in `.lagoon.yml`.
    creates the frontend's OAuth consumer when there is none, the consumer
    the frontend registers its preview target on (see
    [Preview targets](#preview-targets)), and Simple OAuth's keys, once, on
-   the files volume, and records the revision it deployed.
+   the files volume, and records the revision it deployed. A task that
+   fails records the revision it failed on instead, with the time.
 4. Once Drupal reports that revision, `nuxt` builds the app against it and
    starts serving. It then renders every page it can reach into its page
-   cache.
+   cache. When Drupal reports that the rollout of this revision failed after
+   the container started, `nuxt` stops waiting and builds against the
+   database as it is. Otherwise it waits at most 15 minutes, then builds
+   anyway.
 
 The app builds when it starts, not in the image, because it reads Drupal
 while it builds: druxt-schema reads the display settings, and the decoupled
@@ -102,6 +107,43 @@ worked out on the page from `since`, so the endpoint doesn't track it.
 
 With JavaScript off the page reloads itself every 15 seconds, and shows the
 phase the server knew when it was served.
+
+### The previous build's pages
+
+Lagoon retires the old `nuxt` container as soon as the new one listens on
+port 3000. The new one answers requests while it builds, and where it can,
+it answers with the old build's pages.
+
+A running build copies its stored pages to the `snapshots` volume, mounted
+at `/app/.snapshots`. It does this once it has rendered every page, and
+again every `DOCS_SNAPSHOT_INTERVAL`. The copy leaves out every script, since
+the API they call isn't served until the new build is up. It keeps the
+structured data and the stylesheets and images the pages load from
+`/_nuxt/`, and it holds the docs list that `/mcp` reads. The volume keeps
+the two newest copies.
+
+Until the new build serves, it answers from the newest copy:
+
+| Request                                     | Answer                                                 |
+| ------------------------------------------- | ------------------------------------------------------ |
+| A page the copy contains                    | The copy, with `X-Docs-Cache: SNAPSHOT` and `no-store` |
+| A stylesheet or image under `/_nuxt/`       | The copy's file                                        |
+| An image or icon from `nuxt/static/`        | The file, from the new image                           |
+| `/mcp` and its discovery documents          | The MCP server, over the copy's docs list              |
+| `llms.txt`, `llms-full.txt`, `sitemap.xml`  | Built from the copy's docs list                        |
+| Anything else, `/__status` and other writes | As before: the starting page, or the phase             |
+
+Links work as ordinary page loads, each answered from the copy. Search, the
+playground and anything else that runs in the browser waits for the new
+build. Without a volume, or before any build has left a copy, every request
+gets the starting page, as before.
+
+If the build fails, the server keeps answering from the copy and builds again
+after `START_FAIL_GRACE`. Without a copy it exits, and Lagoon starts a new
+container. The log says `the build failed, trying again` each time.
+
+The old container keeps answering for `DOCS_STOP_DELAY` seconds after Lagoon
+tells it to stop. Lagoon still sends it requests until the route has moved.
 
 ## The page cache
 
@@ -132,17 +174,24 @@ once. The
 generated pages refresh once their stored copy is older than the time to
 live: the next request gets the old copy and renders the new one.
 
-| Variable            | Default             | What it does                                              |
-| ------------------- | ------------------- | --------------------------------------------------------- |
-| `DRUXT_BASE_URL`    | `http://nginx:8080` | The Drupal URL the server requests                        |
-| `SITE_ORIGIN`       | The `nuxt` route    | The origin in canonical links and share cards             |
-| `DOCS_CACHE_TTL`    | `300`               | Seconds before a stored page renders again                |
-| `DOCS_CACHE`        | On                  | `0` renders every page live                               |
-| `DOCS_CACHE_DIR`    | `nuxt/.cache/pages` | Where the stored pages go                                 |
-| `DOCS_WARM`         | On                  | `0` skips rendering every page at start and after a clear |
-| `DOCS_WARM_DELAY`   | `5`                 | Seconds after a clear before the pages render again       |
-| `DOCS_WARM_TIMEOUT` | `120`               | Seconds the first render may hold the starting page       |
-| `START_FAIL_GRACE`  | `30`                | Seconds the failed page shows before the container exits  |
+When a page renders with a server error, its last copy stays, so readers don't
+see an error while Drupal restarts. The copy goes when the page is gone or has
+moved.
+
+| Variable                 | Default                        | What it does                                                 |
+| ------------------------ | ------------------------------ | ------------------------------------------------------------ |
+| `DRUXT_BASE_URL`         | `http://nginx:8080`            | The Drupal URL the server requests                           |
+| `SITE_ORIGIN`            | The `nuxt` route               | The origin in canonical links and share cards                |
+| `DOCS_CACHE_TTL`         | `300`                          | Seconds before a stored page renders again                   |
+| `DOCS_CACHE`             | On                             | `0` renders every page live                                  |
+| `DOCS_CACHE_DIR`         | `nuxt/.cache/pages`            | Where the stored pages go                                    |
+| `DOCS_WARM`              | On                             | `0` skips rendering every page at start and after a clear    |
+| `DOCS_WARM_DELAY`        | `5`                            | Seconds after a clear before the pages render again          |
+| `DOCS_WARM_TIMEOUT`      | `120`                          | Seconds the first render may hold the starting page          |
+| `START_FAIL_GRACE`       | `30`                           | Seconds between a failed build and the next try, or the exit |
+| `DOCS_SNAPSHOT_DIR`      | `/app/.snapshots` in the image | Where the copies for the next build go; empty turns them off |
+| `DOCS_SNAPSHOT_INTERVAL` | `900`                          | Seconds between copies                                       |
+| `DOCS_STOP_DELAY`        | `5`                            | Seconds the old container answers after it is told to stop   |
 
 The `nuxt` route the table's default names is picked from `LAGOON_ROUTES` at
 startup. The route for `druxtjs.org` comes first and `www.druxtjs.org`
@@ -167,7 +216,25 @@ Every response sends `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy`
 that turns off the camera, microphone and location, plus HSTS when the request
 came over HTTPS. The site sends no `X-Frame-Options`, because Drupal's preview
-frames the site. Every environment except production also sends
+frames the site.
+
+The front page alone is also sent `Cross-Origin-Opener-Policy: same-origin`
+and `Cross-Origin-Embedder-Policy: credentialless`, stored copy or live
+render. Its demo runs in a StackBlitz frame, and StackBlitz runs one only in
+a page that is cross-origin isolated. `credentialless` lets a cross-origin
+image or script with no `Cross-Origin-Resource-Policy` header still load,
+without cookies. `nuxt/server/isolation.js` holds the rule.
+
+The demo is the Browser demo Canvas component, `try-demo`. Its repository
+and branch are inputs, the Umami demo when left empty. Start runs the
+demo in the page, and Full window lifts it over the page. Only the front page is isolated. On any other
+page, Start shows the failed state at once, with a link that opens the demo
+on StackBlitz in a new tab. A reader who came to that page from the front
+page without a full load is still in an isolated document, and the demo
+starts there. To run a demo in the page somewhere else, add
+its path to `ISOLATED_PATHS`.
+
+Every environment except production also sends
 `X-Robots-Tag: noindex, nofollow`. The header is also sent on any
 `*.amazee.io` host, which production no longer has, so that rule now only
 covers an environment that acquires one.
@@ -285,7 +352,9 @@ claude mcp add --transport http druxt https://druxtjs.org/mcp
 ```
 
 It has no credentials or sessions, and only serves pages the site already
-publishes.
+publishes. It reads them from Drupal every five minutes, and keeps the last ones
+while Drupal is away. During a deploy it reads
+[the previous build's copy](#the-previous-builds-pages).
 
 `server.json` is its entry in the [MCP Registry](https://registry.modelcontextprotocol.io).
 The name `org.druxtjs/docs` is authorised by a TXT record on `druxtjs.org`. Raise
@@ -388,10 +457,11 @@ way, with the platform's own backups beside them.
 
 ## Not done yet
 
-- The app builds each time the `nuxt` container starts, which takes a few
-  minutes behind the starting page. A deployment shows it for that long, and
-  so does a development environment waking from idle. A prebuilt image would
-  close it.
+- The app builds each time the `nuxt` container starts, which takes a minute
+  or more. A deployment serves the previous build's pages meanwhile, read
+  only, and the starting page for anything they don't hold. A development
+  environment waking from idle does the same. A prebuilt image would close
+  it.
 - A 404 is never stored, so a crawl of missing URLs renders each one live.
 - `docker-compose.yml` is written for Lagoon, and has not been run with
   `docker compose` yet.

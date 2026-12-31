@@ -1,0 +1,46 @@
+name: Browser demo
+machineName: try-demo
+status: true
+required: []
+props:
+  properties:
+    heading:
+      type: string
+      title: Heading
+      examples:
+      - Built with Druxt
+    text:
+      type: string
+      title: Text
+      examples:
+      - The Umami demo is a whole Druxt site on a mock Drupal. Start it and it runs in this tab.
+    detail:
+      type: string
+      title: Detail
+      description: A smaller second paragraph.
+      examples:
+      - The example apps page has more reference apps, each on the same Umami demo content.
+    link_text:
+      type: string
+      title: Button text
+      examples:
+      - Explore the example apps
+    link_url:
+      type: string
+      title: Link
+      format: uri-reference
+      examples:
+      - /how-to/example-apps
+    repository:
+      type: string
+      title: Repository
+      description: 'The GitHub repository StackBlitz runs, as "owner/name". The demo runs in the page where the server isolates the page, which is the front page and any page reached from it without a reload. On other pages Start offers it in a new tab on StackBlitz.'
+      examples:
+      - druxt/druxt-drupal-mock-umami
+    branch:
+      type: string
+      title: Branch
+      description: 'The branch to run. Left empty, the repository''s default branch, or 0.x for the Umami demo.'
+      examples:
+      - '0.x'
+slots: {}

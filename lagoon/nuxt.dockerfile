@@ -1,5 +1,5 @@
 # The generated half of the documentation: docgen over druxt.js at `docgenRef`,
-# the release the site installs.
+# the release the site installs. Its source links point at that commit, not HEAD.
 FROM amazeeio/node:16-builder@sha256:4dd9a540c732a011258fec4ef1465bda8641c91c77939ca9e494c53a2ff7ef1c AS api
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 CYPRESS_INSTALL_BINARY=0 HUSKY=0
 COPY docs-source.json /tmp/docs-source.json
@@ -8,7 +8,7 @@ RUN git init -q /src \
   && git -C /src checkout -q FETCH_HEAD
 WORKDIR /src
 RUN corepack enable && yarn install --immutable && yarn build \
-  && node packages/docgen/bin/druxt-docgen.js --destination /generated
+  && DRUXT_DOCS_REF="$(git -C /src rev-parse HEAD)" node packages/docgen/bin/druxt-docgen.js --destination /generated
 
 # The authored markdown the generated pages sit beside, at `ref`. druxt.js no
 # longer carries it, so it stays at the last commit that did.
@@ -47,6 +47,6 @@ COPY --from=api --chown=10000:0 /generated /app/content
 # The version the badge names: druxt at the commit the API reference is
 # generated from.
 COPY --from=api --chown=10000:0 /src/packages/druxt/package.json /app/.pinned-druxt.json
-ENV HOST=0.0.0.0 PORT=3000 DRUXT_BASE_URL=http://nginx:8080
+ENV HOST=0.0.0.0 PORT=3000 DRUXT_BASE_URL=http://nginx:8080 DOCS_SNAPSHOT_DIR=/app/.snapshots
 EXPOSE 3000
 CMD ["node", "server/start.js"]

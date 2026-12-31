@@ -78,7 +78,7 @@ export const extractHero = (document) => {
  * @param {?object} node - The AST node.
  * @returns {string} The concatenated text content.
  */
-const textOf = (node) => {
+export const textOf = (node) => {
   if (!node) return ''
   if (node.type === 'text') return node.value || ''
   return (node.children || []).map(textOf).join('')
@@ -146,3 +146,85 @@ export const documentContext = (path) => (path || '')
   .slice(-2)
   .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1).replace(/-/g, ' '))
   .join(' / ')
+
+/** The first child of a node that is an element or carries text. */
+const firstContent = (node) => (node.children || [])
+  .find((child) => child.type === 'element' || (child.type === 'text' && (child.value || '').trim()))
+
+/** Whether a paragraph holds only links and images: a badge row or an anchor. */
+const onlyMarks = (node) => (node.children || [])
+  .every((child) => (child.type === 'text' && !(child.value || '').trim()) || isElement(child, 'a') || isElement(child, 'img'))
+
+/**
+ * Split a document's body after its lead: the heading and the plain
+ * paragraphs that open it, before its first list, code block, labelled
+ * paragraph (such as docgen's **See** and **Example**) or second heading.
+ *
+ * A generated API page opens with an anchor, the component's heading and its
+ * description. A module README opens with its badges, its description and
+ * its screenshot.
+ *
+ * @param {object} body - The document's body.
+ * @returns {object} The two bodies, as { lead, rest }, and the ids of the
+ *   headings in the lead, as `ids`.
+ */
+export const splitLead = (body) => {
+  const children = (body && body.children) || []
+  let read = false
+  let at = 0
+  for (; at < children.length; at++) {
+    const node = children[at]
+    if (node.type !== 'element') continue
+    if (/^h[1-3]$/.test(node.tag)) {
+      if (read) break
+      continue
+    }
+    if (node.tag === 'img') continue
+    if (node.tag !== 'p') break
+    if (onlyMarks(node)) continue
+    if (isElement(firstContent(node), 'strong')) break
+    read = true
+  }
+  const lead = children.slice(0, at)
+  const ids = lead.filter((node) => node.type === 'element' && /^h[1-3]$/.test(node.tag) && node.props && node.props.id)
+    .map((node) => node.props.id)
+  return { lead: { ...body, children: lead }, rest: { ...body, children: children.slice(at) }, ids }
+}
+
+/** Whether a node, or anything in it, links to a docgen member anchor. */
+const linksToMember = (node) => (isElement(node, 'a') && /^#module_/.test((node.props || {}).href || ''))
+  || (node.children || []).some(linksToMember)
+
+/**
+ * Split a generated API page after its member index: the list of links to
+ * its members that docgen writes ahead of the members themselves. So the
+ * page reads description, examples and index, then whatever goes between,
+ * then each member. A page with no index splits after its lead.
+ *
+ * @param {object} body - The document's body.
+ * @returns {object} The two bodies, as { lead, rest }, and the ids of the
+ *   headings before the split, as `ids`.
+ */
+export const splitAtMembers = (body) => {
+  const children = (body && body.children) || []
+  const index = children.findIndex((node) => isElement(node, 'ul') && linksToMember(node))
+  if (index === -1) return splitLead(body)
+  const lead = children.slice(0, index + 1)
+  const ids = lead.filter((node) => node.type === 'element' && /^h[1-3]$/.test(node.tag) && node.props && node.props.id)
+    .map((node) => node.props.id)
+  return { lead: { ...body, children: lead }, rest: { ...body, children: children.slice(index + 1) }, ids }
+}
+
+/**
+ * A table of contents with an entry added after the lead's headings.
+ *
+ * @param {object[]} toc - The document's table of contents.
+ * @param {string[]} ids - The ids of the headings in the lead.
+ * @param {object} entry - The entry to add.
+ * @returns {object[]} The table of contents with the entry in place.
+ */
+export const tocAfterLead = (toc, ids, entry) => {
+  const list = toc || []
+  const at = list.filter((item) => ids.includes(item.id)).length
+  return [...list.slice(0, at), entry, ...list.slice(at)]
+}

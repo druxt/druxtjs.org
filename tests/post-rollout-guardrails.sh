@@ -75,6 +75,8 @@ case "\$*" in
   *"php:eval"*)
     [ "\${STUB_EVAL_FAILS:-}" = "1" ] && exit 1
     if [ "\${STUB_NO_SUCH_USER:-}" = "1" ]; then printf 'no-account'; else printf 'login-restored'; fi ;;
+  "deploy --yes") [ "\${STUB_DEPLOY_FAILS:-}" = "1" ] && exit 1 ;;
+  *"state:set druxt_docs.failed_revision"*) [ "\${STUB_RECORD_FAILS:-}" = "1" ] && exit 1 ;;
 esac
 exit 0
 EOF
@@ -384,6 +386,57 @@ if called "$app" "state:set druxt_docs.deployed_revision"; then
   no "recorded a revision when the environment has none"
 else
   ok "no revision to record: left it unset, and said so"
+fi
+
+# --------------------------------------------------------------------------
+# A rollout that fails says so, so the frontend stops waiting for a revision
+# that will never be recorded. The rollout still fails.
+# --------------------------------------------------------------------------
+
+app="$(build_app yes)"
+output="$(run_rollout "$app" LAGOON_ENVIRONMENT_TYPE=production LAGOON_ENVIRONMENT=main LAGOON_GIT_SHA=abc123 STUB_DEPLOY_FAILS=1)"
+status=$?
+if called "$app" 'state:set druxt_docs.failed_revision {"revision":"abc123","at":'; then
+  ok "a failed deploy: recorded the revision it failed on, with the time"
+else
+  no "a failed deploy: did not record the failure"
+  printf '%s\n' "$output" | sed 's/^/       /'
+fi
+if called "$app" "state:set druxt_docs.deployed_revision"; then
+  no "a failed deploy: claimed the revision anyway"
+else
+  ok "a failed deploy: left the deployed revision alone"
+fi
+if [ "$status" -ne 0 ]; then
+  ok "a failed deploy: the rollout still failed"
+else
+  no "a failed deploy: the rollout reported success"
+fi
+
+app="$(build_app yes)"
+run_rollout "$app" LAGOON_ENVIRONMENT_TYPE=production LAGOON_ENVIRONMENT=main LAGOON_GIT_SHA=abc123 > /dev/null
+if called "$app" "druxt_docs.failed_revision"; then
+  no "a clean rollout: recorded a failure"
+else
+  ok "a clean rollout: recorded no failure"
+fi
+
+app="$(build_app yes)"
+output="$(run_rollout "$app" LAGOON_ENVIRONMENT_TYPE=production LAGOON_ENVIRONMENT=main LAGOON_GIT_SHA=abc123 STUB_DEPLOY_FAILS=1 STUB_RECORD_FAILS=1)"
+status=$?
+if [ "$status" -ne 0 ] && printf '%s' "$output" | grep -q "Could not record the failure"; then
+  ok "a failure it cannot record: said so, and still failed"
+else
+  no "a failure it cannot record: status $status"
+  printf '%s\n' "$output" | sed 's/^/       /'
+fi
+
+app="$(build_app yes)"
+run_rollout "$app" LAGOON_ENVIRONMENT_TYPE=production LAGOON_ENVIRONMENT=main STUB_DEPLOY_FAILS=1 > /dev/null
+if called "$app" "druxt_docs.failed_revision"; then
+  no "a failure with no revision: recorded one anyway"
+else
+  ok "a failure with no revision: had nothing to record"
 fi
 
 # --------------------------------------------------------------------------

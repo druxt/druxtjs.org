@@ -383,6 +383,8 @@ const normaliseDiff = (document) => {
     rebuilt,
     rootFields: changedFields(document.data),
     meta: {
+      // A diff of an edit not yet saved says so, and the host names the draft.
+      staged: Boolean(document.meta && document.meta.staged),
       left:
         (((document.data.relationships || {}).left || {}).data || {}).meta ||
         {},

@@ -37,12 +37,12 @@
       <div ref="sentinel" aria-hidden="true" />
 
       <!--
-        The tab row is the sticky element, and switching tabs swaps only the
-        slot content below it. The background is unconditional, so the bar
+        The tab row is the sticky element, flush under the site header, and
+        switching tabs swaps only the slot content below it. The background is unconditional, so the bar
         always covers what it overlaps.
       -->
       <div
-        class="sticky top-[108px] z-30 mb-8 bg-base-100/95 backdrop-blur"
+        class="sticky top-[65px] z-30 mb-8 bg-base-100/95 backdrop-blur"
         :class="stuck ? '-mx-5 sm:-mx-8 lg:-mx-12 border-b border-base-300' : ''"
       >
         <div
@@ -331,7 +331,8 @@ export default {
   methods: {
     /**
      * (Re)binds the stuck observer to the sentinel. The rootMargin matches the
-     * 108px band the site header and breadcrumb bar occupy.
+     * site header's 65px, its 64px row and its border, which the bar sticks
+     * under.
      */
     observe() {
       if (this.observer) this.observer.disconnect()
@@ -341,7 +342,7 @@ export default {
           this.stuck = !entry.isIntersecting
           if (!this.stuck) this.open = false
         },
-        { rootMargin: '-108px 0px 0px 0px', threshold: 0 },
+        { rootMargin: '-65px 0px 0px 0px', threshold: 0 },
       )
       this.observer.observe(this.$refs.sentinel)
     },

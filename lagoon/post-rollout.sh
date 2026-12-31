@@ -46,6 +46,52 @@ replacing="$app/drupal/web/sites/default/files/private/.replacing-database"
 heartbeat_interval="${DOCS_REPLACING_HEARTBEAT:-15}"
 heartbeat=""
 
+# Set once the marker and its heartbeat exist, and once the file of kept
+# addresses does. One exit trap cleans up both and reports a failure, since
+# a second `trap ... EXIT` replaces the first.
+replacing_started=""
+kept_addresses=""
+
+stop_replacing() {
+  [ -n "$replacing_started" ] || return 0
+  # Waited for, not just signalled: a touch that lands after the marker is
+  # removed would put it back, and the site would refuse requests until
+  # something noticed.
+  kill "$heartbeat" 2>/dev/null || :
+  wait "$heartbeat" 2>/dev/null || :
+  rm -f "$replacing"
+}
+
+# The frontend waits for this rollout to record its revision before it
+# builds, and a rollout that stops early never does. Without this it waits
+# out its whole bound, behind a 503, before building anyway. So a failure
+# is recorded with the time it happened, and the frontend builds at once
+# against the database as it is.
+#
+# Best effort: a rollout that failed because Drupal can't bootstrap can't
+# record this either, and the frontend's bound still applies then.
+record_failure() {
+  case "${LAGOON_GIT_SHA:-}" in
+    "" | *[!0-9a-f]*) return 0 ;;
+  esac
+  echo "This rollout failed. Recording that, so the frontend builds now instead of waiting for ${LAGOON_GIT_SHA}."
+  drush state:set druxt_docs.failed_revision "{\"revision\":\"${LAGOON_GIT_SHA}\",\"at\":$(date +%s)}" --input-format=json --yes ||
+    echo "Could not record the failure. The frontend builds once its wait runs out."
+}
+
+# Each step is allowed to fail: `set -e` would otherwise abandon the trap
+# on the status a killed child returns, and leave the marker behind with
+# the site refusing every request. The rollout's own status is kept.
+on_exit() {
+  status=$?
+  set +e
+  stop_replacing
+  [ -z "$kept_addresses" ] || rm -f "$kept_addresses"
+  [ "$status" -eq 0 ] || record_failure
+  exit "$status"
+}
+trap on_exit EXIT
+
 # Two independent tests, because what follows begins by dropping a database.
 # An environment that cannot say what it is does not get synced: the answer
 # to "is this production?" must be a clear no, not an absent yes.
@@ -121,13 +167,8 @@ load_from_production() {
     touch "$replacing" 2>/dev/null || exit 0
   done &
   heartbeat=$!
-  # Waited for, not just signalled: a touch that lands after the marker is
-  # removed would put it back, and the site would refuse requests until
-  # something noticed.
-  # Each step is allowed to fail: `set -e` would otherwise abandon the trap
-  # on the status a killed child returns, and leave the marker behind with
-  # the site refusing every request.
-  trap 'kill "$heartbeat" 2>/dev/null || :; wait "$heartbeat" 2>/dev/null || :; rm -f "$replacing" "$kept_addresses"' EXIT
+  # The exit trap stops the heartbeat and removes the marker from here on.
+  replacing_started=1
 
   dump="/tmp/production.sql.gz"
   rm -f "$dump" "${dump%.gz}"
@@ -175,7 +216,6 @@ maintainer_domain="${DOCS_MAINTAINER_DOMAIN:-druxtjs.org}"
 # Production's addresses, briefly. mktemp makes the file private to this user
 # and unguessable, and the exit trap removes it however the rollout ends.
 kept_addresses="$(mktemp)"
-trap 'rm -f "$kept_addresses"' EXIT
 
 # The domain goes into the query that decides which addresses survive, so
 # only a hostname is accepted. A value carrying a quote would rewrite that

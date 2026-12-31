@@ -344,6 +344,25 @@ export const SOURCES = {
  */
 export const backendPreference = (backend, component, name) => (((backend || {}).prefer || {})[component] || {})[name]
 
+/**
+ * What one of a card's selects prefers on its own: a value from a shared
+ * URL, else the backend's preference, else the select's own `prefer` (a
+ * value, or a function of the card), else its documented default. The
+ * backend's preference is the one for the component whose controls show,
+ * so Druxt's card takes its module's.
+ *
+ * @param {object} card - The card: its backends, backend, target and initial values.
+ * @param {object} prop - The select, a prop or a chain step.
+ * @returns {*} A value, a pattern its label matches, or undefined.
+ */
+export const preferenceOf = (card, prop) => {
+  const initial = (card.initial || {})[prop.name]
+  if (initial !== undefined) return initial
+  const own = backendPreference((card.backends || BACKENDS)[card.backend], card.target || card.name, prop.name)
+  const want = own !== undefined ? own : prop.prefer !== undefined ? prop.prefer : prop.default
+  return typeof want === 'function' ? want(card) : want
+}
+
 // A Drupal CMS site template lays its pages out with Canvas, and places
 // blocks only in its admin themes, which nothing here renders.
 const CANVAS_LAYOUT = 'lays its pages out with Canvas, so it has blocks only for its admin themes'
@@ -507,6 +526,15 @@ export const COMPONENTS = {
     ],
   },
 
+  // Druxt renders any module component from `module` and `propsData`: the
+  // card picks a module, then shows that module's own controls.
+  Druxt: {
+    story: null,
+    args: [],
+    wraps: true,
+    props: [],
+  },
+
   DruxtSite: {
     story: 'druxt-site-druxtsite--default',
     args: [],
@@ -516,6 +544,19 @@ export const COMPONENTS = {
     ],
   },
 }
+
+/**
+ * The events each component emits, as its API page documents them. Every
+ * module component emits `input` with its data; a form also emits `submit`,
+ * `reset` and `error`.
+ */
+export const EVENTS = {
+  DruxtEntityForm: ['input', 'submit', 'reset', 'error'],
+}
+export const eventsOf = (name) => EVENTS[name] || ['input']
+
+/** The `module` Druxt takes for a module component: DruxtBlockRegion is `block-region`. */
+export const moduleOf = (name) => String(name || '').replace(/^Druxt/, '').replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()
 
 /** The wrapper prop, the last row on every component: through Druxt's wrapper, or the data only. */
 export const WRAPPER_PROP = {
@@ -527,6 +568,23 @@ export const WRAPPER_PROP = {
 }
 
 export const COMPONENT_NAMES = Object.keys(COMPONENTS)
+
+/**
+ * Whether the card offers a component by this name. A link names one in its
+ * query, and a name every object inherits, such as `toString`, is not one.
+ *
+ * @param {string} name - The component's name.
+ * @returns {boolean} Whether it is one of COMPONENTS' own.
+ */
+export const isComponent = (name) => COMPONENT_NAMES.includes(name)
+
+/**
+ * Whether a component is a module Druxt's card can render in place of itself.
+ *
+ * @param {string} name - The component's name.
+ * @returns {boolean} Whether the card offers it and it wraps no other.
+ */
+export const isModule = (name) => isComponent(name) && !COMPONENTS[name].wraps
 
 /**
  * The other two tiers of the 45 components druxt.js ships.
@@ -545,8 +603,8 @@ export const CONTEXT_ONLY = {
   DruxtEntityFormButtons: { parent: 'DruxtEntityForm' },
   DruxtRouterEntity: { parent: 'DruxtRouter' },
   DruxtRouterView: { parent: 'DruxtRouter' },
-  Druxt: { reason: "Druxt's own machinery" },
-  DruxtModule: { reason: 'The base every module component extends' },
+  // The base every module component extends: its card offers them all.
+  DruxtModule: { picker: true },
   DruxtWrapper: { reason: 'What Druxt renders when nothing else matches' },
   DruxtDebug: { reason: 'Development output' },
   DruxtDevelTemplate: { reason: 'Development output' },
@@ -580,6 +638,7 @@ export const PACKAGES = {
   DruxtBreadcrumb: 'breadcrumb',
   DruxtRouter: 'router',
   DruxtSite: 'site',
+  Druxt: 'druxt',
 }
 
 /** The API page for a tier-1 component. */
@@ -601,3 +660,64 @@ export const knowsComponent = (name) => !!(COMPONENTS[name] || CONTEXT_ONLY[name
 
 // A docs page's example link, read the same way the corpus reads it.
 export { parseExampleLink } from '../lib/example-link.js'
+
+/**
+ * An event's payload in one short line: its type, and what it holds.
+ *
+ * @param {*} payload - The event's payload.
+ * @returns {string} The summary.
+ */
+const summarise = (payload) => {
+  if (payload === undefined) return 'undefined'
+  if (payload === null) return 'null'
+  if (Array.isArray(payload)) return `Array(${payload.length})`
+  if (typeof payload === 'object') {
+    // A JSON:API error document: its first error.
+    const [error] = Array.isArray(payload.errors) ? payload.errors : []
+    if (error) return [error.status, error.detail || error.title].filter(Boolean).join(' ')
+    const named = [payload.type, payload.id].filter((part) => typeof part === 'string')
+    if (named.length) return named.join(' ')
+    const keys = Object.keys(payload)
+    return `{ ${keys.slice(0, 4).join(', ')}${keys.length > 4 ? ', …' : ''} }`
+  }
+  const text = JSON.stringify(payload)
+  return text.length > 80 ? `${text.slice(0, 79)}…` : text
+}
+
+/**
+ * An event's arguments in one short line. An event emitted with none, such
+ * as DruxtEntityForm's reset, has no payload to show; one emitted with
+ * `undefined` or `null` shows that value.
+ *
+ * @param {Array} args - The arguments the event was emitted with.
+ * @returns {string} The summary of the first, or '' when there are none.
+ */
+export const summariseEvent = (args) => (args.length ? summarise(args[0]) : '')
+
+/** A value as a JavaScript literal: a string single-quoted and escaped, an object as JSON. */
+const literal = (value) => {
+  if (typeof value === 'string') {
+    const escaped = value
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/\n/g, '\\n')
+      .replace(/\r/g, '\\r')
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029')
+    return `'${escaped}'`
+  }
+  if (value && typeof value === 'object') return JSON.stringify(value)
+  return String(value)
+}
+
+/**
+ * Druxt's `propsData` as the expression of a double-quoted `:props-data`
+ * attribute, for the markup a reader copies.
+ *
+ * @param {object} props - The module's props and their values.
+ * @returns {string} The object literal, encoded for the attribute.
+ */
+export const propsDataExpression = (props) =>
+  `{ ${Object.entries(props).map(([key, value]) => `${key}: ${literal(value)}`).join(', ')} }`
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')

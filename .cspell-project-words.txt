@@ -42,6 +42,7 @@ hsts
 hverlin
 intelephense
 knip
+lastmod
 libfreetype
 libjpeg
 libsqlite
@@ -113,3 +114,7 @@ DSCN
 WCAG
 ignorecase
 srcset
+noopener
+credentialless
+COEP
+stackblitz

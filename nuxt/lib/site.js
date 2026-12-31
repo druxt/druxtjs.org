@@ -257,7 +257,7 @@ const PAGES = [
     weight: 0,
     section: 'playground',
     // What site search matches besides the title: the components it renders.
-    keywords: ['DruxtBlock', 'DruxtBlockRegion', 'DruxtBreadcrumb', 'DruxtEntity', 'DruxtEntityForm', 'DruxtMenu', 'DruxtRouter', 'DruxtSite', 'DruxtView'],
+    keywords: ['Druxt', 'DruxtBlock', 'DruxtBlockRegion', 'DruxtBreadcrumb', 'DruxtEntity', 'DruxtEntityForm', 'DruxtMenu', 'DruxtRouter', 'DruxtSite', 'DruxtView'],
   },
 ]
 

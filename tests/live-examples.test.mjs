@@ -245,7 +245,24 @@ describe('demo defaults', () => {
 describe('pages', () => {
   test('a module page lists the package components that render on their own', () => {
     assert.deepEqual(m.liveComponentsOf('blocks'), ['DruxtBlock', 'DruxtBlockRegion'])
-    assert.deepEqual(m.liveComponentsOf('druxt'), [])
+    // Druxt renders any of them, from a module and its props.
+    assert.deepEqual(m.liveComponentsOf('druxt'), ['Druxt'])
+  })
+
+  test('Druxt takes a module by its name in kebab case', () => {
+    assert.equal(m.moduleOf('DruxtEntity'), 'entity')
+    assert.equal(m.moduleOf('DruxtBlockRegion'), 'block-region')
+    assert.equal(m.moduleOf('DruxtEntityForm'), 'entity-form')
+  })
+
+  test('every module component emits input, and a form its submit, reset and error too', () => {
+    assert.deepEqual(m.eventsOf('DruxtMenu'), ['input'])
+    assert.deepEqual(m.eventsOf('DruxtEntityForm'), ['input', 'submit', 'reset', 'error'])
+  })
+
+  test("DruxtModule's page offers every module component", () => {
+    assert.equal(m.CONTEXT_ONLY.DruxtModule.picker, true)
+    assert.equal(m.knowsComponent('Druxt'), true)
   })
 
   test('a component of any tier belongs with its parent package', () => {
@@ -420,5 +437,72 @@ describe('a live example in a docs page', () => {
       '/playground?component=DruxtField',
     ])
       assert.equal(m.parseExampleLink(link), null, String(link))
+  })
+})
+
+describe('the event log', () => {
+  test('shows an event emitted with nothing as no payload at all', () => {
+    assert.equal(m.summariseEvent([]), '')
+  })
+
+  test('keeps a payload that really is undefined or null', () => {
+    assert.equal(m.summariseEvent([undefined]), 'undefined')
+    assert.equal(m.summariseEvent([null]), 'null')
+  })
+
+  test('summarises the first argument', () => {
+    assert.equal(m.summariseEvent([{ type: 'node--page', id: 'abc' }, 'more']), 'node--page abc')
+    assert.equal(m.summariseEvent([[1, 2]]), 'Array(2)')
+    assert.equal(m.summariseEvent([{ errors: [{ status: '403', detail: 'No.' }] }]), '403 No.')
+    assert.equal(m.summariseEvent(['x'.repeat(100)]).length, 80)
+  })
+})
+
+describe("Druxt's propsData in the copied markup", () => {
+  test('quotes a string so an apostrophe or backslash keeps its value', () => {
+    assert.equal(
+      m.propsDataExpression({ arguments: "O'Reilly", path: 'a\\b' }),
+      "{ arguments: 'O\\'Reilly', path: 'a\\\\b' }"
+    )
+  })
+
+  test('keeps numbers and booleans as literals, and writes an object as JSON', () => {
+    assert.equal(
+      m.propsDataExpression({ page: 2, wrapper: false, settings: { a: 1 } }),
+      '{ page: 2, wrapper: false, settings: {&quot;a&quot;:1} }'
+    )
+  })
+
+  test('escapes a carriage return and the other line ends a string cannot hold', () => {
+    assert.equal(
+      m.propsDataExpression({ arguments: 'first\rsecond\u2028third\u2029fourth' }),
+      "{ arguments: 'first\\rsecond\\u2028third\\u2029fourth' }"
+    )
+  })
+
+  test('encodes what would end the attribute', () => {
+    assert.equal(
+      m.propsDataExpression({ title: 'say "hi" & go' }),
+      "{ title: 'say &quot;hi&quot; &amp; go' }"
+    )
+  })
+})
+
+describe('a component or module named in a link', () => {
+  test('is one the card offers', () => {
+    assert.equal(m.isComponent('DruxtEntity'), true)
+    assert.equal(m.isModule('DruxtEntity'), true)
+  })
+
+  test('is not a name every object inherits', () => {
+    for (const name of ['toString', 'constructor', 'hasOwnProperty', '__proto__']) {
+      assert.equal(m.isComponent(name), false, name)
+      assert.equal(m.isModule(name), false, name)
+    }
+  })
+
+  test('is not a module when it wraps one', () => {
+    assert.equal(m.isComponent('Druxt'), true)
+    assert.equal(m.isModule('Druxt'), false)
   })
 })

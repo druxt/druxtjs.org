@@ -116,7 +116,7 @@
                 "package": "drupal/wse",
                 "description": "Workspaces Deploy: a second deploy of a workspace skips a file the first deploy already brought",
                 "url": "patches/wse-deploy-file-already-deployed.patch",
-                "sha256": "1648c90757ee6fb85b76e94b6c9aad1e8c0b2b4395ef70ae3f7233d3d880ecbd",
+                "sha256": "1374607b1dbe75a950958b7ccdd07320a12ac4b43de9eacdc74b306606d76859",
                 "depth": 1,
                 "extra": {
                     "provenance": "root"

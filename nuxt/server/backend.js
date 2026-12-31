@@ -59,9 +59,29 @@ const backendReady = async (baseUrl) => {
  * @returns {Promise<string|null|undefined>} The revision, or null, or undefined.
  */
 const deployedRevision = async (baseUrl) => {
+  const deployment = await readDeployment(baseUrl)
+  return deployment && deployment.revision
+}
+
+/**
+ * What Drupal reports about its deployments: the revision it finished
+ * deploying, and the revision a rollout failed on, if one did.
+ *
+ * @param {string} baseUrl - Drupal's base URL.
+ * @returns {Promise<{revision: string|null, failed: {revision: string, at: number}|null}|undefined>}
+ *   The deployment, or undefined where there is no endpoint to ask.
+ */
+const readDeployment = async (baseUrl) => {
   const body = await getJson(new URL('/druxt-docs/deployment', baseUrl).href)
   if (!body || typeof body !== 'object' || !('revision' in body)) return undefined
-  return typeof body.revision === 'string' && body.revision !== '' ? body.revision : null
+  const { failed } = body
+  return {
+    revision: typeof body.revision === 'string' && body.revision !== '' ? body.revision : null,
+    failed:
+      failed && typeof failed.revision === 'string' && failed.revision !== '' && Number.isFinite(failed.at)
+        ? { revision: failed.revision, at: failed.at }
+        : null,
+  }
 }
 
 /**
@@ -78,17 +98,36 @@ const deployedRevision = async (baseUrl) => {
  * local development. Where the endpoint is absent the backend predates
  * this check, so it falls back to the index probe above.
  *
+ * It also stops waiting when Drupal reports that the rollout of this
+ * revision failed, since the revision will then never be recorded. Only a
+ * failure recorded after `since`, when this process started, counts: one
+ * left by an earlier attempt at the same revision would otherwise end the
+ * wait before this rollout has run its updates.
+ *
  * @param {string} baseUrl - Drupal's base URL.
  * @param {object} [options] - Options.
  * @param {string} [options.revision] - The revision this build is from.
+ * @param {number} [options.since] - Milliseconds since the epoch; failures recorded earlier are ignored.
  * @param {Function} [options.fallback] - The check used when there is no endpoint.
+ * @param {Function} [options.log] - Receives a line when a failed rollout ends the wait.
  * @returns {Promise<boolean>} True once Drupal is ready to build against.
  */
-const deploymentReady = async (baseUrl, { revision, fallback = backendReady } = {}) => {
+const deploymentReady = async (
+  baseUrl,
+  { revision, since = 0, fallback = backendReady, log = () => {} } = {},
+) => {
   if (!revision) return fallback(baseUrl)
-  const reported = await deployedRevision(baseUrl)
-  if (reported === undefined) return fallback(baseUrl)
-  return reported === revision
+  const deployment = await readDeployment(baseUrl)
+  if (deployment === undefined) return fallback(baseUrl)
+  if (deployment.revision === revision) return true
+  const { failed } = deployment
+  if (failed && failed.revision === revision && failed.at * 1000 >= since) {
+    log(
+      `Drupal's rollout of ${revision} failed, so building against the database as it is rather than waiting for it`,
+    )
+    return true
+  }
+  return false
 }
 
 /**
@@ -239,6 +278,7 @@ module.exports = {
   backendReady,
   deployedRevision,
   deploymentReady,
+  readDeployment,
   getJson,
   resolveOrigin,
   serviceRoute,

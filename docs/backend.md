@@ -298,10 +298,13 @@ agree, which they do on one platform. Under `drupal/patches`:
   deploy signed by the environment before this one. Unset, an environment
   accepts what it signs itself, which is the single-key pair.
 - `wse-deploy-file-already-deployed.patch`: a second deploy of a workspace
-  skips a file the first deploy already brought. Unpatched, the import
-  refuses to move a file over one that exists, so a workspace that adds an
-  image deploys once and fails with "Invalid export for entity" from then
-  on.
+  skips a file the first deploy already brought, and restores one whose
+  contents are missing. Unpatched, the import refuses to move a file over
+  one that exists, so a workspace that adds an image deploys once and fails
+  with "Invalid export for entity" from then on. The patch also limits a
+  revert to files nothing uses. Unpatched, a revert deletes every file the
+  export lists, images on live pages included. Drupal counts old revisions
+  as a use, so a revert can leave a file behind.
 
 The site also keeps paragraphs tracked by Workspaces
 (`WorkspaceEntityTypeHooks`), which Workspaces Extra would otherwise mark
@@ -414,6 +417,10 @@ It is off by default. `CANVAS_SITE_URL`, the address the frontend requests
 Drupal at, turns it on. The frontend needs Node 24 for it, which the hosted
 image runs and `nuxt/package.json` names among its engines.
 
+Storybook loads the same Nuxt configuration under its own hostname. The
+adapter is off there whether or not the variable is set, because Canvas's
+editor previews through the site.
+
 - On Lagoon, set `CANVAS_SITE_URL` on the environment, so the frontend and
   Drupal both read it. `settings.lagoon.php` then names the site's own URL
   as Canvas's headless frontend, with the site's components, on every
@@ -434,7 +441,7 @@ two differ.
 
 The front page's seven components are there. So are a page header and a
 section of formatted text under a heading, for a page of text, the MCP
-server's install tabs and the playground. The editor frames the front page itself. The front
+server's install tabs, the playground and a browser demo. The editor frames the front page itself. The front
 page's own `/page/<id>` is not drawn: Drupal redirects it to `/`.
 
 ### A Canvas page at a path of its own

@@ -5,6 +5,7 @@
 
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 const { apiSourceUrl } = await import('../nuxt/utils/api-source.js')
 
@@ -73,6 +74,26 @@ describe('apiSourceUrl without a ref', () => {
     assert.equal(
       apiSourceUrl('/api/packages/entity', 'CHANGELOG'),
       'https://github.com/druxt/druxt.js/blob/HEAD/packages/entity/CHANGELOG.md'
+    )
+  })
+})
+
+describe('the generated source links', () => {
+  // docgen links each deprecation and API page to DRUXT_DOCS_REF, or to HEAD
+  // without it, and HEAD moves on after the release the pages describe.
+  const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
+
+  test('point at the docgen commit in a local build', () => {
+    assert.match(
+      read('scripts/docs-generate.sh'),
+      /env DRUXT_DOCS_REF="\$ref" node packages\/docgen\/bin\/druxt-docgen\.js/
+    )
+  })
+
+  test('point at the docgen commit in the image build', () => {
+    assert.match(
+      read('lagoon/nuxt.dockerfile'),
+      /DRUXT_DOCS_REF="\$\(git -C \/src rev-parse HEAD\)" node packages\/docgen\/bin\/druxt-docgen\.js/
     )
   })
 })

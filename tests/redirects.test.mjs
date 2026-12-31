@@ -9,6 +9,29 @@ import assert from 'node:assert/strict'
 const { PATHS, HOST_PATHS, redirectFor } = (await import('../nuxt/server/redirects.js')).default
 
 describe('redirectFor', () => {
+  test("sends the troubleshooting search's old key on to the view's filter key", () => {
+    assert.equal(
+      redirectFor('druxtjs.org', '/how-to/troubleshooting', '?q=cors'),
+      '/how-to/troubleshooting?filter[q]=cors'
+    )
+    assert.equal(
+      redirectFor('druxtjs.org', '/how-to/troubleshooting', '?area=backend&q=cors+policy'),
+      '/how-to/troubleshooting?area=backend&filter[q]=cors+policy'
+    )
+    assert.equal(
+      redirectFor('druxtjs.org', '/how-to/troubleshooting/cors', '?q=x'),
+      '/how-to/troubleshooting/cors?filter[q]=x'
+    )
+    // An empty search is dropped, and a URL with the new key is served as it is.
+    assert.equal(
+      redirectFor('druxtjs.org', '/how-to/troubleshooting', '?q='),
+      '/how-to/troubleshooting'
+    )
+    assert.equal(redirectFor('druxtjs.org', '/how-to/troubleshooting', '?filter[q]=cors'), null)
+    assert.equal(redirectFor('druxtjs.org', '/how-to/troubleshooting', '?q=a&filter[q]=b'), null)
+    // The key means nothing anywhere else.
+    assert.equal(redirectFor('druxtjs.org', '/tutorials', '?q=cors'), null)
+  })
   test('sends the old guide paths to the pages they became, with or without a trailing slash', () => {
     assert.equal(redirectFor('druxtjs.org', '/guide/proxy'), '/how-to/proxy')
     assert.equal(redirectFor('druxtjs.org', '/guide/proxy/'), '/how-to/proxy')

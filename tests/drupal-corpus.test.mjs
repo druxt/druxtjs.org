@@ -198,6 +198,20 @@ describe('paragraphMarkdown', () => {
 })
 
 describe('fetchDrupalDocs', () => {
+  test('a page carries the date Drupal last saved it', async () => {
+    const saved = {
+      ...page('/how-to/proxy'),
+      attributes: { ...page('/how-to/proxy').attributes, changed: '2026-12-08T10:53:04+00:00' },
+    }
+    const docs = await fetchDrupalDocs('http://drupal', {
+      fetch: pagesOnly(async () => ({ data: [saved, page('/how-to/caching')] })),
+    })
+    assert.deepEqual(docs.map((doc) => [doc.route, doc.changed]).sort(), [
+      ['/how-to/caching', null],
+      ['/how-to/proxy', '2026-12-08T10:53:04+00:00'],
+    ])
+  })
+
   test('reads a paragraph the collection omitted, in its place, and survives one it cannot', async () => {
     const reference = (id) => ({ type: 'paragraph--docs_text', id })
     const text = (id, value) => ({
@@ -248,6 +262,7 @@ describe('fetchDrupalDocs', () => {
         description: 'About /how-to/proxy',
         weight: 3,
         section: 'how-to',
+        changed: null,
         content: 'Body.',
       },
     ])
@@ -392,10 +407,41 @@ describe('fetchDrupalDocs', () => {
 describe('mergeCorpus', () => {
   test('gives a route that exists in both to Drupal', () => {
     const merged = mergeCorpus(
-      [{ route: '/modules/druxt', title: 'From Drupal' }],
-      [{ route: '/modules/druxt', title: 'From the file' }]
+      [{ route: '/how-to/proxy', title: 'From Drupal' }],
+      [{ route: '/how-to/proxy', title: 'From the file' }]
     )
     assert.equal(merged.length, 1)
+    assert.equal(merged[0].title, 'From Drupal')
+  })
+
+  test('gives a module page that exists in both to the file the site serves', () => {
+    const routes = ['/modules', '/modules/druxt', '/modules/druxt/deprecations']
+    const merged = mergeCorpus(
+      routes.map((route) => ({ route, title: 'From Drupal' })),
+      routes.map((route) => ({ route, title: 'From the file' }))
+    )
+    assert.deepEqual(
+      merged.map((doc) => [doc.route, doc.title]),
+      routes.map((route) => [route, 'From the file'])
+    )
+  })
+
+  test('takes the last of two authored copies of a module page with no file', () => {
+    const merged = mergeCorpus(
+      [
+        { route: '/modules/extra', title: 'First' },
+        { route: '/modules/extra', title: 'Last' },
+      ],
+      []
+    )
+    assert.deepEqual(
+      merged.map((doc) => doc.title),
+      ['Last']
+    )
+  })
+
+  test('keeps an authored module page that has no file', () => {
+    const merged = mergeCorpus([{ route: '/modules/extra', title: 'From Drupal' }], [])
     assert.equal(merged[0].title, 'From Drupal')
   })
 
@@ -523,6 +569,78 @@ describe('artefacts', () => {
     })
   })
 
+  // `/mcp` reads the corpus on every call, so a Drupal that is restarting
+  // must not take the docs server down with it.
+  test('the corpus stays the last good one while Drupal fails, and is read again after', async () => {
+    let reads = 0
+    let fail = false
+    const artefacts = serve({
+      ttl: 20,
+      retry: 40,
+      fetchDocs: async () => {
+        reads += 1
+        if (fail) throw new Error('Drupal is down')
+        return corpusOf([`/page-${reads}`])
+      },
+    })
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    const routes = async () => (await artefacts.corpus()).map((doc) => doc.route)
+    assert.deepEqual(await routes(), ['/page-1'])
+    fail = true
+    await wait(30)
+    assert.deepEqual(await routes(), ['/page-1'])
+    assert.deepEqual(await routes(), ['/page-1'])
+    assert.equal(reads, 2, 'one read for the length of the retry')
+    fail = false
+    await wait(60)
+    assert.deepEqual(await routes(), ['/page-3'])
+  })
+
+  test('every caller waiting on a read that fails gets the last good corpus', async () => {
+    let fail = false
+    const artefacts = serve({
+      ttl: 20,
+      fetchDocs: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        if (fail) throw new Error('Drupal is down')
+        return corpusOf(['/how-to/proxy'])
+      },
+    })
+    await artefacts.corpus()
+    fail = true
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    const answers = await Promise.all([artefacts.corpus(), artefacts.corpus()])
+    assert.deepEqual(
+      answers.map((docs) => docs.map((doc) => doc.route)),
+      [['/how-to/proxy'], ['/how-to/proxy']]
+    )
+  })
+
+  test('an index built from the last good corpus is rebuilt once Drupal answers', async () => {
+    let reads = 0
+    let fail = false
+    const artefacts = serve({
+      ttl: 300,
+      retry: 40,
+      fetchDocs: async () => {
+        reads += 1
+        if (fail) throw new Error('Drupal is down')
+        return corpusOf([`/page-${reads}`])
+      },
+    })
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    const handler = createHandler({ cache: null, artefacts, live: (req, res) => res.end() })
+    await withServer(handler, async (base) => {
+      assert.match((await get(`${base}/sitemap.xml`)).body, /page-1/)
+      fail = true
+      await wait(320)
+      assert.match((await get(`${base}/sitemap.xml`)).body, /page-1/)
+      fail = false
+      await wait(60)
+      assert.match((await get(`${base}/sitemap.xml`)).body, /page-3/)
+    })
+  })
+
   // The defect this guards: the fetcher used to swallow a Drupal failure and
   // answer with an empty list, which the cache then held as a good corpus.
   // The two are wired together here rather than with an injected stub, so a
@@ -616,6 +734,7 @@ describe('Canvas pages', () => {
       description: 'A read-only server.',
       weight: 0,
       section: 'mcp',
+      changed: null,
       content:
         'A read-only server.\n\n## Use it\n\nAsk **your agent**, or read [a guide](/how-to).\n\n- One & two\n- Three',
     })
